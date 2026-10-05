@@ -1,0 +1,45 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+}
+
+.app-name {
+  font-weight: 500;
+}
+
+.app-main {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 1.5rem;
+
+  padding: 1.5rem;
+}
+
+.app-welcome {
+  max-width: 40rem;
+}
+
+.title {
+  margin: 0;
+}
+
+.config-label {
+  color: var(--mat-sys-on-surface-variant);
+}
+
+.config {
+  overflow: auto;
+
+  margin: 0;
+  padding: 1rem;
+  border-radius: var(--mat-sys-corner-medium);
+
+  background: var(--mat-sys-surface-container);
+}
+
+.app-footer {
+  gap: 1rem;
+  justify-content: space-between;
+}

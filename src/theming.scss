@@ -1,0 +1,9 @@
+@use "./app/app-theme" as app;
+
+@mixin all-component-colors($theme) {
+  @include app.color($theme);
+}
+
+@mixin all-component-densities($theme) {
+  @include app.density($theme);
+}

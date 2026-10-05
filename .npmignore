@@ -1,0 +1,56 @@
+# Visual Studio Code
+.vscode/
+
+# Editorconfig
+.editorconfig
+
+# Mise files
+.config/mise/
+
+# Devkit files
+.devkit/
+.envrc*
+
+
+# Git files
+.git/
+.gitignore
+
+# CI/CD files
+.gitlab-ci.yml
+
+# Makefile files
+.makefile/
+Makefile
+*.mk
+
+# Backup files
+*.swp
+*.swo
+*.bak
+*.tmp
+*.orig
+*~
+
+# Dependency directories
+node_modules/
+jspm_packages/
+
+# Source directories
+src/
+
+# Jest configuration and test files
+jest.config.js
+**/*.spec.*
+test/
+
+# TypeScript configuration files
+tsconfig.json
+tsconfig.*.json
+
+# ESLint configuration files
+.eslintignore
+.eslintrc*
+
+# Prettier configuration files
+.prettierrc*

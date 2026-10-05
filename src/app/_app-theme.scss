@@ -1,0 +1,23 @@
+@use "sass:math";
+@use "@angular/material" as mat;
+
+@mixin color($theme) {
+  .title {
+    color: mat.get-theme-color($theme, primary);
+  }
+}
+
+@mixin density($theme) {
+  $density-scale: mat.get-theme-density($theme);
+  $font-size: 24;
+
+  @if $density-scale > 0 {
+    $font-size: $font-size * ($density-scale + 1);
+  } @else if $density-scale < 0 {
+    $font-size: math.div($font-size, (math.abs($density-scale) + 1));
+  }
+
+  .title {
+    font-size: #{$font-size}px;
+  }
+}

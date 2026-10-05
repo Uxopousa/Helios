@@ -1,0 +1,37 @@
+@use "@angular/material" as mat;
+@use "theming";
+@use "themes";
+
+// Loop through themes and generate encapsulated Angular Material themes
+@each $name, $theme in themes.$themes {
+  .theme-#{"" + $name} {
+    @include mat.system-level-colors($theme);
+    @include mat.system-level-typography($theme);
+    @include mat.system-level-elevation($theme);
+    @include mat.system-level-shape($theme);
+    @include mat.system-level-state($theme);
+    @include mat.core-theme($theme);
+    @include mat.button-theme($theme);
+    @include mat.card-theme($theme);
+    @include mat.toolbar-theme($theme);
+
+    // TODO: use only components that are used in the project
+    @include theming.all-component-colors($theme);
+
+    @if mat.theme-has($theme, density) {
+      @include theming.all-component-densities($theme);
+    }
+  }
+}
+
+html,
+body {
+  height: 100%;
+}
+
+body {
+  margin: 0;
+  font: var(--mat-sys-body-large);
+  color: var(--mat-sys-on-surface);
+  background: var(--mat-sys-surface);
+}
