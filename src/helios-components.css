@@ -73,3 +73,23 @@
     max-width: calc(100vw - 5rem);
   }
 }
+
+@layer components {
+  .helios-tab-inactive {
+    color: #64748b;
+  }
+
+  .helios-tab-selected {
+    background-color: var(--color-primary-900);
+    color: #fff;
+  }
+
+  .dark .helios-tab-inactive {
+    color: #fff !important;
+  }
+
+  .dark .helios-tab-selected {
+    background-color: var(--color-secondary-500);
+    color: #fff !important;
+  }
+}
