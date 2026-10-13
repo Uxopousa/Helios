@@ -10,6 +10,7 @@ import {
 } from "@angular/material/card";
 import { MatToolbar } from "@angular/material/toolbar";
 import { RouterOutlet } from "@angular/router";
+import { ToastHostComponent } from "./shared/toast/toast-host.component";
 
 import { APP_CONFIG } from "./config";
 import { APP_COMMIT, APP_NAME, APP_VERSION } from "./tokens";
@@ -35,6 +36,7 @@ import { APP_COMMIT, APP_NAME, APP_VERSION } from "./tokens";
     MatCardTitle,
     MatToolbar,
     RouterOutlet,
+    ToastHostComponent,
   ],
   templateUrl: "./app.component.html",
   styleUrls: ["./app.component.scss"],
