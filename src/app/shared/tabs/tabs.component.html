@@ -1,0 +1,25 @@
+<div
+  class="helios-tabs-surface flex min-w-0 max-w-full overflow-x-auto overscroll-x-contain rounded-full bg-white p-0.5 [scrollbar-width:thin] dark:bg-slate-800"
+  role="tablist"
+  aria-label="Pestañas"
+>
+  @for (tab of tabs(); track tab.id; let index = $index) {
+    <button
+      #tabButton
+      class="inline-flex min-h-8 min-w-0 shrink-0 items-center justify-center rounded-full px-2.5 text-xs font-medium transition-[background-color,color,box-shadow,transform] duration-200 ease-out hover:-translate-y-px focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-secondary-500 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:flex-1 sm:px-3 sm:text-sm"
+      [class.helios-tab-inactive]="selectedTabId() !== tab.id"
+      [class.helios-tab-selected]="selectedTabId() === tab.id"
+      [class.text-white]="selectedTabId() === tab.id"
+      [class.shadow-sm]="selectedTabId() === tab.id"
+      [disabled]="tab.disabled"
+      [attr.aria-selected]="selectedTabId() === tab.id"
+      [attr.tabindex]="selectedTabId() === tab.id ? 0 : -1"
+      (click)="selectTab(tab)"
+      (keydown)="onTabKeydown($event, index)"
+      type="button"
+      role="tab"
+    >
+      <span class="max-w-[9rem] truncate sm:max-w-none">{{ tab.label }}</span>
+    </button>
+  }
+</div>

@@ -1,0 +1,27 @@
+<div
+  class="flex min-h-[8rem] flex-col items-center justify-center overflow-hidden p-6 text-center"
+  role="alert"
+>
+  <svg
+    class="mb-4 h-12 w-12 text-slate-400 dark:text-slate-500"
+    fill="none"
+    stroke="currentColor"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+  >
+    <path
+      stroke-linecap="round"
+      stroke-linejoin="round"
+      stroke-width="2"
+      d="M12 8v4m0 4h.01M6.938 6.938l2.122 2.122m4.242 4.242l2.122 2.122"
+    />
+  </svg>
+
+  <h3 class="text-lg font-bold text-slate-700 dark:text-slate-200">
+    {{ title() }}
+  </h3>
+
+  <p class="mt-2 text-slate-500 dark:text-slate-400">
+    {{ message() }}
+  </p>
+</div>
