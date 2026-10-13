@@ -1,0 +1,75 @@
+@reference "./helios-foundation.css";
+
+@layer components {
+  .app-page {
+    @apply flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:gap-4 sm:p-4 lg:p-6;
+  }
+
+  .app-card {
+    @apply min-w-0 rounded-xl border border-slate-200 bg-surface-light p-3 shadow-sm sm:rounded-2xl sm:p-4;
+  }
+
+  .app-btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2 text-sm font-medium text-white transition-[background-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:bg-primary-700 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-900 active:translate-y-0 active:shadow-sm disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:text-base;
+    background-color: var(--color-primary);
+  }
+
+  .responsive-grid {
+    @apply grid min-w-0 grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3;
+  }
+
+  .responsive-heading {
+    @apply text-xl font-semibold tracking-tight sm:text-2xl lg:text-3xl;
+  }
+
+  .app-container {
+    @apply mx-auto w-full max-w-[120rem] min-w-0;
+  }
+
+  .app-toolbar {
+    @apply flex min-w-0 flex-wrap items-center gap-2 sm:gap-3;
+  }
+
+  .app-toolbar > * {
+    @apply min-w-0 max-w-full;
+  }
+
+  .app-form-grid {
+    @apply grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4;
+  }
+
+  .app-scroll {
+    @apply min-h-0 min-w-0 overflow-auto overscroll-contain;
+  }
+
+  .map-overlay-panel {
+    @apply rounded-xl border border-white/10 bg-black/70 text-white shadow-xl backdrop-blur-sm sm:rounded-2xl sm:shadow-2xl;
+  }
+
+  .map-overlay-input {
+    @apply rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-white/30 focus:outline-none sm:px-3 sm:py-2 sm:text-sm;
+  }
+
+  .dark .app-card {
+    @apply border-slate-700 bg-surface-dark;
+  }
+}
+
+@media (width <= 639px) {
+  .app-page {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .app-card {
+    border-radius: 0.875rem;
+  }
+
+  .app-toolbar > button,
+  .app-toolbar > .app-btn {
+    flex: 1 1 auto;
+  }
+
+  .map-overlay-panel {
+    max-width: calc(100vw - 5rem);
+  }
+}

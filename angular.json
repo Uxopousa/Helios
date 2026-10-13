@@ -30,6 +30,8 @@
               "src/assets"
             ],
             "styles": [
+              "src/helios-foundation.css",
+              "src/helios-components.css",
               "src/styles.scss"
             ],
             "scripts": []
