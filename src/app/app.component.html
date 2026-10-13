@@ -1,43 +1,13 @@
-<mat-toolbar class="app-header">
-  <span class="app-name">{{ appName }}</span>
-</mat-toolbar>
+<div class="app-shell">
+  <aside class="app-sidebar">
+    <helios-sidenav></helios-sidenav>
+  </aside>
 
-<main class="app-main">
-  <!-- Routed views render here. -->
-  <router-outlet></router-outlet>
-
-  <!-- Placeholder landing shown until routes are added. Safe to delete. -->
-  <mat-card appearance="outlined" class="app-welcome">
-    <mat-card-header>
-      <mat-card-title>
-        <h1 class="title">{{ greeting() }}</h1>
-      </mat-card-title>
-      <mat-card-subtitle>
-        Placeholder landing — remove this card once real routes are in place.
-      </mat-card-subtitle>
-    </mat-card-header>
-
-    <mat-card-content>
-      <p class="config-label">Runtime configuration (config/static.json):</p>
-      <pre class="config">{{ configJson }}</pre>
-    </mat-card-content>
-
-    <mat-card-actions>
-      <button
-        type="button"
-        matButton="filled"
-        class="click-button"
-        (click)="incrementClickCount()"
-      >
-        Click me
-      </button>
-    </mat-card-actions>
-  </mat-card>
-</main>
-
-<mat-toolbar class="app-footer">
-  <span class="version">v{{ appVersion }}</span>
-  <span class="commit">{{ appCommit }}</span>
-</mat-toolbar>
+  <div class="app-workspace">
+    <main class="app-main">
+      <router-outlet></router-outlet>
+    </main>
+  </div>
+</div>
 
 <helios-toast-host></helios-toast-host>
