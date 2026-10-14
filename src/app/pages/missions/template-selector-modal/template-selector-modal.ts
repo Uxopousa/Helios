@@ -8,6 +8,11 @@ import { Component, output } from "@angular/core";
 })
 export class TemplateSelectorModal {
   closed = output<void>();
+  templateSelected = output<string>();
+
+  selectTemplate(template: string): void {
+    this.templateSelected.emit(template);
+  }
 
   closeModal(): void {
     this.closed.emit();

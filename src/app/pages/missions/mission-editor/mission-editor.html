@@ -96,150 +96,201 @@
 
       <!-- Panel de configuración -->
       <aside class="app-card flex min-w-0 flex-col gap-5">
-        <helios-tabs
-          [tabs]="editorTabs"
-          [(selectedTabId)]="selectedTabId"
-        />
+        <helios-tabs [tabs]="editorTabs" [(selectedTabId)]="selectedTabId" />
 
         @if (selectedTabId === "configurar") {
-        <!-- Nombre -->
-        <div class="flex flex-col gap-2">
-          <label
-            for="mission-name"
-            class="text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Nombre de la misión
-          </label>
-
-          <input
-            id="mission-name"
-            type="text"
-            placeholder="Ej. Inspección parcela norte"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
-        </div>
-
-        <!-- Altura -->
-        <div class="flex flex-col gap-2">
-          <label
-            for="altitude"
-            class="text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Altura de vuelo
-          </label>
-
-          <div class="relative">
-            <input
-              id="altitude"
-              type="number"
-              min="1"
-              value="50"
-              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-12 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-
-            <span
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
+          <!-- Nombre -->
+          <div class="flex flex-col gap-2">
+            <label
+              for="mission-name"
+              class="text-sm font-medium text-slate-700 dark:text-slate-300"
             >
-              m
-            </span>
-          </div>
-        </div>
+              Nombre de la misión
+            </label>
 
-        <!-- Separación entre pasadas -->
-        <div class="flex flex-col gap-2">
-          <label
-            for="spacing"
-            class="text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Separación entre pasadas
-          </label>
-
-          <div class="relative">
             <input
-              id="spacing"
-              type="number"
-              min="1"
-              value="10"
-              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-12 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              id="mission-name"
+              type="text"
+              placeholder="Misión ejemplo"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
             />
-
-            <span
-              class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
-            >
-              m
-            </span>
           </div>
-        </div>
 
-        <!-- Patrón -->
-        <div class="flex flex-col gap-2">
-          <label
-            for="pattern"
-            class="text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            Patrón de barrido
-          </label>
+          <!-- Altura -->
+          <div class="flex flex-col gap-2">
+            <label
+              for="altitude"
+              class="text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Altura de vuelo
+            </label>
 
-          <select
-            id="pattern"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          >
-            <option value="parallel">Pasadas paralelas</option>
-            <option value="crosshatch">Cuadrícula cruzada</option>
-            <option value="perimeter">Solo perímetro</option>
-          </select>
-        </div>
+            <div class="relative">
+              <input
+                id="altitude"
+                type="number"
+                min="1"
+                value="50"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-12 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
 
-        <!-- Resumen del área -->
-        <div
-          class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60"
-        >
-          <div class="flex items-start gap-3">
-            <span class="material-icons text-cyan-600 dark:text-cyan-400">
-              info
-            </span>
-
-            <div>
-              <p class="text-sm font-medium text-slate-800 dark:text-slate-200">
-                Aviso
-              </p>
-
-              <p
-                class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400"
+              <span
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
               >
-                Esto será un aviso
-              </p>
+                m
+              </span>
             </div>
           </div>
-        </div>
 
-        <!-- Acción principal -->
-        <button type="button" class="app-btn w-full justify-center">
-          <span class="material-icons mr-1 align-middle text-lg">
-            check_circle
-          </span>
-          Validar configuración
-        </button>
-        <div class="flex flex-row gap-2">
-          <button type="button" class="app-btn flex-1 justify-center">
-            <span class="material-icons mr-1 align-middle text-lg">save</span>
-            Guardar misión
-          </button>
-
-          <button type="button" class="app-btn flex-1 justify-center">
-            <span class="material-icons mr-1 align-middle text-lg"
-              >download_2</span
+          <!-- Separación entre pasadas -->
+          <div class="flex flex-col gap-2">
+            <label
+              for="spacing"
+              class="text-sm font-medium text-slate-700 dark:text-slate-300"
             >
-            Exportar .plan
+              Separación entre pasadas
+            </label>
+
+            <div class="relative">
+              <input
+                id="spacing"
+                type="number"
+                min="1"
+                value="10"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-12 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+
+              <span
+                class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
+              >
+                m
+              </span>
+            </div>
+          </div>
+
+          <!-- Patrón -->
+          <div class="flex flex-col gap-2">
+            <label
+              for="pattern"
+              class="text-sm font-medium text-slate-700 dark:text-slate-300"
+            >
+              Opción con desplegable
+            </label>
+
+            <select
+              id="pattern"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            >
+              <option value="opcion1">Opción 1</option>
+              <option value="opcion2">Opción 2</option>
+              <option value="opcion3">Opción 3</option>
+            </select>
+          </div>
+
+          <!-- Resumen del área -->
+          <div
+            class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60"
+          >
+            <div class="flex items-start gap-3">
+              <span class="material-icons text-cyan-600 dark:text-cyan-400">
+                info
+              </span>
+
+              <div>
+                <p
+                  class="text-sm font-medium text-slate-800 dark:text-slate-200"
+                >
+                  Aviso
+                </p>
+
+                <p
+                  class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400"
+                >
+                  Esto será un aviso
+                </p>
+              </div>
+            </div>
+          </div>
+
+          <!-- Acción principal -->
+          <button type="button" class="app-btn w-full justify-center">
+            <span class="material-icons mr-1 align-middle text-lg">
+              check_circle
+            </span>
+            Validar configuración
           </button>
-        </div>
+          <div class="flex flex-row gap-2">
+            <button type="button" class="app-btn flex-1 justify-center">
+              <span class="material-icons mr-1 align-middle text-lg">save</span>
+              Guardar misión
+            </button>
+
+            <button type="button" class="app-btn flex-1 justify-center">
+              <span class="material-icons mr-1 align-middle text-lg"
+                >download_2</span
+              >
+              Exportar .plan
+            </button>
+          </div>
         } @else {
-          <section class="flex flex-col gap-2 py-6 text-center">
-            <span class="material-icons text-3xl text-slate-400">inventory_2</span>
-            <h2 class="font-semibold text-slate-900 dark:text-slate-100">Items</h2>
-            <p class="text-sm text-slate-500 dark:text-slate-400">
-              Aquí aparecerán los items de la misión.
-            </p>
+          <section class="flex flex-col gap-4">
+            <div class="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                class="app-btn shrink-0 justify-center"
+                aria-label="Añadir item"
+                title="Añadir item"
+              >
+                <span class="material-icons text-lg">add</span>
+                Añadir
+              </button>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <article
+                class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
+              >
+                <span class="material-icons text-rose-500">
+                  location_on
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p
+                    class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
+                  >
+                    Waypoint 1
+                  </p>
+                  <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Info del waypoint
+                  </p>
+                </div>
+                <span class="material-icons text-base text-slate-400">
+                  more_vert
+                </span>
+              </article>
+
+              <article
+                class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
+              >
+                <span
+                  class="material-icons text-emerald-600 dark:text-emerald-400"
+                >
+                  flight_takeoff
+                </span>
+                <div class="min-w-0 flex-1">
+                  <p
+                    class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
+                  >
+                    Takeoff
+                  </p>
+                  <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    Info del takeoff
+                  </p>
+                </div>
+                <span class="material-icons text-base text-slate-400">
+                  more_vert
+                </span>
+              </article>
+            </div>
           </section>
         }
       </aside>

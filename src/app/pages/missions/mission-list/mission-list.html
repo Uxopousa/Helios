@@ -9,7 +9,7 @@
         </p>
       </div>
 
-      <!-- Acciones -->
+      <!-- Acciones visuales -->
       <div class="app-toolbar">
         <button type="button" class="app-btn" (click)="openModal()">
           + Nueva misión
@@ -24,22 +24,22 @@
       </div>
     </header>
 
-    <!-- Misiones existentes -->
-    <section class="flex flex-col gap-3">
-      <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
-        Mis misiones
-      </h2>
-
-      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
-        <app-mission-item></app-mission-item>
-        <app-mission-item></app-mission-item>
-        <app-mission-item></app-mission-item>
-      </div>
+    <!-- Tabla de misiones -->
+    <section class="app-card flex flex-col gap-4">
+      <helios-table
+        [tableDefinition]="missionTableDefinition"
+        [rows]="missions"
+        [paginationEnabled]="false"
+        [filterEnabled]="false"
+      />
     </section>
   </div>
 
   <!-- Modal de selección de plantillas -->
   @if (modalOpen) {
-    <app-template-selector-modal (closed)="closeModal()" />
+    <app-template-selector-modal
+      (closed)="closeModal()"
+      (templateSelected)="onTemplateSelected($event)"
+    />
   }
 </main>

@@ -10,7 +10,6 @@ import {
 import { FormsModule } from "@angular/forms";
 
 import { unixTimestampToDateMilliseconds } from "./table-date.utils";
-
 import {
   ButtonColumn,
   Column,
@@ -353,17 +352,21 @@ export class TableComponent<T extends Record<string, unknown>> {
       if (typeof raw === "number") {
         const milliseconds = unixTimestampToDateMilliseconds(raw);
         return (
-          this.datePipe.transform(milliseconds, "yyyy-MM-dd HH:mm:ss") ??
+          this.datePipe.transform(milliseconds, "dd/MM/yyyy HH:mm") ??
           String(raw)
         );
       }
 
       if (typeof raw === "string") {
         const parsed = Number(raw);
-        if (!Number.isNaN(parsed)) {
-          const milliseconds = unixTimestampToDateMilliseconds(parsed);
+        const milliseconds =
+          raw.trim() !== "" && !Number.isNaN(parsed)
+            ? unixTimestampToDateMilliseconds(parsed)
+            : new Date(raw).getTime();
+
+        if (!Number.isNaN(milliseconds)) {
           return (
-            this.datePipe.transform(milliseconds, "yyyy-MM-dd HH:mm:ss") ?? raw
+            this.datePipe.transform(milliseconds, "dd/MM/yyyy HH:mm") ?? raw
           );
         }
       }

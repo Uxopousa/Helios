@@ -6,6 +6,7 @@ import {
   ViewChild,
 } from "@angular/core";
 import { Map } from "maplibre-gl";
+import { RouterLink } from "@angular/router";
 
 import {
   TabsComponent,
@@ -14,7 +15,7 @@ import {
 
 @Component({
   selector: "app-mission-editor",
-  imports: [TabsComponent],
+  imports: [TabsComponent, RouterLink],
   templateUrl: "./mission-editor.html",
   styleUrl: "./mission-editor.scss",
 })
