@@ -7,15 +7,26 @@ import {
 } from "@angular/core";
 import { Map } from "maplibre-gl";
 
+import {
+  TabsComponent,
+  type TabItem,
+} from "../../../shared/tabs/tabs.component";
+
 @Component({
   selector: "app-mission-editor",
-  imports: [],
+  imports: [TabsComponent],
   templateUrl: "./mission-editor.html",
   styleUrl: "./mission-editor.scss",
 })
 export class MissionEditor implements AfterViewInit, OnDestroy {
   @ViewChild("mapContainer")
   private mapContainer!: ElementRef<HTMLDivElement>;
+  readonly editorTabs: TabItem[] = [
+    { id: "configurar", label: "Configurar item" },
+    { id: "items", label: "Items" },
+  ];
+
+  selectedTabId = "configurar";
 
   private map?: Map;
 
