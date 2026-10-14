@@ -1,0 +1,45 @@
+<main class="app-page">
+  <div class="app-container flex flex-col gap-6">
+    <!-- Cabecera -->
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <h1 class="responsive-heading">Misiones</h1>
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Gestiona tus misiones y plantillas.
+        </p>
+      </div>
+
+      <!-- Acciones -->
+      <div class="app-toolbar">
+        <button type="button" class="app-btn" (click)="openModal()">
+          + Nueva misión
+        </button>
+
+        <button
+          type="button"
+          class="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+        >
+          Importar misión
+        </button>
+      </div>
+    </header>
+
+    <!-- Misiones existentes -->
+    <section class="flex flex-col gap-3">
+      <h2 class="text-lg font-semibold text-slate-900 dark:text-slate-100">
+        Mis misiones
+      </h2>
+
+      <div class="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
+        <app-mission-item></app-mission-item>
+        <app-mission-item></app-mission-item>
+        <app-mission-item></app-mission-item>
+      </div>
+    </section>
+  </div>
+
+  <!-- Modal de selección de plantillas -->
+  @if (modalOpen) {
+    <app-template-selector-modal (closed)="closeModal()" />
+  }
+</main>
