@@ -1,23 +1,30 @@
+@use "sass:map";
 @use "sass:math";
-@use "@angular/material" as mat;
 
 @mixin color($theme) {
+  $color-config: map.get($theme, "color");
+  $primary-color: map.get($color-config, "primary");
+
   .title {
-    color: mat.get-theme-color($theme, primary);
+    color: $primary-color;
   }
 }
 
 @mixin density($theme) {
-  $density-scale: mat.get-theme-density($theme);
+  $density-scale: map.get($theme, "density");
+  $margin: 16;
   $font-size: 24;
 
   @if $density-scale > 0 {
+    $margin: $margin * ($density-scale + 1);
     $font-size: $font-size * ($density-scale + 1);
   } @else if $density-scale < 0 {
+    $margin: math.div($margin, (math.abs($density-scale) + 1));
     $font-size: math.div($font-size, (math.abs($density-scale) + 1));
   }
 
   .title {
+    margin: #{$margin}px;
     font-size: #{$font-size}px;
   }
 }

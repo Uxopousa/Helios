@@ -1,37 +1,636 @@
-@use "@angular/material" as mat;
-@use "theming";
-@use "themes";
+@import "maplibre-gl/dist/maplibre-gl.css";
+@import "tailwindcss";
 
-// Loop through themes and generate encapsulated Angular Material themes
-@each $name, $theme in themes.$themes {
-  .theme-#{"" + $name} {
-    @include mat.system-level-colors($theme);
-    @include mat.system-level-typography($theme);
-    @include mat.system-level-elevation($theme);
-    @include mat.system-level-shape($theme);
-    @include mat.system-level-state($theme);
-    @include mat.core-theme($theme);
-    @include mat.button-theme($theme);
-    @include mat.card-theme($theme);
-    @include mat.toolbar-theme($theme);
+@custom-variant dark (&:where(.dark, .dark *));
 
-    // TODO: use only components that are used in the project
-    @include theming.all-component-colors($theme);
+:root {
+  --font-sans: inter;
+  --color-primary-500: #0e7490;
+  --color-primary-700: #075985;
+  --color-primary-900: #164e63;
+  --color-primary-default: #164e63;
+  --color-secondary-500: #e11d48;
+  --color-secondary-700: #be123c;
+  --color-secondary-default: #e11d48;
+  --color-background-light: #f8fafc;
+  --color-background-dark: #0f172a;
+  --color-surface-light: #fff;
+  --color-surface-dark: #1f2937;
+  --color-text-light: #0f172a;
+  --color-text-dark: #e5e7eb;
+  --breakpoint-xs: 30rem;
+  --max-width-content: 120rem;
+  --spacing-page: clamp(0.75rem, 1.5vw, 1.5rem);
+  --spacing-section: clamp(0.75rem, 1.25vw, 1.25rem);
 
-    @if mat.theme-has($theme, density) {
-      @include theming.all-component-densities($theme);
-    }
-  }
+  /* Compact application density without scaling the viewport or hit areas. */
+  font-size: 14px;
+}
+
+@theme inline {
+  --font-sans: inter, system-ui, sans-serif;
+  --color-primary-500: #0e7490;
+  --color-primary-700: #075985;
+  --color-primary-900: #164e63;
+  --color-primary: #164e63;
+  --color-secondary-500: #e11d48;
+  --color-secondary-700: #be123c;
+  --color-secondary: #e11d48;
+  --color-background-light: #f8fafc;
+  --color-background-dark: #0f172a;
+  --color-surface-light: #fff;
+  --color-surface-dark: #1f2937;
+  --color-text-light: #0f172a;
+  --color-text-dark: #e5e7eb;
+}
+
+/* Manual theme overrides for legacy utility classes used across the app. */
+.dark .bg-slate-50 {
+  background-color: #172033 !important;
+}
+
+.dark .bg-slate-100 {
+  background-color: #334155 !important;
+}
+
+.dark .border-slate-200,
+.dark .border-slate-300 {
+  border-color: #334155 !important;
+}
+
+.dark .text-primary-900,
+.dark .text-slate-950,
+.dark .text-slate-900,
+.dark .text-slate-800 {
+  color: #e2e8f0 !important;
+}
+
+.dark .text-slate-700 {
+  color: #cbd5e1 !important;
+}
+
+.dark .text-slate-600 {
+  color: #cbd5e1 !important;
+}
+
+.dark .text-slate-500 {
+  color: #94a3b8 !important;
+}
+
+.helios-tab-inactive {
+  color: #64748b;
+}
+
+.helios-tab-selected {
+  background-color: var(--color-primary-900);
+  color: #fff;
+}
+
+.dark .helios-tab-inactive {
+  color: #fff !important;
+}
+
+.dark .helios-tab-selected {
+  background-color: var(--color-secondary-500);
+  color: #fff !important;
+}
+
+.dark .bg-gradient-app {
+  background: linear-gradient(
+    180deg,
+    var(--color-background-dark),
+    var(--color-secondary-700)
+  ) !important;
+}
+
+.dark .sidenav-link.active {
+  background-color: var(--color-surface-dark) !important;
 }
 
 html,
 body {
-  height: 100%;
+  @apply m-0 min-h-full p-0 font-sans antialiased bg-background-light text-text-light dark:bg-background-dark dark:text-text-dark;
+
+  overflow-x: hidden;
+  min-width: 320px;
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    "Segoe UI",
+    Roboto,
+    Arial,
+    sans-serif;
 }
 
 body {
-  margin: 0;
-  font: var(--mat-sys-body-large);
-  color: var(--mat-sys-on-surface);
-  background: var(--mat-sys-surface);
+  text-rendering: optimizelegibility;
+
+  -webkit-font-smoothing: antialiased;
+}
+
+button,
+a,
+input,
+select,
+textarea {
+  -webkit-tap-highlight-color: transparent;
+}
+
+button,
+[role="button"],
+a {
+  touch-action: manipulation;
+}
+
+button:not(:disabled),
+[role="button"]:not([aria-disabled="true"]),
+a {
+  cursor: pointer;
+}
+
+button:disabled,
+[role="button"][aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+::selection {
+  color: white;
+  background: var(--color-primary-700);
+}
+
+* {
+  scrollbar-color: rgb(100 116 139 / 45%) transparent;
+  scrollbar-width: thin;
+}
+
+*::-webkit-scrollbar {
+  width: 0.5rem;
+  height: 0.5rem;
+}
+
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+*::-webkit-scrollbar-thumb {
+  border: 2px solid transparent;
+  border-radius: 9999px;
+  background-color: rgb(100 116 139 / 45%);
+  background-clip: padding-box;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+@keyframes helios-feedback-pop {
+  0% {
+    transform: scale(0.72);
+    opacity: 0;
+  }
+
+  70% {
+    transform: scale(1.08);
+  }
+
+  100% {
+    transform: scale(1);
+    opacity: 1;
+  }
+}
+
+@keyframes helios-feedback-panel-in {
+  0% {
+    transform: translateX(1.5rem);
+    opacity: 0;
+  }
+
+  100% {
+    transform: translateX(0);
+    opacity: 1;
+  }
+}
+
+@keyframes helios-feedback-draw {
+  0% {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 1;
+  }
+
+  100% {
+    stroke-dasharray: 1;
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes helios-feedback-error-shake {
+  0% {
+    transform: scale(0.72);
+    opacity: 0;
+  }
+
+  45% {
+    transform: scale(1.05) translateX(0);
+    opacity: 1;
+  }
+
+  60% {
+    transform: scale(1) translateX(-0.25rem);
+  }
+
+  75% {
+    transform: scale(1) translateX(0.25rem);
+  }
+
+  100% {
+    transform: scale(1) translateX(0);
+    opacity: 1;
+  }
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+}
+
+img,
+svg,
+video,
+canvas {
+  max-width: 100%;
+}
+
+input,
+select,
+textarea {
+  min-width: 0;
+  max-width: 100%;
+}
+
+input:not([type="checkbox"], [type="radio"]),
+select,
+button {
+  min-height: 2.75rem;
+}
+
+textarea {
+  resize: vertical;
+  min-height: 5rem;
+}
+
+table {
+  border-spacing: 0;
+  border-collapse: separate;
+  width: 100%;
+}
+
+@layer components {
+  .app-page {
+    @apply flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-3 sm:gap-4 sm:p-4 lg:p-6;
+  }
+
+  .app-card {
+    @apply min-w-0 rounded-xl border border-slate-200 bg-surface-light p-3 shadow-sm sm:rounded-2xl sm:p-4;
+  }
+
+  .app-btn {
+    @apply inline-flex min-h-11 items-center justify-center rounded-full px-4 py-2 text-sm font-medium text-white transition-[background-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-px hover:bg-primary-700 hover:shadow-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary-900 active:translate-y-0 active:shadow-sm disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:translate-y-0 sm:text-base;
+
+    background-color: var(--color-primary);
+  }
+
+  .app-control-button {
+    @apply flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-xl bg-[#f0f0f1] px-2 py-2.5 text-xs font-bold text-[#be123c] transition-[background-color,box-shadow,transform] duration-200 ease-out hover:-translate-y-0.5 hover:bg-[#e7e7e9] hover:shadow-md focus:outline-none active:translate-y-0 active:shadow-sm dark:bg-slate-700 dark:text-rose-400 dark:hover:bg-slate-600 sm:min-h-[5.25rem] sm:gap-2 sm:py-3 sm:text-sm;
+
+    &:focus {
+      outline: 2px solid rgb(30 58 138 / 30%);
+      outline-offset: 2px;
+    }
+  }
+
+  .app-control-button-danger {
+    @apply flex min-h-[4.5rem] flex-col items-center justify-center gap-1.5 rounded-xl bg-red-50 px-2 py-2.5 text-xs font-bold text-red-700 transition hover:bg-red-100 focus:outline-none dark:bg-red-950/50 dark:text-red-300 dark:hover:bg-red-950/70 sm:min-h-[5.25rem] sm:gap-2 sm:py-3 sm:text-sm;
+
+    &:focus {
+      outline: 2px solid rgb(185 28 28 / 30%);
+      outline-offset: 2px;
+    }
+  }
+
+  .map-overlay-panel {
+    @apply rounded-xl border border-white/10 bg-black/70 text-white shadow-xl backdrop-blur-sm sm:rounded-2xl sm:shadow-2xl;
+  }
+
+  .map-overlay-input {
+    @apply rounded-lg border border-white/10 bg-black/50 px-2.5 py-1.5 text-xs text-white placeholder:text-slate-400 focus:border-white/30 focus:outline-none sm:px-3 sm:py-2 sm:text-sm;
+  }
+
+  .responsive-grid {
+    @apply grid min-w-0 grid-cols-1 gap-3 sm:gap-4 md:grid-cols-2 xl:grid-cols-3;
+  }
+
+  .responsive-heading {
+    @apply text-xl font-semibold tracking-tight sm:text-2xl lg:text-3xl;
+  }
+
+  .app-container {
+    @apply mx-auto w-full max-w-[120rem] min-w-0;
+  }
+
+  .app-toolbar {
+    @apply flex min-w-0 flex-wrap items-center gap-2 sm:gap-3;
+  }
+
+  .app-toolbar > * {
+    @apply min-w-0 max-w-full;
+  }
+
+  .app-form-grid {
+    @apply grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2 lg:gap-4;
+  }
+
+  .app-scroll {
+    @apply min-h-0 min-w-0 overflow-auto overscroll-contain;
+  }
+
+  .app-dialog {
+    @apply flex max-h-[calc(100dvh-1.5rem)] w-[calc(100vw-1.5rem)] max-w-2xl flex-col overflow-hidden rounded-xl sm:max-h-[90dvh] sm:w-[calc(100vw-2rem)] sm:rounded-2xl;
+  }
+
+  .control-page {
+    background: #f1f5f9;
+  }
+
+  .control-map-shell {
+    border: 1px solid rgb(148 163 184 / 35%);
+    background: #e2e8f0;
+    box-shadow: inset 0 0 0 1px rgb(255 255 255 / 60%);
+  }
+
+  .control-side-panel {
+    min-width: 0;
+  }
+
+  .control-panel {
+    border-color: rgb(148 163 184 / 35%);
+    background: rgb(255 255 255 / 94%);
+    box-shadow: 0 10px 30px rgb(15 23 42 / 8%);
+  }
+
+  .control-page helios-tabs {
+    display: block;
+    min-width: 0;
+  }
+
+  .control-page helios-tabs > * {
+    min-width: 0;
+    max-width: 100%;
+  }
+
+  .dark .app-card {
+    @apply border-slate-700 bg-surface-dark;
+  }
+
+  .dark .control-page {
+    background: #0f172a;
+  }
+
+  .dark .control-panel {
+    background: rgb(30 41 59 / 94%);
+  }
+
+  .dark .control-map-shell {
+    border-color: #334155;
+    background: #1e293b;
+    box-shadow: inset 0 0 0 1px rgb(15 23 42 / 60%);
+  }
+
+  .dark .control-panel {
+    border-color: #334155;
+  }
+
+  .dark .control-page-title,
+  .dark .control-panel h2 {
+    color: #e2e8f0;
+  }
+
+  .dark .text-primary-900,
+  .dark .text-slate-950,
+  .dark .text-slate-900,
+  .dark .text-slate-800 {
+    color: #e2e8f0;
+  }
+
+  .dark .text-slate-700 {
+    color: #cbd5e1;
+  }
+}
+
+@media (width <= 639px) {
+  .app-page {
+    padding-bottom: max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .app-card {
+    border-radius: 0.875rem;
+  }
+
+  .app-toolbar > button,
+  .app-toolbar > .app-btn {
+    flex: 1 1 auto;
+  }
+
+  .map-overlay-panel {
+    max-width: calc(100vw - 5rem);
+  }
+}
+
+@media (width < 1280px) {
+  .control-page .control-panel {
+    min-height: 0;
+  }
+
+  .control-page .app-control-button {
+    min-height: 4.25rem;
+  }
+}
+
+@media (width <= 767px) {
+  .sidenav-panel {
+    padding-block: max(0.75rem, env(safe-area-inset-top))
+      max(0.75rem, env(safe-area-inset-bottom));
+  }
+
+  .sidenav-panel.w-52 {
+    width: min(13rem, calc(100vw - 4rem));
+  }
+
+  .sidenav-panel .sidenav-text[class*="--visible"] {
+    max-width: min(10rem, calc(100vw - 7rem));
+  }
+}
+
+@media (width >= 768px) {
+  .sidenav-panel.w-20 {
+    width: 5rem;
+  }
+
+  .sidenav-panel.w-52 {
+    width: 13rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    transition-duration: 0.01ms !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+  }
+}
+
+.helios-zone-popup.maplibregl-popup .maplibregl-popup-content {
+  padding: 0.4rem 0.65rem;
+  border: 1px solid rgb(255 255 255 / 12%);
+  border-radius: 0.5rem;
+
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.2;
+  color: #fff;
+
+  background: rgb(0 0 0 / 80%);
+  backdrop-filter: blur(4px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
+}
+
+.helios-zone-popup.maplibregl-popup .maplibregl-popup-tip {
+  border-top-color: rgb(0 0 0 / 80%);
+}
+
+.helios-event-event-popup .maplibregl-popup-content {
+  min-width: 14rem;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid rgb(148 163 184 / 35%);
+  border-radius: 0.75rem;
+  box-shadow: 0 12px 30px rgb(15 23 42 / 28%);
+}
+
+.helios-event-event-popup .maplibregl-popup-close-button {
+  z-index: 1;
+  top: 0.25rem;
+  right: 0.35rem;
+  width: 1.75rem;
+  height: 1.75rem;
+  border-radius: 9999px;
+  color: #64748b;
+}
+
+.helios-event-event-popup .maplibregl-popup-close-button:hover {
+  color: #164e63;
+  background: #ecfeff;
+}
+
+.helios-event-event-popup-content {
+  display: flex;
+  flex-direction: column;
+  gap: 0.2rem;
+  padding: 0.9rem;
+  color: #0f172a;
+  background: #fff;
+}
+
+.helios-event-event-popup-title {
+  padding-right: 1.5rem;
+  font-size: 0.8rem;
+  font-weight: 700;
+  color: #164e63;
+}
+
+.helios-event-event-popup-operation {
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.helios-event-event-popup-details {
+  margin-bottom: 0.35rem;
+  font-size: 0.7rem;
+  color: #64748b;
+}
+
+.helios-event-event-popup-button {
+  align-self: flex-start;
+  border-radius: 0.45rem;
+  padding: 0.35rem 0.65rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  color: #fff;
+  background: #164e63;
+}
+
+.helios-event-event-popup-button:hover {
+  background: #075985;
+}
+
+.helios-event-event-marker {
+  position: relative;
+  display: block;
+  width: 1.5rem;
+  height: 1.5rem;
+  min-width: 1.5rem;
+  min-height: 1.5rem;
+  padding: 0;
+  border: 2px solid #fff;
+  border-radius: 50% 50% 50% 0;
+  background: var(--color-secondary-500);
+  box-shadow: 0 3px 8px rgb(15 23 42 / 55%);
+  cursor: pointer;
+  transform: rotate(-45deg);
+  transition:
+    background-color 160ms ease,
+    box-shadow 160ms ease,
+    transform 160ms ease;
+}
+
+.helios-event-event-marker::after {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 0.42rem;
+  height: 0.42rem;
+  border-radius: 50%;
+  background: #fff;
+  content: "";
+  transform: translate(-50%, -50%) rotate(45deg);
+}
+
+.helios-event-event-marker:hover,
+.helios-event-event-marker:focus-visible {
+  background: var(--color-secondary-700);
+  box-shadow: 0 4px 10px rgb(15 23 42 / 65%);
+  outline: 2px solid #fff;
+  outline-offset: 2px;
+  transform: rotate(-45deg) scale(1.1);
+}
+
+@utility bg-gradient-app {
+  background: linear-gradient(
+    180deg,
+    var(--color-primary-900),
+    var(--color-primary-500)
+  );
+}
+
+@utility bg-gradient-app-dark {
+  background: linear-gradient(
+    180deg,
+    var(--color-background-dark),
+    var(--color-secondary-700)
+  );
 }

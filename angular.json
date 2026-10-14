@@ -30,6 +30,7 @@
               "src/assets"
             ],
             "styles": [
+              "src/tailwind.css",
               "src/helios-foundation.css",
               "src/helios-components.css",
               "src/styles.scss"
@@ -91,25 +92,42 @@
           "configurations": {
             "development": {
               "tsConfig": "tsconfig.spec.json",
-              "include": ["src/**/*.spec.ts"]
+              "include": [
+                "src/**/*.spec.ts"
+              ]
             },
             "ci": {
               "tsConfig": "tsconfig.spec.json",
-              "include": ["src/**/*.spec.ts"],
+              "include": [
+                "src/**/*.spec.ts"
+              ],
               "watch": false,
               "headless": true,
               "coverage": true,
-              "coverageInclude": ["src/**/*.ts"],
-              "coverageExclude": ["src/**/*.spec.ts"],
-              "coverageReporters": ["text-summary"],
+              "coverageInclude": [
+                "src/**/*.ts"
+              ],
+              "coverageExclude": [
+                "src/**/*.spec.ts"
+              ],
+              "coverageReporters": [
+                "text-summary"
+              ],
               "reporters": [
-                ["junit", { "outputFile": "junit.xml" }],
+                [
+                  "junit",
+                  {
+                    "outputFile": "junit.xml"
+                  }
+                ],
                 "default"
               ]
             }
           },
           "options": {
-            "browsers": ["chromium"],
+            "browsers": [
+              "chromium"
+            ],
             "runnerConfig": true
           }
         }

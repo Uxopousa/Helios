@@ -1,13 +1,17 @@
-<div class="app-shell">
-  <aside class="app-sidebar">
-    <helios-sidenav></helios-sidenav>
-  </aside>
-
-  <div class="app-workspace">
-    <main class="app-main">
-      <router-outlet></router-outlet>
-    </main>
+<div
+  class="flex min-h-dvh h-dvh overflow-hidden bg-gradient-app dark:bg-gradient-app-dark"
+>
+  <div class="flex-shrink-0">
+    <helios-sidenav class="h-full"></helios-sidenav>
   </div>
-</div>
 
-<helios-toast-host></helios-toast-host>
+  <div class="min-w-0 flex-1 h-full overflow-hidden">
+    <div
+      class="h-full w-full overflow-hidden bg-white dark:bg-background-dark md:rounded-s-3xl"
+    >
+      <router-outlet></router-outlet>
+    </div>
+  </div>
+
+  <helios-toast-host />
+</div>

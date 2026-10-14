@@ -1,68 +1,232 @@
 <aside
-  class="sidenav-panel"
-  [class.sidenav-panel--expanded]="menuOpen()"
-  [attr.aria-label]="'Menú principal'"
+  class="sidenav-panel h-full shrink-0 overflow-hidden bg-gradient-app py-6 text-white dark:bg-gradient-app-dark"
+  [class.w-20]="!menuOpen()"
+  [class.w-52]="menuOpen()"
 >
-  <div class="sidenav-inner">
-    <header class="sidenav-header">
+  <div class="flex h-full flex-col items-center justify-between">
+    <div
+      class="relative flex h-10 w-full items-center justify-center transition-all duration-300"
+    >
       <button
-        class="sidenav-toggle"
+        class="absolute top-1/2 left-6 z-30 flex -translate-y-1/2 items-center p-2 text-white"
         type="button"
         (click)="toggleMenu()"
-        [attr.aria-expanded]="menuOpen()"
-        [attr.aria-label]="menuOpen() ? 'Contraer menú' : 'Expandir menú'"
+        aria-label="Abrir o cerrar menú"
       >
         @if (menuOpen()) {
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="m15 18-6-6 6-6" />
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M15 6L9 12L15 18"
+              stroke="#FFFFFF"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
           </svg>
         } @else {
-          <svg viewBox="0 0 24 24" aria-hidden="true">
-            <path d="M4 6h16M4 12h16M4 18h16" />
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+          >
+            <path
+              d="M5 7H19"
+              stroke="#FFFFFF"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M5 12H19"
+              stroke="#FFFFFF"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+            <path
+              d="M5 17H19"
+              stroke="#FFFFFF"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
           </svg>
         }
       </button>
 
       <img
-        class="sidenav-logo"
-        [class.sidenav-logo--visible]="menuOpen()"
+        class="sidenav-logo h-auto w-10"
+        [class.opacity-100]="menuOpen()"
+        [class.opacity-0]="!menuOpen()"
         src="assets/images/mini_logo.svg"
-        alt="Helios"
+        alt="Logo"
+        loading="lazy"
       />
-    </header>
+    </div>
 
-    <nav class="sidenav-nav" aria-label="Secciones">
-      @for (section of sections; track section.id) {
-        <button
-          class="sidenav-link"
-          [class.sidenav-link--active]="selectedItem() === section.id"
-          [class.sidenav-link--centered]="!menuOpen()"
-          type="button"
-          (click)="selectItem(section.id)"
-          [attr.aria-current]="selectedItem() === section.id ? 'page' : null"
-          [attr.title]="!menuOpen() ? section.label : null"
-        >
-          <img
-            class="sidenav-icon"
-            [src]="'assets/icons/sidenav/' + section.icon + '-' +
-              (selectedItem() === section.id ? 'orange' : 'white') + '.svg'"
-            alt=""
-          />
-          <span
-            class="sidenav-label"
-            [class.sidenav-label--visible]="menuOpen()"
+    <nav class="mt-10 flex w-full flex-col gap-3 ps-3">
+      @for (section of sections(); track section.link) {
+        <div class="relative flex h-[40px] w-full items-center">
+          <a
+            class="sidenav-link z-10 flex w-full flex-row items-center px-4 py-3"
+            [routerLink]="section.link"
+            routerLinkActive="active bg-background-light text-[#ff6a2a] font-bold"
+            [routerLinkActiveOptions]="{ exact: section.exact !== false }"
+            #rla="routerLinkActive"
+            [class.text-white]="!rla.isActive"
+            [class.inactive]="!rla.isActive"
           >
-            {{ section.label }}
-          </span>
-        </button>
+            <img
+              class="h-5 w-5 shrink-0"
+              [src]="iconPath(section, rla.isActive)"
+              [alt]="section.labelKey + ' icon'"
+              loading="lazy"
+            />
+            <span
+              class="sidenav-text overflow-hidden whitespace-nowrap"
+              [class.ps-2]="menuOpen()"
+              [class.sidenav-text--visible]="menuOpen()"
+            >
+              {{ section.labelKey }}
+            </span>
+          </a>
+        </div>
       }
     </nav>
 
-    <footer class="sidenav-footer">
-      <div class="sidenav-footer-mark" aria-hidden="true">HX</div>
-      <span class="sidenav-build" [class.sidenav-label--visible]="menuOpen()">
-        Helios · Maqueta visual
-      </span>
-    </footer>
+    <div
+      class="flex w-full flex-col items-center justify-center gap-2 px-2 pb-2 transition-all duration-300"
+    >
+      <button
+        class="sidenav-link z-10 flex w-full flex-row items-center px-4 py-3 text-white inactive"
+        [class.justify-center]="!menuOpen()"
+        type="button"
+        (click)="toggleTheme()"
+        [attr.aria-label]="
+          darkMode() ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+        "
+        [attr.title]="
+          darkMode() ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+        "
+        [attr.aria-pressed]="darkMode()"
+      >
+        <svg
+          class="h-5 w-5 shrink-0"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          @if (darkMode()) {
+            <circle
+              cx="12"
+              cy="12"
+              r="4"
+              stroke="currentColor"
+              stroke-width="2"
+            />
+            <path
+              d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+            />
+          } @else {
+            <path
+              d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linejoin="round"
+            />
+          }
+        </svg>
+        <span
+          class="sidenav-text overflow-hidden whitespace-nowrap"
+          [class.ps-2]="menuOpen()"
+          [class.sidenav-text--visible]="menuOpen()"
+        >
+          {{ darkMode() ? "Tema claro" : "Tema oscuro" }}
+        </span>
+      </button>
+
+      <button
+        class="sidenav-link z-10 flex w-full flex-row items-center px-4 py-3 text-white inactive"
+        [class.justify-center]="!menuOpen()"
+        type="button"
+        (click)="logout()"
+        [disabled]="loggingOut()"
+        aria-label="Cerrar sesión"
+        title="Cerrar sesión"
+      >
+        <svg
+          class="h-5 w-5 shrink-0"
+          width="20"
+          height="20"
+          viewBox="0 0 24 24"
+          fill="none"
+          aria-hidden="true"
+        >
+          <path
+            d="M10 7V6a2 2 0 0 1 2-2h7a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-1"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+          <path
+            d="M15 12H3m0 0 3-3m-3 3 3 3"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            stroke-linejoin="round"
+          />
+        </svg>
+        <span
+          class="sidenav-text overflow-hidden whitespace-nowrap"
+          [class.ps-2]="menuOpen()"
+          [class.sidenav-text--visible]="menuOpen()"
+        >
+          Cerrar sesión
+        </span>
+      </button>
+
+      <div class="sidenav-build-info w-full text-center">
+        @if (menuOpen()) {}
+      </div>
+    </div>
   </div>
 </aside>
+
+@if (loggingOut()) {
+  <div
+    class="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 p-4"
+    role="alertdialog"
+    aria-modal="true"
+    [attr.aria-labelledby]="'logout-dialog-title'"
+    [attr.aria-describedby]="'logout-dialog-message'"
+  >
+    <section
+      class="flex w-full max-w-sm flex-col items-center gap-4 rounded-2xl bg-white px-6 py-8 shadow-2xl dark:bg-slate-800"
+    >
+      <helios-loading />
+      <div class="text-center">
+        <h2
+          id="logout-dialog-title"
+          class="text-base font-bold text-primary-900 dark:text-slate-100"
+        >
+          Cerrando sesión
+        </h2>
+        <p
+          id="logout-dialog-message"
+          class="mt-1 text-sm text-slate-600 dark:text-slate-300"
+        >
+          Espera mientras se cierra tu sesión.
+        </p>
+      </div>
+    </section>
+  </div>
+}
