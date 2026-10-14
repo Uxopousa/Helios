@@ -1,0 +1,243 @@
+<main class="app-page">
+  <div class="app-container flex flex-col gap-5">
+    <!-- Cabecera -->
+    <header class="flex flex-wrap items-center justify-between gap-4">
+      <div>
+        <a
+          routerLink="/mission-list"
+          class="mb-2 inline-flex items-center gap-2 text-sm text-slate-500 transition hover:text-cyan-600 dark:text-slate-400"
+        >
+          <span class="material-icons text-lg">arrow_back</span>
+          Volver a misiones
+        </a>
+
+        <h1 class="responsive-heading">
+          Editor de misión (es necesario el título?)
+        </h1>
+
+        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+          Información que podemos querer poner.
+        </p>
+      </div>
+    </header>
+
+    <!-- Editor -->
+    <div class="mission-editor-layout">
+      <!-- Panel del mapa -->
+      <section class="app-card flex min-w-0 flex-col gap-4">
+        <!-- Herramientas del mapa -->
+        <!-- Mapa con controles flotantes -->
+        <div class="mission-map-wrapper">
+          <div #mapContainer class="mission-map"></div>
+
+          <!-- Herramientas flotantes -->
+          <div class="map-floating-toolbar">
+            <button
+              type="button"
+              class="map-tool-button map-tool-primary"
+              title="Añadir elemento"
+              aria-label="Añadir elemento"
+            >
+              <span class="material-icons">add</span>
+            </button>
+
+            <div class="map-toolbar-divider"></div>
+
+            <button
+              type="button"
+              class="map-tool-button"
+              title="Deshacer"
+              aria-label="Deshacer"
+            >
+              <span class="material-icons">undo</span>
+            </button>
+
+            <button
+              type="button"
+              class="map-tool-button map-tool-danger"
+              title="Eliminar elemento"
+              aria-label="Eliminar elemento"
+            >
+              <span class="material-icons">delete_outline</span>
+            </button>
+          </div>
+
+          <!-- Indicador del área -->
+          <div class="map-selection-badge">
+            <span class="h-2 w-2 rounded-full bg-cyan-500"></span>
+            Área de misión
+          </div>
+
+          <!-- Escala decorativa -->
+          <div class="map-scale">
+            <span class="map-scale-line"></span>
+            <span>500 m</span>
+          </div>
+        </div>
+        <!-- Leyenda -->
+        <div
+          class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500 dark:text-slate-400"
+        >
+          <span class="inline-flex items-center gap-2">
+            <span
+              class="h-3 w-3 rounded-full border-2 border-cyan-600 bg-cyan-100"
+            ></span>
+            Área de misión
+          </span>
+
+          <span class="inline-flex items-center gap-2">
+            <span
+              class="h-3 w-3 rounded-full border-2 border-rose-500 bg-rose-100"
+            ></span>
+            Punto de referencia
+          </span>
+        </div>
+      </section>
+
+      <!-- Panel de configuración -->
+      <aside class="app-card flex flex-col gap-5">
+        <div>
+          <h2 class="font-semibold text-slate-900 dark:text-slate-100">
+            Configuración
+          </h2>
+
+          <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+            Parámetros generales de la misión.
+          </p>
+        </div>
+
+        <!-- Nombre -->
+        <div class="flex flex-col gap-2">
+          <label
+            for="mission-name"
+            class="text-sm font-medium text-slate-700 dark:text-slate-300"
+          >
+            Nombre de la misión
+          </label>
+
+          <input
+            id="mission-name"
+            type="text"
+            placeholder="Ej. Inspección parcela norte"
+            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          />
+        </div>
+
+        <!-- Altura -->
+        <div class="flex flex-col gap-2">
+          <label
+            for="altitude"
+            class="text-sm font-medium text-slate-700 dark:text-slate-300"
+          >
+            Altura de vuelo
+          </label>
+
+          <div class="relative">
+            <input
+              id="altitude"
+              type="number"
+              min="1"
+              value="50"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-12 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+
+            <span
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
+            >
+              m
+            </span>
+          </div>
+        </div>
+
+        <!-- Separación entre pasadas -->
+        <div class="flex flex-col gap-2">
+          <label
+            for="spacing"
+            class="text-sm font-medium text-slate-700 dark:text-slate-300"
+          >
+            Separación entre pasadas
+          </label>
+
+          <div class="relative">
+            <input
+              id="spacing"
+              type="number"
+              min="1"
+              value="10"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-12 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+
+            <span
+              class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
+            >
+              m
+            </span>
+          </div>
+        </div>
+
+        <!-- Patrón -->
+        <div class="flex flex-col gap-2">
+          <label
+            for="pattern"
+            class="text-sm font-medium text-slate-700 dark:text-slate-300"
+          >
+            Patrón de barrido
+          </label>
+
+          <select
+            id="pattern"
+            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+          >
+            <option value="parallel">Pasadas paralelas</option>
+            <option value="crosshatch">Cuadrícula cruzada</option>
+            <option value="perimeter">Solo perímetro</option>
+          </select>
+        </div>
+
+        <!-- Resumen del área -->
+        <div
+          class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60"
+        >
+          <div class="flex items-start gap-3">
+            <span class="material-icons text-cyan-600 dark:text-cyan-400">
+              info
+            </span>
+
+            <div>
+              <p class="text-sm font-medium text-slate-800 dark:text-slate-200">
+                Aviso
+              </p>
+
+              <p
+                class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400"
+              >
+                Esto será un aviso
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Acción principal -->
+        <button type="button" class="app-btn w-full justify-center">
+          <span class="material-icons mr-1 align-middle text-lg">
+            check_circle
+          </span>
+          Validar configuración
+        </button>
+        <div class="flex flex-row gap-2">
+          <button type="button" class="app-btn flex-1 justify-center">
+            <span class="material-icons mr-1 align-middle text-lg">save</span>
+            Guardar misión
+          </button>
+
+          <button type="button" class="app-btn flex-1 justify-center">
+            <span class="material-icons mr-1 align-middle text-lg"
+              >download_2</span
+            >
+            Exportar .plan
+          </button>
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
