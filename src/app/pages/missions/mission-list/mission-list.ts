@@ -1,7 +1,6 @@
 import { Component, inject } from "@angular/core";
 import { Router } from "@angular/router";
 
-import { MissionItem } from "../../../core/components/mission-item/mission-item";
 import { TableComponent } from "../../../shared/table/table.component";
 import type { TableDefinition } from "../../../shared/table/table.models";
 import { TemplateSelectorModal } from "../template-selector-modal/template-selector-modal";
@@ -14,14 +13,12 @@ interface MissionRow extends Record<string, unknown> {
 
 @Component({
   selector: "app-mission-list",
-  imports: [MissionItem, TemplateSelectorModal, TableComponent],
+  imports: [TemplateSelectorModal, TableComponent],
   templateUrl: "./mission-list.html",
   styleUrl: "./mission-list.scss",
 })
 export class MissionList {
-  private readonly router = inject(Router);
   modalOpen = false;
-
   readonly missionTableDefinition: TableDefinition<MissionRow> = {
     columns: [
       { cellType: "text", attribute: "name", label: "Nombre" },
@@ -35,7 +32,7 @@ export class MissionList {
         cellType: "button",
         attribute: "name",
         label: "Acción",
-        icon: "Editar",
+        iconName: "enter",
         iconKey: "Planificar sobre esta misión",
         action: (_row, _event) => this.openMissionEditorPlaceholder(),
       },
@@ -59,6 +56,7 @@ export class MissionList {
       createdAt: "2026-10-12T11:00:00",
     },
   ];
+  private readonly router = inject(Router);
 
   openMissionEditorPlaceholder(): void {
     void this.router.navigateByUrl("/mission-editor");

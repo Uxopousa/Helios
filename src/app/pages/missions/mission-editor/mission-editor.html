@@ -1,96 +1,41 @@
-<main class="app-page">
-  <div class="app-container flex flex-col gap-5">
+<main
+  class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
+>
+  <div class="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
     <!-- Cabecera -->
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <a
-          routerLink="/mission-list"
-          class="mb-2 inline-flex items-center gap-2 text-sm text-slate-500 transition hover:text-cyan-600 dark:text-slate-400"
-        >
-          <span class="material-icons text-lg">arrow_back</span>
-          Volver a misiones
-        </a>
-
-        <h1 class="responsive-heading">
-          Editor de misión (es necesario el título?)
+    <header class="flex flex-none flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="control-page-title text-xl font-bold text-primary-900">
+          Editor de misión
         </h1>
-
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Información que podemos querer poner.
-        </p>
       </div>
+
+      <a
+        routerLink="/mission-list"
+        class="inline-flex shrink-0 items-center gap-2 text-sm text-slate-500 transition hover:text-cyan-600 dark:text-slate-400"
+      >
+        <span
+          aria-hidden="true"
+          class="material-icon text-lg"
+          style="
+            --icon-url: url(&quot;/assets/icons/material/arrow_back.svg&quot;);
+          "
+        ></span>
+        Volver a misiones
+      </a>
     </header>
 
     <!-- Editor -->
     <div class="mission-editor-layout">
       <!-- Panel del mapa -->
-      <section class="app-card flex min-w-0 flex-col gap-4">
+      <section class="flex min-w-0 flex-col gap-4">
         <!-- Herramientas del mapa -->
         <!-- Mapa con controles flotantes -->
         <div class="mission-map-wrapper">
-          <div #mapContainer class="mission-map"></div>
+          <app-mission-editor-map></app-mission-editor-map>
 
           <!-- Herramientas flotantes -->
-          <div class="map-floating-toolbar">
-            <button
-              type="button"
-              class="map-tool-button map-tool-primary"
-              title="Añadir elemento"
-              aria-label="Añadir elemento"
-            >
-              <span class="material-icons">add</span>
-            </button>
-
-            <div class="map-toolbar-divider"></div>
-
-            <button
-              type="button"
-              class="map-tool-button"
-              title="Deshacer"
-              aria-label="Deshacer"
-            >
-              <span class="material-icons">undo</span>
-            </button>
-
-            <button
-              type="button"
-              class="map-tool-button map-tool-danger"
-              title="Eliminar elemento"
-              aria-label="Eliminar elemento"
-            >
-              <span class="material-icons">delete_outline</span>
-            </button>
-          </div>
-
-          <!-- Indicador del área -->
-          <div class="map-selection-badge">
-            <span class="h-2 w-2 rounded-full bg-cyan-500"></span>
-            Área de misión
-          </div>
-
-          <!-- Escala decorativa -->
-          <div class="map-scale">
-            <span class="map-scale-line"></span>
-            <span>500 m</span>
-          </div>
-        </div>
-        <!-- Leyenda -->
-        <div
-          class="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-slate-500 dark:text-slate-400"
-        >
-          <span class="inline-flex items-center gap-2">
-            <span
-              class="h-3 w-3 rounded-full border-2 border-cyan-600 bg-cyan-100"
-            ></span>
-            Área de misión
-          </span>
-
-          <span class="inline-flex items-center gap-2">
-            <span
-              class="h-3 w-3 rounded-full border-2 border-rose-500 bg-rose-100"
-            ></span>
-            Punto de referencia
-          </span>
+          <app-mission-map-toolbar></app-mission-map-toolbar>
         </div>
       </section>
 
@@ -192,9 +137,12 @@
             class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60"
           >
             <div class="flex items-start gap-3">
-              <span class="material-icons text-cyan-600 dark:text-cyan-400">
-                info
-              </span>
+              <span
+                class="material-icon text-cyan-600 dark:text-cyan-400"
+                style="
+                  --icon-url: url(&quot;/assets/icons/material/info.svg&quot;);
+                "
+              ></span>
 
               <div>
                 <p
@@ -214,21 +162,33 @@
 
           <!-- Acción principal -->
           <button type="button" class="app-btn w-full justify-center">
-            <span class="material-icons mr-1 align-middle text-lg">
-              check_circle
-            </span>
-            Validar configuración
+            <span
+              class="material-icon mr-1 align-middle text-lg"
+              style="
+                --icon-url: url(&quot;/assets/icons/material/check_circle.svg&quot;);
+              "
+            ></span>
+            Validar misión
           </button>
           <div class="flex flex-row gap-2">
             <button type="button" class="app-btn flex-1 justify-center">
-              <span class="material-icons mr-1 align-middle text-lg">save</span>
+              <span
+                class="material-icon mr-1 align-middle text-lg"
+                style="
+                  --icon-url: url(&quot;/assets/icons/material/save.svg&quot;);
+                "
+              ></span>
               Guardar misión
             </button>
 
             <button type="button" class="app-btn flex-1 justify-center">
-              <span class="material-icons mr-1 align-middle text-lg"
-                >download_2</span
-              >
+              <span
+                aria-hidden="true"
+                class="material-icon mr-1 align-middle text-lg"
+                style="
+                  --icon-url: url(&quot;/assets/icons/material/download_2.svg&quot;);
+                "
+              ></span>
               Exportar .plan
             </button>
           </div>
@@ -241,7 +201,13 @@
                 aria-label="Añadir item"
                 title="Añadir item"
               >
-                <span class="material-icons text-lg">add</span>
+                <span
+                  aria-hidden="true"
+                  class="material-icon text-lg"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/add.svg&quot;);
+                  "
+                ></span>
                 Añadir
               </button>
             </div>
@@ -250,9 +216,12 @@
               <article
                 class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
               >
-                <span class="material-icons text-rose-500">
-                  location_on
-                </span>
+                <span
+                  class="material-icon text-rose-500"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/location_on.svg&quot;);
+                  "
+                ></span>
                 <div class="min-w-0 flex-1">
                   <p
                     class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
@@ -263,19 +232,23 @@
                     Info del waypoint
                   </p>
                 </div>
-                <span class="material-icons text-base text-slate-400">
-                  more_vert
-                </span>
+                <span
+                  class="material-icon text-base text-slate-400"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                  "
+                ></span>
               </article>
 
               <article
                 class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
               >
                 <span
-                  class="material-icons text-emerald-600 dark:text-emerald-400"
-                >
-                  flight_takeoff
-                </span>
+                  class="material-icon text-emerald-600 dark:text-emerald-400"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/flight_takeoff.svg&quot;);
+                  "
+                ></span>
                 <div class="min-w-0 flex-1">
                   <p
                     class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
@@ -286,9 +259,12 @@
                     Info del takeoff
                   </p>
                 </div>
-                <span class="material-icons text-base text-slate-400">
-                  more_vert
-                </span>
+                <span
+                  class="material-icon text-base text-slate-400"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                  "
+                ></span>
               </article>
             </div>
           </section>

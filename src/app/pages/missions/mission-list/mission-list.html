@@ -1,45 +1,46 @@
-<main class="app-page">
-  <div class="app-container flex flex-col gap-6">
-    <!-- Cabecera -->
-    <header class="flex flex-wrap items-center justify-between gap-4">
-      <div>
-        <h1 class="responsive-heading">Misiones</h1>
-        <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
-          Gestiona tus misiones y plantillas.
-        </p>
-      </div>
+<main
+  class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
+>
+  <!-- Cabecera -->
+  <header
+    class="flex flex-none flex-wrap items-center justify-between gap-3 sm:gap-4"
+  >
+    <div>
+      <h2 class="control-page-title text-xl font-bold text-primary-900">
+        Misiones
+      </h2>
+    </div>
 
-      <!-- Acciones visuales -->
-      <div class="app-toolbar">
-        <button type="button" class="app-btn" (click)="openModal()">
-          + Nueva misión
-        </button>
+    <!-- Acciones -->
+    <div class="app-toolbar">
+      <button type="button" class="app-btn" (click)="openModal()">
+        + Nueva misión
+      </button>
 
-        <button
-          type="button"
-          class="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
-        >
-          Importar misión
-        </button>
-      </div>
-    </header>
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+      >
+        Importar misión
+      </button>
+    </div>
+  </header>
 
-    <!-- Tabla de misiones -->
-    <section class="app-card flex flex-col gap-4">
-      <helios-table
-        [tableDefinition]="missionTableDefinition"
-        [rows]="missions"
-        [paginationEnabled]="false"
-        [filterEnabled]="false"
-      />
-    </section>
-  </div>
-
-  <!-- Modal de selección de plantillas -->
-  @if (modalOpen) {
-    <app-template-selector-modal
-      (closed)="closeModal()"
-      (templateSelected)="onTemplateSelected($event)"
+  <!-- Tabla de misiones -->
+  <section class="app-card flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto">
+    <helios-table
+      [tableDefinition]="missionTableDefinition"
+      [rows]="missions"
+      [paginationEnabled]="false"
+      [filterEnabled]="false"
     />
-  }
+  </section>
 </main>
+
+<!-- Modal de selección de plantillas -->
+@if (modalOpen) {
+  <app-template-selector-modal
+    (closed)="closeModal()"
+    (templateSelected)="onTemplateSelected($event)"
+  />
+}

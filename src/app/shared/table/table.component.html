@@ -1,9 +1,7 @@
 <div class="relative">
   @if (paginationEnabled()) {
     <div class="mb-4 flex items-center gap-2">
-      <label class="text-sm" for="pageSize">{{
-        "Filas por página"
-      }}</label>
+      <label class="text-sm" for="pageSize">{{ "Filas por página" }}</label>
       <select
         class="rounded border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
         id="pageSize"
@@ -36,9 +34,7 @@
               [attr.aria-label]="
                 filter.filterKey.label + ': ' + filter.filterValue.label
               "
-              [title]="
-                filter.filterKey.label + ': ' + filter.filterValue.label
-              "
+              [title]="filter.filterKey.label + ': ' + filter.filterValue.label"
             >
               <svg
                 class="h-3.5 w-3.5"
@@ -163,6 +159,22 @@
                     [title]="buttonIconLabel(column)"
                   >
                     @switch (buttonIconName(column)) {
+                      @case ("enter") {
+                        <svg
+                          class="h-5 w-5"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M5 12H19M12 5L19 12L12 19"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      }
                       @case ("view") {
                         <svg
                           class="h-5 w-5"
@@ -290,7 +302,9 @@
       >
         Anterior
       </button>
-      <span class="text-sm">Página {{ currentPage() }} de {{ totalPages() }}</span>
+      <span class="text-sm"
+        >Página {{ currentPage() }} de {{ totalPages() }}</span
+      >
       <button
         class="rounded border px-3 py-1 text-sm disabled:opacity-50"
         [disabled]="currentPage() === totalPages()"

@@ -16,6 +16,7 @@ import {
   Filter,
   FilterKey,
   FilterValue,
+  IconName,
   Suggestion,
   TableDefinition,
   TextColumn,
@@ -402,10 +403,7 @@ export class TableComponent<T extends Record<string, unknown>> {
     return src ? src : undefined;
   }
 
-  buttonIconName(
-    this: void,
-    column: ButtonColumn<T>,
-  ): "view" | "delete" | "update" | "download" | undefined {
+  buttonIconName(this: void, column: ButtonColumn<T>): IconName | undefined {
     void this;
     if (column.iconName) {
       return column.iconName;

@@ -2,6 +2,8 @@ export type TableDefinition<T> = {
   columns: Column<T>[];
 };
 
+export type IconName = "view" | "delete" | "update" | "download" | "enter";
+
 export type BaseColumn = {
   label?: string;
   labelKey?: string;
@@ -35,7 +37,7 @@ export type ButtonColumn<T> = {
   /** Local asset path for an icon button (preferred over text label). */
   iconSrc?: string;
   /** Built-in local action icon rendered inline (avoids lazy/asset path issues). */
-  iconName?: "view" | "delete" | "update" | "download";
+  iconName?: IconName;
   icon?: string;
   iconKey?: string;
   iconColor?: string;
