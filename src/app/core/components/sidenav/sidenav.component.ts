@@ -25,12 +25,12 @@ export class SidenavComponent {
 
   readonly sections = signal<SectionItem[]>([
     {
-      labelKey: "nav.sections.mission-list",
+      labelKey: "Misiones",
       link: "/mission-list",
       iconKey: "home",
     },
     {
-      labelKey: "nav.sections.mission-editor",
+      labelKey: "Planificador",
       link: "/mission-editor",
       iconKey: "control",
     },

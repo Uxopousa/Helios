@@ -642,3 +642,77 @@ table {
     var(--color-secondary-700)
   );
 }
+
+.material-icon {
+  display: inline-block;
+  flex-shrink: 0;
+  width: 1em;
+  height: 1em;
+  background-color: currentColor;
+  -webkit-mask: var(--icon-url) center / contain no-repeat;
+  mask: var(--icon-url) center / contain no-repeat;
+}
+
+.mission-table-theme {
+  --mission-table-header-bg: #ecfeff;
+  --mission-table-header-color: #164e63;
+  --mission-table-text: #334155;
+  --mission-table-border: #e2e8f0;
+  --mission-table-row-hover: #ecfeff;
+  --mission-table-action-bg: #ecfeff;
+  --mission-table-action-color: #164e63;
+}
+
+.mission-table-theme helios-table thead th.helios-table-header {
+  background-color: var(--mission-table-header-bg) !important;
+  color: var(--mission-table-header-color) !important;
+  border-bottom: 2px solid var(--mission-table-border);
+  font-weight: 700;
+  letter-spacing: 0.045em;
+}
+
+.mission-table-theme helios-table tbody tr {
+  transition: background-color 160ms ease;
+}
+
+.mission-table-theme helios-table tbody td {
+  color: var(--mission-table-text);
+  border-bottom: 1px solid var(--mission-table-border);
+}
+
+.mission-table-theme helios-table tbody tr:hover {
+  background-color: var(--mission-table-row-hover);
+}
+
+.mission-table-theme helios-table tbody td button {
+  background-color: var(--mission-table-action-bg);
+  color: var(--mission-table-action-color);
+  border: 1px solid transparent;
+  border-radius: 0.625rem;
+  transition:
+    background-color 160ms ease,
+    border-color 160ms ease,
+    box-shadow 160ms ease;
+}
+
+.mission-table-theme helios-table tbody td button:hover {
+  background-color: #cffafe;
+  border-color: #a5f3fc;
+  box-shadow: 0 1px 3px rgb(30 58 138 / 12%);
+}
+
+.dark .mission-table-theme {
+  --mission-table-header-bg: #1e293b;
+  --mission-table-header-color: #a5f3fc;
+  --mission-table-text: #cbd5e1;
+  --mission-table-border: #334155;
+  --mission-table-row-hover: #273449;
+  --mission-table-action-bg: #164e63;
+  --mission-table-action-color: #a5f3fc;
+}
+
+.dark .mission-table-theme helios-table tbody td button:hover {
+  background-color: #334155;
+  border-color: #475569;
+  box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
+}
