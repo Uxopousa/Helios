@@ -1,8 +1,8 @@
 import { Component } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 
-import { SidenavComponent } from "./shared/sidenav/sidenav.component";
-import { ToastHostComponent } from "./shared/toast/toast-host.component";
+import { SidenavComponent } from "./core/components/sidenav/sidenav.component";
+import { ToastHostComponent } from "./core/components/toast/toast-host.component";
 
 @Component({
   selector: "app-root",

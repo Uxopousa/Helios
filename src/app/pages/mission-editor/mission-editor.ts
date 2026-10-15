@@ -1,12 +1,13 @@
 import { Component } from "@angular/core";
 import { RouterLink } from "@angular/router";
 
-import { MissionEditorMap } from "../../../core/components/mission-editor-map/mission-editor-map";
-import { MissionMapToolbar } from "../../../core/components/mission-map-toolbar/mission-map-toolbar";
 import {
   TabsComponent,
   type TabItem,
-} from "../../../shared/tabs/tabs.component";
+} from "../../core/components/tabs/tabs.component";
+
+import { MissionEditorMap } from "./mission-editor-map/mission-editor-map";
+import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
 
 @Component({
   selector: "app-mission-editor",

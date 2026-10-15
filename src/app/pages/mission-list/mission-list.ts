@@ -1,9 +1,10 @@
 import { Component, inject } from "@angular/core";
 import { Router } from "@angular/router";
 
-import { TableComponent } from "../../../shared/table/table.component";
-import type { TableDefinition } from "../../../shared/table/table.models";
-import { TemplateSelectorModal } from "../template-selector-modal/template-selector-modal";
+import { TableComponent } from "../../core/components/table/table.component";
+import type { TableDefinition } from "../../core/components/table/table.models";
+
+import { TemplateSelectorModal } from "./template-selector-modal/template-selector-modal";
 
 interface MissionRow extends Record<string, unknown> {
   name: string;
