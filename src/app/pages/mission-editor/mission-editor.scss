@@ -12,14 +12,23 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) 340px;
   gap: 1rem;
-  align-items: start;
+  align-items: stretch;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
+}
+
+.mission-editor-layout > section {
+  min-height: 0;
+  min-width: 0;
 }
 
 .mission-map-wrapper {
   position: relative;
+  flex: 1;
+  min-height: 0;
+  min-width: 0;
   width: 100%;
-  height: min(68vh, 720px);
-  min-height: 420px;
   overflow: hidden;
   border: 1px solid #e2e8f0;
   border-radius: 0.75rem;

@@ -24,31 +24,16 @@ export class SidenavComponent {
   readonly darkMode = signal(false);
 
   readonly sections = signal<SectionItem[]>([
-    { labelKey: "nav.sections.control", link: "/control", iconKey: "home" },
     {
-      labelKey: "nav.sections.missions",
-      link: "/missions",
+      labelKey: "nav.sections.mission-list",
+      link: "/mission-list",
+      iconKey: "home",
+    },
+    {
+      labelKey: "nav.sections.mission-editor",
+      link: "/mission-editor",
       iconKey: "control",
     },
-    {
-      labelKey: "nav.sections.airLimits",
-      link: "/air-limits",
-      iconKey: "air-limit",
-    },
-    {
-      labelKey: "nav.sections.historical",
-      link: "/historical",
-      iconKey: "history",
-    },
-    { labelKey: "nav.sections.video", link: "/video", iconKey: "video" },
-    {
-      labelKey: "nav.sections.payloads",
-      link: "/payloads",
-      iconKey: "image",
-      exact: false,
-    },
-    { labelKey: "nav.sections.event", link: "/event", iconKey: "event" },
-    { labelKey: "nav.sections.user", link: "/user", iconKey: "user" },
   ]);
 
   private readonly document = inject(DOCUMENT);
