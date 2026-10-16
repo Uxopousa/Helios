@@ -2,67 +2,22 @@ import { Component, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
 
 import { Dialog } from "../../core/components/dialog/dialog";
-import { TableComponent } from "../../core/components/table/table.component";
-import type { TableDefinition } from "../../core/components/table/table.models";
-
-interface MissionRow extends Record<string, unknown> {
-  name: string;
-  createdAt: string;
-  template: string;
-}
+import { MissionTable } from "../mission-table/mission-table";
 
 @Component({
   selector: "app-mission-list",
-  imports: [Dialog, TableComponent],
+  imports: [Dialog, MissionTable],
   templateUrl: "./mission-list.html",
   styleUrl: "./mission-list.scss",
 })
 export class MissionList {
   showDialog = signal<boolean>(false);
 
-  readonly missionTableDefinition: TableDefinition<MissionRow> = {
-    columns: [
-      { cellType: "text", attribute: "name", label: "Nombre" },
-      { cellType: "text", attribute: "template", label: "Plantilla" },
-      {
-        cellType: "datetime",
-        attribute: "createdAt",
-        label: "Fecha de creación",
-      },
-      {
-        cellType: "button",
-        attribute: "name",
-        label: "Acción",
-        iconName: "enter",
-        iconKey: "Planificar sobre esta misión",
-        action: (_row, _event) => this.openMissionEditorPlaceholder(),
-      },
-    ],
-  };
-
-  readonly missions: MissionRow[] = [
-    {
-      name: "Misión de ejemplo 1",
-      template: "Survey Circular",
-      createdAt: "2026-10-14T08:30:00",
-    },
-    {
-      name: "Misión de ejemplo 2",
-      template: "Survey Rectangular",
-      createdAt: "2026-10-13T16:15:00",
-    },
-    {
-      name: "Misión de ejemplo 3",
-      template: "Free",
-      createdAt: "2026-10-12T11:00:00",
-    },
-  ];
   private readonly router = inject(Router);
 
   toggleDialog() {
     this.showDialog.update((value) => !value);
   }
-
   openMissionEditorPlaceholder(): void {
     void this.router.navigateByUrl("/mission-editor");
   }

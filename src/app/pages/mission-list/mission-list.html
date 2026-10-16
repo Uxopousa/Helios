@@ -30,12 +30,7 @@
   <section
     class="app-card mission-table-theme flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
   >
-    <helios-table
-      [tableDefinition]="missionTableDefinition"
-      [rows]="missions"
-      [paginationEnabled]="false"
-      [filterEnabled]="false"
-    />
+    <app-mission-table></app-mission-table>
   </section>
 </main>
 
