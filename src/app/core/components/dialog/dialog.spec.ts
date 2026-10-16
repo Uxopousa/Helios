@@ -1,17 +1,17 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 
-import { TemplateSelectorModal } from "./template-selector-modal";
+import { Dialog } from "./dialog";
 
-describe("TemplateSelectorModal", () => {
-  let component: TemplateSelectorModal;
-  let fixture: ComponentFixture<TemplateSelectorModal>;
+describe("Dialog", () => {
+  let component: Dialog;
+  let fixture: ComponentFixture<Dialog>;
 
   beforeEach(async () => {
     await TestBed.configureTestingModule({
-      imports: [TemplateSelectorModal],
+      imports: [Dialog],
     }).compileComponents();
 
-    fixture = TestBed.createComponent(TemplateSelectorModal);
+    fixture = TestBed.createComponent(Dialog);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

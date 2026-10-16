@@ -1,10 +1,9 @@
-import { Component, inject } from "@angular/core";
+import { Component, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
 
+import { Dialog } from "../../core/components/dialog/dialog";
 import { TableComponent } from "../../core/components/table/table.component";
 import type { TableDefinition } from "../../core/components/table/table.models";
-
-import { TemplateSelectorModal } from "./template-selector-modal/template-selector-modal";
 
 interface MissionRow extends Record<string, unknown> {
   name: string;
@@ -14,12 +13,13 @@ interface MissionRow extends Record<string, unknown> {
 
 @Component({
   selector: "app-mission-list",
-  imports: [TemplateSelectorModal, TableComponent],
+  imports: [Dialog, TableComponent],
   templateUrl: "./mission-list.html",
   styleUrl: "./mission-list.scss",
 })
 export class MissionList {
-  modalOpen = false;
+  showDialog = signal<boolean>(false);
+
   readonly missionTableDefinition: TableDefinition<MissionRow> = {
     columns: [
       { cellType: "text", attribute: "name", label: "Nombre" },
@@ -59,20 +59,11 @@ export class MissionList {
   ];
   private readonly router = inject(Router);
 
+  toggleDialog() {
+    this.showDialog.update((value) => !value);
+  }
+
   openMissionEditorPlaceholder(): void {
     void this.router.navigateByUrl("/mission-editor");
-  }
-
-  openModal() {
-    this.modalOpen = true;
-  }
-
-  onTemplateSelected(_template: string): void {
-    this.modalOpen = false;
-    void this.router.navigateByUrl("/mission-editor");
-  }
-
-  closeModal() {
-    this.modalOpen = false;
   }
 }
