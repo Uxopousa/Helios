@@ -33,7 +33,10 @@ export class MissionEditorMap implements AfterViewInit, OnDestroy {
       maxZoom: 18,
     });
 
-    this.map.addControl(new NavigationControl(), "top-right");
+    this.map.addControl(
+      new NavigationControl({ showZoom: false }),
+      "bottom-right",
+    );
 
     this.resizeObserver = new ResizeObserver(() => {
       this.map?.resize();
