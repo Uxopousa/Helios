@@ -37,7 +37,6 @@
 
       <!-- Panel de configuración -->
       <aside class="flex min-w-0 flex-col gap-5">
-        <!-- Acciones -->
         <div class="app-toolbar">
           <button type="button" class="app-btn" (click)="openTemplateDialog()">
             + Nueva desde plantilla
@@ -147,7 +146,7 @@
               </select>
             </div>
 
-            <!-- Resumen del área -->
+            <!-- Aviso -->
             <div
               class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60"
             >
@@ -175,7 +174,7 @@
               </div>
             </div>
 
-            <!-- Acción principal -->
+            <!-- Acciones -->
             <button type="button" class="app-btn w-full justify-center">
               <span
                 class="material-icon mr-1 align-middle text-lg"
@@ -246,6 +245,7 @@
                     >
                       Waypoint 1
                     </p>
+
                     <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Info del waypoint
                     </p>
@@ -275,6 +275,7 @@
                     >
                       Takeoff
                     </p>
+
                     <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
                       Info del takeoff
                     </p>
@@ -296,30 +297,37 @@
   </div>
 </main>
 
-<!-- Modal de selección y configuración de plantillas -->
+<!-- Modal de creación de misión -->
 @if (showTemplateDialog()) {
   <app-dialog
     [title]="
-      selectedTemplate() === undefined ? 'Nueva misión' : 'Configurar misión'
+      currentStep() === 1
+        ? 'Nueva misión'
+        : currentStep() === 2
+          ? 'Configurar misión'
+          : 'Previsualizar misión'
     "
     [description]="
-      selectedTemplate() === undefined
+      currentStep() === 1
         ? 'Selecciona una plantilla para comenzar'
-        : 'Configura los parámetros de tu misión'
+        : currentStep() === 2
+          ? 'Configura los parámetros de tu misión'
+          : 'Revisa la misión antes de crearla'
     "
     (closed)="closeTemplateDialog()"
   >
     <div class="flex max-h-[70vh] flex-col gap-5 overflow-y-auto">
-      <!-- Stepper visible desde que se abre el diálogo -->
+      <!-- Stepper -->
       <app-stepper
-        [steps]="steps()"
+        [steps]="steps"
         [currentStep]="currentStep()"
         (stepSelected)="goToStep($event)"
       ></app-stepper>
 
-      @if (selectedTemplate() === undefined) {
-        <!-- PASO 1: Selección de plantilla -->
+      <!-- PASO 1: Elegir plantilla -->
+      @if (currentStep() === 1) {
         <div class="flex flex-col gap-3">
+          <!-- Misión en blanco -->
           <button
             type="button"
             class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
@@ -335,6 +343,7 @@
               <h3 class="font-semibold text-slate-900 dark:text-slate-100">
                 Misión en blanco
               </h3>
+
               <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Comienza una misión desde cero.
               </p>
@@ -343,6 +352,7 @@
             <span aria-hidden="true" class="text-slate-400">›</span>
           </button>
 
+          <!-- Survey circular -->
           <button
             type="button"
             class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
@@ -364,6 +374,7 @@
               <h3 class="font-semibold text-slate-900 dark:text-slate-100">
                 Survey circular
               </h3>
+
               <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Plantilla para misión de barrido circular.
               </p>
@@ -372,6 +383,7 @@
             <span aria-hidden="true" class="text-slate-400">›</span>
           </button>
 
+          <!-- Survey rectangular -->
           <button
             type="button"
             class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
@@ -393,6 +405,7 @@
               <h3 class="font-semibold text-slate-900 dark:text-slate-100">
                 Survey rectangular
               </h3>
+
               <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
                 Plantilla para misión de barrido rectangular.
               </p>
@@ -400,6 +413,7 @@
 
             <span aria-hidden="true" class="text-slate-400">›</span>
           </button>
+
           <button
             type="button"
             class="inline-flex min-h-10 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
@@ -408,9 +422,9 @@
             Cancelar
           </button>
         </div>
-      } @else {
-        <!-- PASO 2: Configuración de la plantilla elegida -->
 
+        <!-- PASO 2: Configurar plantilla -->
+      } @else if (currentStep() === 2) {
         <form class="flex flex-col gap-4" (submit)="$event.preventDefault()">
           @if (selectedTemplate() === "circular") {
             <h3
@@ -426,6 +440,7 @@
               >
                 Nombre de la misión
               </label>
+
               <input
                 id="circular-name"
                 name="circularName"
@@ -442,6 +457,7 @@
               >
                 Radio del barrido (m)
               </label>
+
               <input
                 id="circular-radius"
                 name="circularRadius"
@@ -465,6 +481,7 @@
               >
                 Nombre de la misión
               </label>
+
               <input
                 id="rectangular-name"
                 name="rectangularName"
@@ -482,6 +499,7 @@
                 >
                   Ancho (m)
                 </label>
+
                 <input
                   id="rectangular-width"
                   name="rectangularWidth"
@@ -499,6 +517,7 @@
                 >
                   Largo (m)
                 </label>
+
                 <input
                   id="rectangular-height"
                   name="rectangularHeight"
@@ -523,6 +542,7 @@
               >
                 Nombre de la misión
               </label>
+
               <input
                 id="blank-name"
                 name="blankName"
@@ -533,16 +553,16 @@
             </div>
           }
 
-          <!-- Acciones del diálogo -->
+          <!-- Acciones del paso 2 -->
           <div
             class="mt-2 flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"
           >
             <button
               type="button"
               class="inline-flex min-h-10 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
-              (click)="backToTemplates()"
+              (click)="goToStep(1)"
             >
-              Cancelar
+              Volver
             </button>
 
             <button
@@ -554,6 +574,41 @@
             </button>
           </div>
         </form>
+
+        <!-- PASO 3: Previsualizar misión -->
+      } @else if (currentStep() === 3) {
+        <section class="flex flex-col gap-4">
+          <h3
+            class="text-base font-semibold text-slate-900 dark:text-slate-100"
+          >
+            Previsualización de la misión
+          </h3>
+
+          <!-- Aquí irá el mapa de previsualización -->
+          <div
+            class="flex min-h-64 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-6 dark:border-slate-700 dark:bg-slate-800"
+          >
+            <p class="text-center text-sm text-slate-500 dark:text-slate-400">
+              Mapa de previsualización pendiente de implementar.
+            </p>
+          </div>
+
+          <div
+            class="mt-2 flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"
+          >
+            <button
+              type="button"
+              class="inline-flex min-h-10 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+              (click)="goToStep(2)"
+            >
+              Volver
+            </button>
+
+            <button type="button" class="app-btn justify-center" disabled>
+              Crear misión
+            </button>
+          </div>
+        </section>
       }
     </div>
   </app-dialog>

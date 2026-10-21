@@ -32,67 +32,80 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
 export class MissionEditor {
   showTemplateDialog = signal<boolean>(false);
   showImportDialog = signal<boolean>(false);
+
   selectedTemplate = signal<MissionTemplate | undefined>(undefined);
+
   readonly editorTabs: TabItem[] = [
     { id: "configurar", label: "Configurar item" },
     { id: "items", label: "Items" },
   ];
 
   selectedTabId = "configurar";
+
   currentStep = signal<number>(1);
 
-  steps = signal<Step[]>([
+  readonly steps: Step[] = [
     { number: 1, title: "Elegir misión" },
     { number: 2, title: "Configurar" },
     { number: 3, title: "Previsualizar" },
-  ]);
+  ];
 
   private readonly router = inject(Router);
 
+  // Avanzar al siguiente paso
   continueToNextStep(): void {
     if (this.selectedTemplate() === undefined) {
       return;
     }
 
-    if (this.currentStep() < this.steps().length) {
+    if (this.currentStep() < this.steps.length) {
       this.currentStep.update((step) => step + 1);
     }
   }
+
+  // Seleccionar plantilla y pasar al paso 2
   selectTemplate(template: MissionTemplate): void {
     this.selectedTemplate.set(template);
     this.currentStep.set(2);
   }
-  openTemplateDialog() {
+
+  // Abrir diálogo desde el primer paso
+  openTemplateDialog(): void {
+    this.currentStep.set(1);
+    this.selectedTemplate.set(undefined);
     this.showTemplateDialog.set(true);
   }
 
-  closeTemplateDialog() {
+  // Cerrar diálogo y descartar la selección
+  closeTemplateDialog(): void {
     this.showTemplateDialog.set(false);
+    this.currentStep.set(1);
+    this.selectedTemplate.set(undefined);
   }
 
-  openImportDialog() {
+  // Abrir diálogo de importación
+  openImportDialog(): void {
     this.showImportDialog.set(true);
   }
 
-  closeImportDialog() {
+  // Cerrar diálogo de importación
+  closeImportDialog(): void {
     this.showImportDialog.set(false);
   }
 
   openMissionEditorPlaceholder(): void {
     void this.router.navigateByUrl("/mission-editor");
   }
+
+  // Volver al paso 1
   backToTemplates(): void {
-    this.selectedTemplate.set(undefined);
     this.currentStep.set(1);
   }
 
+  // Navegar a pasos anteriores sin perder la plantilla
   goToStep(stepNumber: number): void {
-    if (stepNumber >= 1 && stepNumber < this.currentStep()) {
+    if (stepNumber >= 1 && stepNumber <= this.currentStep()) {
       this.currentStep.set(stepNumber);
-
-      if (stepNumber === 1) {
-        this.selectedTemplate.set(undefined);
-      }
     }
   }
 }
