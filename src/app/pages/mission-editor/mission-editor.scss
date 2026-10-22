@@ -30,7 +30,6 @@
   height: 100%;
 }
 
-/* Indicador superior derecho */
 .map-selection-badge {
   position: absolute;
   z-index: 4;
@@ -50,7 +49,6 @@
   pointer-events: none;
 }
 
-/* Escala decorativa */
 .map-scale {
   position: absolute;
   z-index: 4;
@@ -77,7 +75,6 @@
   border-left: 2px solid #334155;
 }
 
-/* Modo oscuro */
 :host-context(.dark) .mission-map-wrapper {
   border-color: #334155;
 }
@@ -108,7 +105,6 @@
   background: #334155;
 }
 
-/* Adaptación a tablet */
 @media (max-width: 1023px) {
   .mission-editor-layout {
     grid-template-columns: minmax(0, 1fr);
@@ -120,7 +116,6 @@
   }
 }
 
-/* Adaptación a móvil */
 @media (max-width: 640px) {
   .mission-map-wrapper {
     height: 420px;

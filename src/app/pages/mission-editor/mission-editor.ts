@@ -52,7 +52,6 @@ export class MissionEditor {
 
   private readonly router = inject(Router);
 
-  // Avanzar al siguiente paso
   continueToNextStep(): void {
     if (this.selectedTemplate() === undefined) {
       return;
@@ -63,32 +62,27 @@ export class MissionEditor {
     }
   }
 
-  // Seleccionar plantilla y pasar al paso 2
   selectTemplate(template: MissionTemplate): void {
     this.selectedTemplate.set(template);
     this.currentStep.set(2);
   }
 
-  // Abrir diálogo desde el primer paso
   openTemplateDialog(): void {
     this.currentStep.set(1);
     this.selectedTemplate.set(undefined);
     this.showTemplateDialog.set(true);
   }
 
-  // Cerrar diálogo y descartar la selección
   closeTemplateDialog(): void {
     this.showTemplateDialog.set(false);
     this.currentStep.set(1);
     this.selectedTemplate.set(undefined);
   }
 
-  // Abrir diálogo de importación
   openImportDialog(): void {
     this.showImportDialog.set(true);
   }
 
-  // Cerrar diálogo de importación
   closeImportDialog(): void {
     this.showImportDialog.set(false);
   }
@@ -97,12 +91,10 @@ export class MissionEditor {
     void this.router.navigateByUrl("/mission-editor");
   }
 
-  // Volver al paso 1
   backToTemplates(): void {
     this.currentStep.set(1);
   }
 
-  // Navegar a pasos anteriores sin perder la plantilla
   goToStep(stepNumber: number): void {
     if (stepNumber >= 1 && stepNumber <= this.currentStep()) {
       this.currentStep.set(stepNumber);

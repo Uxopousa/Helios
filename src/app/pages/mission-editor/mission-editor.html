@@ -2,7 +2,6 @@
   class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
 >
   <div class="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
-    <!-- Cabecera -->
     <header class="flex flex-none flex-wrap items-center justify-between gap-3">
       <div class="min-w-0">
         <h1 class="control-page-title text-xl font-bold text-primary-900">
@@ -25,9 +24,7 @@
       </a>
     </header>
 
-    <!-- Editor -->
     <div class="mission-editor-layout">
-      <!-- Panel del mapa -->
       <section class="flex min-w-0 flex-col gap-4">
         <div class="mission-map-wrapper">
           <app-mission-editor-map></app-mission-editor-map>
@@ -35,7 +32,6 @@
         </div>
       </section>
 
-      <!-- Panel de configuración -->
       <aside class="flex min-w-0 flex-col gap-5">
         <div class="app-toolbar">
           <button type="button" class="app-btn" (click)="openTemplateDialog()">
@@ -58,7 +54,6 @@
           ></helios-tabs>
 
           @if (selectedTabId === "configurar") {
-            <!-- Nombre -->
             <div class="flex flex-col gap-2">
               <label
                 for="mission-name"
@@ -75,7 +70,6 @@
               />
             </div>
 
-            <!-- Altura -->
             <div class="flex flex-col gap-2">
               <label
                 for="altitude"
@@ -101,7 +95,6 @@
               </div>
             </div>
 
-            <!-- Separación entre pasadas -->
             <div class="flex flex-col gap-2">
               <label
                 for="spacing"
@@ -127,7 +120,6 @@
               </div>
             </div>
 
-            <!-- Patrón -->
             <div class="flex flex-col gap-2">
               <label
                 for="pattern"
@@ -146,7 +138,6 @@
               </select>
             </div>
 
-            <!-- Aviso -->
             <div
               class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60"
             >
@@ -174,7 +165,6 @@
               </div>
             </div>
 
-            <!-- Acciones -->
             <button type="button" class="app-btn w-full justify-center">
               <span
                 class="material-icon mr-1 align-middle text-lg"
@@ -208,7 +198,6 @@
               </button>
             </div>
           } @else {
-            <!-- Items -->
             <section class="flex flex-col gap-4">
               <div class="flex items-center justify-between gap-3">
                 <button
@@ -297,7 +286,6 @@
   </div>
 </main>
 
-<!-- Modal de creación de misión -->
 @if (showTemplateDialog()) {
   <app-dialog
     [title]="
@@ -317,17 +305,14 @@
     (closed)="closeTemplateDialog()"
   >
     <div class="flex max-h-[70vh] flex-col gap-5 overflow-y-auto">
-      <!-- Stepper -->
       <app-stepper
         [steps]="steps"
         [currentStep]="currentStep()"
         (stepSelected)="goToStep($event)"
       ></app-stepper>
 
-      <!-- PASO 1: Elegir plantilla -->
       @if (currentStep() === 1) {
         <div class="flex flex-col gap-3">
-          <!-- Misión en blanco -->
           <button
             type="button"
             class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
@@ -352,7 +337,6 @@
             <span aria-hidden="true" class="text-slate-400">›</span>
           </button>
 
-          <!-- Survey circular -->
           <button
             type="button"
             class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
@@ -383,7 +367,6 @@
             <span aria-hidden="true" class="text-slate-400">›</span>
           </button>
 
-          <!-- Survey rectangular -->
           <button
             type="button"
             class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
@@ -422,8 +405,6 @@
             Cancelar
           </button>
         </div>
-
-        <!-- PASO 2: Configurar plantilla -->
       } @else if (currentStep() === 2) {
         <form class="flex flex-col gap-4" (submit)="$event.preventDefault()">
           @if (selectedTemplate() === "circular") {
@@ -553,7 +534,6 @@
             </div>
           }
 
-          <!-- Acciones del paso 2 -->
           <div
             class="mt-2 flex justify-end gap-3 border-t border-slate-200 pt-4 dark:border-slate-700"
           >
@@ -574,8 +554,6 @@
             </button>
           </div>
         </form>
-
-        <!-- PASO 3: Previsualizar misión -->
       } @else if (currentStep() === 3) {
         <section class="flex flex-col gap-4">
           <h3
@@ -584,7 +562,6 @@
             Previsualización de la misión
           </h3>
 
-          <!-- Aquí irá el mapa de previsualización -->
           <div
             class="flex min-h-64 items-center justify-center rounded-xl border border-slate-200 bg-slate-50 p-6 dark:border-slate-700 dark:bg-slate-800"
           >
@@ -614,7 +591,6 @@
   </app-dialog>
 }
 
-<!-- Modal de importación -->
 @if (showImportDialog()) {
   <app-dialog
     title="Importar misión"

@@ -7,7 +7,6 @@
       class="relative min-w-0 flex-1"
       [attr.aria-current]="step.number === currentStep() ? 'step' : null"
     >
-      <!-- Título centrado -->
       <div class="mb-3 flex justify-center px-1 text-center">
         <button
           type="button"
@@ -22,9 +21,7 @@
         </button>
       </div>
 
-      <!-- Círculo y conectores -->
       <div class="relative flex items-center justify-center">
-        <!-- Línea que conecta con el paso anterior -->
         @if (step.number > 1) {
           <div
             class="absolute right-1/2 top-1/2 -z-0 h-0.5 w-1/2"
@@ -36,7 +33,6 @@
           ></div>
         }
 
-        <!-- Línea que conecta con el siguiente paso -->
         @if (!last) {
           <div
             class="absolute left-1/2 top-1/2 -z-0 h-0.5 w-1/2"
@@ -48,7 +44,6 @@
           ></div>
         }
 
-        <!-- Círculo -->
         <div
           class="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 bg-white md:h-7 md:w-7 dark:bg-slate-900"
           [class.border-green-600]="step.number <= currentStep()"

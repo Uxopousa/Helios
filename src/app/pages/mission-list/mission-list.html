@@ -1,7 +1,6 @@
 <main
   class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
 >
-  <!-- Cabecera -->
   <header
     class="flex flex-none flex-wrap items-center justify-between gap-3 sm:gap-4"
   >
@@ -11,7 +10,6 @@
       </h2>
     </div>
 
-    <!-- Acciones -->
     <div class="app-toolbar">
       <button type="button" class="app-btn" (click)="toggleDialog()">
         + Nueva misión
@@ -26,7 +24,6 @@
     </div>
   </header>
 
-  <!-- Tabla de misiones -->
   <section
     class="app-card mission-table-theme flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
   >
@@ -34,7 +31,6 @@
   </section>
 </main>
 
-<!-- Modal de selección de plantillas -->
 @if (showDialog()) {
   <app-dialog
     title="Nueva misión"
