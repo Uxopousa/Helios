@@ -8,6 +8,11 @@ import { MissionParamsStep } from "../mission-creation-stepper/mission-params-st
 import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/mission-type-step";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
 
+import {
+  MissionButtonId,
+  MISSION_BUTTON_LABELS,
+} from "./mission-creation-stepper.models";
+
 import { MissionParams } from "app/models/mission-params";
 
 @Component({
@@ -26,50 +31,30 @@ export class MissionCreationStepper {
   ];
   selectedTemplate = signal<MissionTemplate | undefined>(undefined);
   readonly missionParams = signal<MissionParams | undefined>(undefined);
-  readonly buttons = computed<StepperButton[]>(() => {
+  readonly buttons = computed<StepperButton<MissionButtonId>[]>(() => {
     switch (this.currentStep()) {
       case 1:
         return [
-          {
-            id: "cancel",
-            label: "Cancelar",
-            variant: "secondary",
-          },
-          {
-            id: "next",
-            label: "Siguiente",
-            variant: "primary",
-            disabled: this.selectedTemplate() === undefined,
-          },
+          MissionCreationStepper.createMissionButton(MissionButtonId.CANCEL),
+          MissionCreationStepper.createMissionButton(
+            MissionButtonId.NEXT,
+            this.selectedTemplate() === undefined,
+          ),
         ];
 
       case 2:
         return [
-          {
-            id: "previous",
-            label: "Anterior",
-            variant: "secondary",
-          },
-          {
-            id: "next",
-            label: "Siguiente",
-            variant: "primary",
-            disabled: this.missionParams() === undefined,
-          },
+          MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
+          MissionCreationStepper.createMissionButton(
+            MissionButtonId.NEXT,
+            this.missionParams() === undefined,
+          ),
         ];
 
       case 3:
         return [
-          {
-            id: "previous",
-            label: "Anterior",
-            variant: "secondary",
-          },
-          {
-            id: "accept",
-            label: "Aceptar",
-            variant: "primary",
-          },
+          MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
+          MissionCreationStepper.createMissionButton(MissionButtonId.ACCEPT),
         ];
 
       default:
@@ -77,8 +62,22 @@ export class MissionCreationStepper {
     }
   });
 
-  cancelled = output<void>();
+  canceled = output<void>();
 
+  private static createMissionButton(
+    id: MissionButtonId,
+    disabled = false,
+  ): StepperButton<MissionButtonId> {
+    return {
+      id,
+      label: MISSION_BUTTON_LABELS[id],
+      variant:
+        id === MissionButtonId.NEXT || id === MissionButtonId.ACCEPT
+          ? "primary"
+          : "secondary",
+      disabled,
+    };
+  }
   protected goNext(): void {
     if (this.currentStep() === 2 && !this.missionParams()) {
       return;
@@ -96,24 +95,24 @@ export class MissionCreationStepper {
   }
 
   protected cancel(): void {
-    this.cancelled.emit();
+    this.canceled.emit();
   }
 
-  protected onButtonClicked(buttonId: string): void {
+  protected onButtonClicked(buttonId: MissionButtonId): void {
     switch (buttonId) {
-      case "next":
+      case MissionButtonId.NEXT:
         this.goNext();
         break;
 
-      case "previous":
+      case MissionButtonId.PREVIOUS:
         this.goPrevious();
         break;
 
-      case "cancel":
+      case MissionButtonId.CANCEL:
         this.cancel();
         break;
 
-      case "accept":
+      case MissionButtonId.ACCEPT:
         // Aquí irá la confirmación de la misión
         break;
     }
