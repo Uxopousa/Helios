@@ -1,73 +1,76 @@
-<ol
-  class="mx-auto mt-6 flex w-full max-w-5xl items-start justify-center"
-  aria-label="Progreso de la misión"
->
-  @for (step of steps(); track step.number; let last = $last) {
+<!-- Indicador de progreso -->
+<ol class="stepper-list" [attr.aria-label]="ariaLabel()">
+  @for (
+    step of steps();
+    track step.number;
+    let first = $first;
+    let last = $last
+  ) {
     <li
-      class="relative min-w-0 flex-1"
+      class="stepper-item"
       [attr.aria-current]="step.number === currentStep() ? 'step' : null"
     >
-      <div class="mb-3 flex justify-center px-1 text-center">
-        <button
-          type="button"
-          class="text-xs font-semibold transition-colors md:text-sm"
-          [class.text-green-700]="step.number <= currentStep()"
-          [class.dark:text-green-500]="step.number <= currentStep()"
-          [class.text-slate-400]="step.number > currentStep()"
-          [disabled]="step.number >= currentStep()"
-          (click)="selectStep(step.number)"
+      <!-- Título del paso -->
+      <div class="stepper-title-container">
+        <span
+          class="stepper-step-button"
+          [class.stepper-step-button--completed]="step.number <= currentStep()"
+          [class.stepper-step-button--pending]="step.number > currentStep()"
         >
           {{ step.title }}
-        </button>
+        </span>
       </div>
 
-      <div class="relative flex items-center justify-center">
-        @if (step.number > 1) {
+      <!-- Indicador visual -->
+      <div class="stepper-indicator">
+        <!-- Línea izquierda -->
+        @if (!first) {
           <div
-            class="absolute right-1/2 top-1/2 -z-0 h-0.5 w-1/2"
-            [class.bg-green-600]="step.number <= currentStep()"
-            [class.dark:bg-green-500]="step.number <= currentStep()"
-            [class.bg-slate-300]="step.number > currentStep()"
-            [class.dark:bg-neutral-700]="step.number > currentStep()"
+            class="stepper-line stepper-line--left"
+            [class.stepper-line--completed]="step.number <= currentStep()"
+            [class.stepper-line--pending]="step.number > currentStep()"
             aria-hidden="true"
           ></div>
         }
 
+        <!-- Línea derecha -->
         @if (!last) {
           <div
-            class="absolute left-1/2 top-1/2 -z-0 h-0.5 w-1/2"
-            [class.bg-green-600]="step.number < currentStep()"
-            [class.dark:bg-green-500]="step.number < currentStep()"
-            [class.bg-slate-300]="step.number >= currentStep()"
-            [class.dark:bg-neutral-700]="step.number >= currentStep()"
+            class="stepper-line stepper-line--right"
+            [class.stepper-line--completed]="step.number < currentStep()"
+            [class.stepper-line--pending]="step.number >= currentStep()"
             aria-hidden="true"
           ></div>
         }
 
+        <!-- Círculo del paso -->
         <div
-          class="relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2 bg-white md:h-7 md:w-7 dark:bg-slate-900"
-          [class.border-green-600]="step.number <= currentStep()"
-          [class.dark:border-green-500]="step.number <= currentStep()"
-          [class.border-slate-300]="step.number > currentStep()"
-          [class.dark:border-neutral-700]="step.number > currentStep()"
+          class="stepper-circle"
+          [class.stepper-circle--completed]="step.number <= currentStep()"
+          [class.stepper-circle--pending]="step.number > currentStep()"
           aria-hidden="true"
         >
+          <!-- Paso completado -->
           @if (step.number < currentStep()) {
             <svg
               xmlns="http://www.w3.org/2000/svg"
-              class="h-3.5 w-3.5 fill-green-600 dark:fill-green-500"
+              class="stepper-check-icon"
               viewBox="0 0 24 24"
             >
               <path
                 d="M9.707 19.121a.997.997 0 0 1-1.414 0l-5.646-5.647a1.5 1.5 0 0 1 0-2.121l.707-.707a1.5 1.5 0 0 1 2.121 0L9 14.171l9.525-9.525a1.5 1.5 0 0 1 2.121 0l.707.707a1.5 1.5 0 0 1 0 2.121z"
               />
             </svg>
-          } @else if (step.number === currentStep()) {
-            <span
-              class="h-3 w-3 rounded-full bg-green-600 dark:bg-green-500"
-            ></span>
-          } @else {
-            <span class="text-sm font-semibold text-slate-400">
+          }
+
+          <!-- Paso actual -->
+          @else if (step.number === currentStep()) {
+            <span class="stepper-active-dot"></span>
+          }
+
+          <!-- Paso pendiente -->
+          @else {
+            <span class="stepper-step-number">
               {{ step.number }}
             </span>
           }
@@ -76,3 +79,27 @@
     </li>
   }
 </ol>
+
+<!-- Contenido del paso actual -->
+<section class="my-6">
+  <ng-content />
+</section>
+
+<!-- Botones configurables -->
+<nav
+  class="mt-6 flex flex-wrap items-center justify-end gap-3"
+  aria-label="Acciones del asistente"
+>
+  @for (button of buttons(); track button.id) {
+    <button
+      type="button"
+      class="app-btn"
+      [class.app-btn--secondary]="button.variant === 'secondary'"
+      [class.app-btn--danger]="button.variant === 'danger'"
+      [disabled]="button.disabled ?? false"
+      (click)="buttonClicked.emit(button.id)"
+    >
+      {{ button.label }}
+    </button>
+  }
+</nav>

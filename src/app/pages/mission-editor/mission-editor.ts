@@ -8,7 +8,6 @@ import {
   type TabItem,
 } from "../../core/components/tabs/tabs.component";
 import { MissionTemplate } from "../../models/mission-template";
-import { Step } from "../../models/stepper";
 import { MissionTable } from "../mission-table/mission-table";
 
 import { MissionEditorMap } from "./mission-editor-map/mission-editor-map";
@@ -42,42 +41,7 @@ export class MissionEditor {
 
   selectedTabId = "configurar";
 
-  currentStep = signal<number>(1);
-
-  readonly steps: Step[] = [
-    { number: 1, title: "Elegir misión" },
-    { number: 2, title: "Configurar" },
-    { number: 3, title: "Previsualizar" },
-  ];
-
   private readonly router = inject(Router);
-
-  continueToNextStep(): void {
-    if (this.selectedTemplate() === undefined) {
-      return;
-    }
-
-    if (this.currentStep() < this.steps.length) {
-      this.currentStep.update((step) => step + 1);
-    }
-  }
-
-  selectTemplate(template: MissionTemplate): void {
-    this.selectedTemplate.set(template);
-    this.currentStep.set(2);
-  }
-
-  openTemplateDialog(): void {
-    this.currentStep.set(1);
-    this.selectedTemplate.set(undefined);
-    this.showTemplateDialog.set(true);
-  }
-
-  closeTemplateDialog(): void {
-    this.showTemplateDialog.set(false);
-    this.currentStep.set(1);
-    this.selectedTemplate.set(undefined);
-  }
 
   openImportDialog(): void {
     this.showImportDialog.set(true);
@@ -89,15 +53,5 @@ export class MissionEditor {
 
   openMissionEditorPlaceholder(): void {
     void this.router.navigateByUrl("/mission-editor");
-  }
-
-  backToTemplates(): void {
-    this.currentStep.set(1);
-  }
-
-  goToStep(stepNumber: number): void {
-    if (stepNumber >= 1 && stepNumber <= this.currentStep()) {
-      this.currentStep.set(stepNumber);
-    }
   }
 }

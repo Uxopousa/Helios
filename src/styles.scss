@@ -1,58 +1,95 @@
 @font-face {
   font-family: "Inter";
+
   src: url("assets/fonts/inter-variable.woff2") format("woff2");
+
   font-style: normal;
+
   font-weight: 100 900;
+
   font-display: swap;
 }
 
 @import "maplibre-gl/dist/maplibre-gl.css";
+
 @import "tailwindcss";
 
 @custom-variant dark (&:where(.dark, .dark *));
 
 :root {
   --font-sans: inter;
+
   --color-primary-500: #0e7490;
+
   --color-primary-700: #075985;
+
   --color-primary-900: #164e63;
+
   --color-primary-default: #164e63;
+
   --color-secondary-500: #e11d48;
+
   --color-secondary-700: #be123c;
+
   --color-secondary-default: #e11d48;
+
   --color-background-light: #f8fafc;
+
   --color-background-dark: #0f172a;
+
   --color-surface-light: #fff;
+
   --color-surface-dark: #1f2937;
+
   --color-text-light: #0f172a;
+
   --color-text-dark: #e5e7eb;
+
   --breakpoint-xs: 30rem;
+
   --max-width-content: 120rem;
+
   --spacing-page: clamp(0.75rem, 1.5vw, 1.5rem);
+
   --spacing-section: clamp(0.75rem, 1.25vw, 1.25rem);
 
   /* Compact application density without scaling the viewport or hit areas. */
+
   font-size: 14px;
 }
 
 @theme inline {
   --font-sans: inter, system-ui, sans-serif;
+
   --color-primary-500: #0e7490;
+
   --color-primary-700: #075985;
+
   --color-primary-900: #164e63;
+
   --color-primary: #164e63;
+
   --color-secondary-500: #e11d48;
+
   --color-secondary-700: #be123c;
+
   --color-secondary: #e11d48;
+
   --color-background-light: #f8fafc;
+
   --color-background-dark: #0f172a;
+
   --color-surface-light: #fff;
+
   --color-surface-dark: #1f2937;
+
   --color-text-light: #0f172a;
+
   --color-text-dark: #e5e7eb;
 }
 
 /* Manual theme overrides for legacy utility classes used across the app. */
+
 .dark .bg-slate-50 {
   background-color: #172033 !important;
 }
@@ -91,6 +128,7 @@
 
 .helios-tab-selected {
   background-color: var(--color-primary-900);
+
   color: #fff;
 }
 
@@ -100,6 +138,7 @@
 
 .dark .helios-tab-selected {
   background-color: var(--color-secondary-500);
+
   color: #fff !important;
 }
 
@@ -120,7 +159,9 @@ body {
   @apply m-0 min-h-full p-0 font-sans antialiased bg-background-light text-text-light dark:bg-background-dark dark:text-text-dark;
 
   overflow-x: hidden;
+
   min-width: 320px;
+
   font-family:
     Inter,
     system-ui,
@@ -164,16 +205,19 @@ button:disabled,
 
 ::selection {
   color: white;
+
   background: var(--color-primary-700);
 }
 
 * {
   scrollbar-color: rgb(100 116 139 / 45%) transparent;
+
   scrollbar-width: thin;
 }
 
 *::-webkit-scrollbar {
   width: 0.5rem;
+
   height: 0.5rem;
 }
 
@@ -183,8 +227,11 @@ button:disabled,
 
 *::-webkit-scrollbar-thumb {
   border: 2px solid transparent;
+
   border-radius: 9999px;
+
   background-color: rgb(100 116 139 / 45%);
+
   background-clip: padding-box;
 }
 
@@ -195,6 +242,7 @@ button:disabled,
 @keyframes helios-feedback-pop {
   0% {
     transform: scale(0.72);
+
     opacity: 0;
   }
 
@@ -204,6 +252,7 @@ button:disabled,
 
   100% {
     transform: scale(1);
+
     opacity: 1;
   }
 }
@@ -211,11 +260,13 @@ button:disabled,
 @keyframes helios-feedback-panel-in {
   0% {
     transform: translateX(1.5rem);
+
     opacity: 0;
   }
 
   100% {
     transform: translateX(0);
+
     opacity: 1;
   }
 }
@@ -223,11 +274,13 @@ button:disabled,
 @keyframes helios-feedback-draw {
   0% {
     stroke-dasharray: 1;
+
     stroke-dashoffset: 1;
   }
 
   100% {
     stroke-dasharray: 1;
+
     stroke-dashoffset: 0;
   }
 }
@@ -235,11 +288,13 @@ button:disabled,
 @keyframes helios-feedback-error-shake {
   0% {
     transform: scale(0.72);
+
     opacity: 0;
   }
 
   45% {
     transform: scale(1.05) translateX(0);
+
     opacity: 1;
   }
 
@@ -253,6 +308,7 @@ button:disabled,
 
   100% {
     transform: scale(1) translateX(0);
+
     opacity: 1;
   }
 }
@@ -275,6 +331,7 @@ input,
 select,
 textarea {
   min-width: 0;
+
   max-width: 100%;
 }
 
@@ -286,12 +343,15 @@ button {
 
 textarea {
   resize: vertical;
+
   min-height: 5rem;
 }
 
 table {
   border-spacing: 0;
+
   border-collapse: separate;
+
   width: 100%;
 }
 
@@ -315,6 +375,7 @@ table {
 
     &:focus {
       outline: 2px solid rgb(30 58 138 / 30%);
+
       outline-offset: 2px;
     }
   }
@@ -324,6 +385,7 @@ table {
 
     &:focus {
       outline: 2px solid rgb(185 28 28 / 30%);
+
       outline-offset: 2px;
     }
   }
@@ -374,7 +436,9 @@ table {
 
   .control-map-shell {
     border: 1px solid rgb(148 163 184 / 35%);
+
     background: #e2e8f0;
+
     box-shadow: inset 0 0 0 1px rgb(255 255 255 / 60%);
   }
 
@@ -384,17 +448,21 @@ table {
 
   .control-panel {
     border-color: rgb(148 163 184 / 35%);
+
     background: rgb(255 255 255 / 94%);
+
     box-shadow: 0 10px 30px rgb(15 23 42 / 8%);
   }
 
   .control-page helios-tabs {
     display: block;
+
     min-width: 0;
   }
 
   .control-page helios-tabs > * {
     min-width: 0;
+
     max-width: 100%;
   }
 
@@ -412,7 +480,9 @@ table {
 
   .dark .control-map-shell {
     border-color: #334155;
+
     background: #1e293b;
+
     box-shadow: inset 0 0 0 1px rgb(15 23 42 / 60%);
   }
 
@@ -496,24 +566,34 @@ table {
   *::before,
   *::after {
     scroll-behavior: auto !important;
+
     transition-duration: 0.01ms !important;
+
     animation-duration: 0.01ms !important;
+
     animation-iteration-count: 1 !important;
   }
 }
 
 .helios-zone-popup.maplibregl-popup .maplibregl-popup-content {
   padding: 0.4rem 0.65rem;
+
   border: 1px solid rgb(255 255 255 / 12%);
+
   border-radius: 0.5rem;
 
   font-size: 0.75rem;
+
   font-weight: 500;
+
   line-height: 1.2;
+
   color: #fff;
 
   background: rgb(0 0 0 / 80%);
+
   backdrop-filter: blur(4px);
+
   box-shadow: 0 8px 24px rgb(0 0 0 / 35%);
 }
 
@@ -523,62 +603,91 @@ table {
 
 .helios-event-event-popup .maplibregl-popup-content {
   min-width: 14rem;
+
   padding: 0;
+
   overflow: hidden;
+
   border: 1px solid rgb(148 163 184 / 35%);
+
   border-radius: 0.75rem;
+
   box-shadow: 0 12px 30px rgb(15 23 42 / 28%);
 }
 
 .helios-event-event-popup .maplibregl-popup-close-button {
   z-index: 1;
+
   top: 0.25rem;
+
   right: 0.35rem;
+
   width: 1.75rem;
+
   height: 1.75rem;
+
   border-radius: 9999px;
+
   color: #64748b;
 }
 
 .helios-event-event-popup .maplibregl-popup-close-button:hover {
   color: #164e63;
+
   background: #ecfeff;
 }
 
 .helios-event-event-popup-content {
   display: flex;
+
   flex-direction: column;
+
   gap: 0.2rem;
+
   padding: 0.9rem;
+
   color: #0f172a;
+
   background: #fff;
 }
 
 .helios-event-event-popup-title {
   padding-right: 1.5rem;
+
   font-size: 0.8rem;
+
   font-weight: 700;
+
   color: #164e63;
 }
 
 .helios-event-event-popup-operation {
   font-size: 0.75rem;
+
   font-weight: 600;
 }
 
 .helios-event-event-popup-details {
   margin-bottom: 0.35rem;
+
   font-size: 0.7rem;
+
   color: #64748b;
 }
 
 .helios-event-event-popup-button {
   align-self: flex-start;
+
   border-radius: 0.45rem;
+
   padding: 0.35rem 0.65rem;
+
   font-size: 0.7rem;
+
   font-weight: 600;
+
   color: #fff;
+
   background: #164e63;
 }
 
@@ -588,18 +697,31 @@ table {
 
 .helios-event-event-marker {
   position: relative;
+
   display: block;
+
   width: 1.5rem;
+
   height: 1.5rem;
+
   min-width: 1.5rem;
+
   min-height: 1.5rem;
+
   padding: 0;
+
   border: 2px solid #fff;
+
   border-radius: 50% 50% 50% 0;
+
   background: var(--color-secondary-500);
+
   box-shadow: 0 3px 8px rgb(15 23 42 / 55%);
+
   cursor: pointer;
+
   transform: rotate(-45deg);
+
   transition:
     background-color 160ms ease,
     box-shadow 160ms ease,
@@ -608,22 +730,34 @@ table {
 
 .helios-event-event-marker::after {
   position: absolute;
+
   top: 50%;
+
   left: 50%;
+
   width: 0.42rem;
+
   height: 0.42rem;
+
   border-radius: 50%;
+
   background: #fff;
+
   content: "";
+
   transform: translate(-50%, -50%) rotate(45deg);
 }
 
 .helios-event-event-marker:hover,
 .helios-event-event-marker:focus-visible {
   background: var(--color-secondary-700);
+
   box-shadow: 0 4px 10px rgb(15 23 42 / 65%);
+
   outline: 2px solid #fff;
+
   outline-offset: 2px;
+
   transform: rotate(-45deg) scale(1.1);
 }
 
@@ -645,29 +779,45 @@ table {
 
 .material-icon {
   display: inline-block;
+
   flex-shrink: 0;
+
   width: 1em;
+
   height: 1em;
+
   background-color: currentColor;
+
   -webkit-mask: var(--icon-url) center / contain no-repeat;
+
   mask: var(--icon-url) center / contain no-repeat;
 }
 
 .mission-table-theme {
   --mission-table-header-bg: #ecfeff;
+
   --mission-table-header-color: #164e63;
+
   --mission-table-text: #334155;
+
   --mission-table-border: #e2e8f0;
+
   --mission-table-row-hover: #ecfeff;
+
   --mission-table-action-bg: #ecfeff;
+
   --mission-table-action-color: #164e63;
 }
 
 .mission-table-theme helios-table thead th.helios-table-header {
   background-color: var(--mission-table-header-bg) !important;
+
   color: var(--mission-table-header-color) !important;
+
   border-bottom: 2px solid var(--mission-table-border);
+
   font-weight: 700;
+
   letter-spacing: 0.045em;
 }
 
@@ -677,6 +827,7 @@ table {
 
 .mission-table-theme helios-table tbody td {
   color: var(--mission-table-text);
+
   border-bottom: 1px solid var(--mission-table-border);
 }
 
@@ -686,9 +837,13 @@ table {
 
 .mission-table-theme helios-table tbody td button {
   background-color: var(--mission-table-action-bg);
+
   color: var(--mission-table-action-color);
+
   border: 1px solid transparent;
+
   border-radius: 0.625rem;
+
   transition:
     background-color 160ms ease,
     border-color 160ms ease,
@@ -697,36 +852,201 @@ table {
 
 .mission-table-theme helios-table tbody td button:hover {
   background-color: #cffafe;
+
   border-color: #a5f3fc;
+
   box-shadow: 0 1px 3px rgb(30 58 138 / 12%);
 }
 
 .dark .mission-table-theme {
   --mission-table-header-bg: #1e293b;
+
   --mission-table-header-color: #a5f3fc;
+
   --mission-table-text: #cbd5e1;
+
   --mission-table-border: #334155;
+
   --mission-table-row-hover: #273449;
+
   --mission-table-action-bg: #164e63;
+
   --mission-table-action-color: #a5f3fc;
 }
 
 .dark .mission-table-theme helios-table tbody td button:hover {
   background-color: #334155;
+
   border-color: #475569;
+
   box-shadow: 0 1px 3px rgb(0 0 0 / 20%);
 }
+
 .app-icon-button {
   @apply inline-flex size-9 shrink-0
-         items-center justify-center
-         rounded-lg
-         text-slate-500
-         transition-colors duration-200
-         hover:bg-slate-100 hover:text-slate-800
-         focus-visible:outline-2
-         focus-visible:outline-offset-2
-         focus-visible:outline-primary-500
-         dark:text-slate-400
-         dark:hover:bg-slate-700
-         dark:hover:text-white;
+
+items-center justify-center
+
+rounded-lg
+
+text-slate-500
+
+transition-colors duration-200
+
+hover:bg-slate-100 hover:text-slate-800
+
+focus-visible:outline-2
+
+focus-visible:outline-offset-2
+
+focus-visible:outline-primary-500
+
+dark:text-slate-400
+
+dark:hover:bg-slate-700
+
+dark:hover:text-white;
+}
+
+/* ========================================
+
+   STEPPER
+
+======================================== */
+
+@layer components {
+  /* Contenedor principal */
+
+  .stepper-list {
+    @apply mx-auto mt-6 flex w-full max-w-5xl items-start justify-center;
+  }
+
+  /* Cada paso */
+
+  .stepper-item {
+    @apply relative min-w-0 flex-1;
+  }
+
+  /* Contenedor del título */
+
+  .stepper-title-container {
+    @apply mb-3 flex justify-center px-1 text-center;
+  }
+
+  /* Botón del título */
+
+  .stepper-step-button {
+    @apply text-xs font-semibold transition-colors md:text-sm;
+  }
+
+  .stepper-step-button--completed {
+    @apply text-green-700 dark:text-green-500;
+  }
+
+  .stepper-step-button--pending {
+    @apply text-slate-400;
+  }
+
+  /* Contenedor del indicador */
+
+  .stepper-indicator {
+    @apply relative flex items-center justify-center;
+  }
+
+  /* Líneas de conexión */
+
+  .stepper-line {
+    @apply absolute top-1/2 -z-0 h-0.5 w-1/2;
+  }
+
+  .stepper-line--left {
+    @apply right-1/2;
+  }
+
+  .stepper-line--right {
+    @apply left-1/2;
+  }
+
+  .stepper-line--completed {
+    @apply bg-green-600 dark:bg-green-500;
+  }
+
+  .stepper-line--pending {
+    @apply bg-slate-300 dark:bg-neutral-700;
+  }
+
+  /* Círculo del paso */
+
+  .stepper-circle {
+    @apply relative z-10 flex h-6 w-6 shrink-0
+
+items-center justify-center rounded-full
+
+border-2 bg-white md:h-7 md:w-7
+
+dark:bg-slate-900;
+  }
+
+  .stepper-circle--completed {
+    @apply border-green-600 dark:border-green-500;
+  }
+
+  .stepper-circle--pending {
+    @apply border-slate-300 dark:border-neutral-700;
+  }
+
+  /* Icono de paso completado */
+
+  .stepper-check-icon {
+    @apply h-3.5 w-3.5 fill-green-600 dark:fill-green-500;
+  }
+
+  /* Punto interior del paso actual */
+
+  .stepper-active-dot {
+    @apply h-3 w-3 rounded-full bg-green-600 dark:bg-green-500;
+  }
+
+  /* Número del paso pendiente */
+
+  .stepper-step-number {
+    @apply text-sm font-semibold text-slate-400;
+  }
+}
+
+/* Variantes reutilizables de los botones de la aplicación.
+   .app-btn mantiene el estilo principal (primary) por compatibilidad. */
+@layer components {
+  .app-btn--secondary {
+    border: 1px solid #cbd5e1;
+    background-color: var(--color-surface-light);
+    color: #334155;
+  }
+
+  .app-btn--secondary:hover:not(:disabled) {
+    background-color: #f1f5f9;
+  }
+
+  .dark .app-btn--secondary {
+    border-color: #475569;
+    background-color: #1e293b;
+    color: #e2e8f0;
+  }
+
+  .dark .app-btn--secondary:hover:not(:disabled) {
+    background-color: #334155;
+  }
+
+  .app-btn--danger {
+    background-color: #dc2626;
+    color: #fff;
+  }
+
+  .app-btn--danger:hover:not(:disabled) {
+    background-color: #b91c1c;
+  }
+
+  .app-btn--danger:focus-visible {
+    outline-color: #dc2626;
+  }
 }

@@ -1,6 +1,8 @@
 import { Component, input, output } from "@angular/core";
 
-import { Step } from "../../../models/stepper";
+import { Step } from "../../../models/step";
+
+import { StepperButton } from "app/models/stepper-button";
 
 @Component({
   selector: "app-stepper",
@@ -9,13 +11,9 @@ import { Step } from "../../../models/stepper";
   styleUrl: "./stepper.scss",
 })
 export class Stepper {
-  steps = input.required<Step[]>();
-  currentStep = input<number>(1);
-  stepSelected = output<number>();
-
-  selectStep(stepNumber: number): void {
-    if (stepNumber < this.currentStep()) {
-      this.stepSelected.emit(stepNumber);
-    }
-  }
+  readonly steps = input.required<readonly Step[]>();
+  readonly currentStep = input.required<number>();
+  readonly buttons = input.required<readonly StepperButton[]>();
+  readonly buttonClicked = output<string>();
+  readonly ariaLabel = input<string>();
 }

@@ -1,0 +1,97 @@
+<div class="flex flex-col gap-3">
+  <!-- Misión libre -->
+  <button
+    type="button"
+    class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+    [class.border-primary-900]="selectedTemplate() === 'blank'"
+    [class.bg-slate-50]="selectedTemplate() === 'blank'"
+    [class.dark:bg-slate-800]="selectedTemplate() === 'blank'"
+    [attr.aria-pressed]="selectedTemplate() === 'blank'"
+    (click)="selectTemplate('blank')"
+  >
+    <div
+      class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-cyan-100 text-primary-900 dark:bg-slate-700 dark:text-cyan-300"
+    >
+      <span aria-hidden="true" class="text-xl">＋</span>
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <h3 class="font-semibold text-slate-900 dark:text-slate-100">
+        Misión en blanco
+      </h3>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Comienza una misión desde cero.
+      </p>
+    </div>
+
+    <span aria-hidden="true" class="text-slate-400">›</span>
+  </button>
+
+  <!-- Misión circular -->
+  <button
+    type="button"
+    class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+    [class.border-primary-900]="selectedTemplate() === 'circular'"
+    [class.bg-slate-50]="selectedTemplate() === 'circular'"
+    [class.dark:bg-slate-800]="selectedTemplate() === 'circular'"
+    [attr.aria-pressed]="selectedTemplate() === 'circular'"
+    (click)="selectTemplate('circular')"
+  >
+    <div
+      class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-rose-100 text-rose-700 dark:bg-rose-950 dark:text-rose-300"
+    >
+      <span
+        aria-hidden="true"
+        class="material-icon text-2xl"
+        style="
+          --icon-url: url(&quot;/assets/icons/material/blur_circular.svg&quot;);
+        "
+      ></span>
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <h3 class="font-semibold text-slate-900 dark:text-slate-100">
+        Survey circular
+      </h3>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Plantilla para misión de barrido circular.
+      </p>
+    </div>
+
+    <span aria-hidden="true" class="text-slate-400">›</span>
+  </button>
+
+  <!-- Misión rectangular -->
+  <button
+    type="button"
+    class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+    [class.border-primary-900]="selectedTemplate() === 'rectangular'"
+    [class.bg-slate-50]="selectedTemplate() === 'rectangular'"
+    [class.dark:bg-slate-800]="selectedTemplate() === 'rectangular'"
+    [attr.aria-pressed]="selectedTemplate() === 'rectangular'"
+    (click)="selectTemplate('rectangular')"
+  >
+    <div
+      class="flex h-12 w-12 shrink-0 items-center justify-center rounded-lg bg-cyan-100 text-cyan-700 dark:bg-cyan-950 dark:text-cyan-300"
+    >
+      <span
+        aria-hidden="true"
+        class="material-icon text-2xl"
+        style="
+          --icon-url: url(&quot;/assets/icons/material/blur_linear.svg&quot;);
+        "
+      ></span>
+    </div>
+
+    <div class="min-w-0 flex-1">
+      <h3 class="font-semibold text-slate-900 dark:text-slate-100">
+        Survey rectangular
+      </h3>
+      <p class="mt-1 text-sm text-slate-500 dark:text-slate-400">
+        Plantilla para misión de barrido rectangular.
+      </p>
+    </div>
+
+    <span aria-hidden="true" class="text-slate-400">›</span>
+  </button>
+</div>

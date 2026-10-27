@@ -1,0 +1,22 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+
+import { MissionParamsStep } from "./mission-params-step";
+
+describe("MissionParamsStep", () => {
+  let component: MissionParamsStep;
+  let fixture: ComponentFixture<MissionParamsStep>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [MissionParamsStep],
+    }).compileComponents();
+
+    fixture = TestBed.createComponent(MissionParamsStep);
+    component = fixture.componentInstance;
+    await fixture.whenStable();
+  });
+
+  it("should create", () => {
+    expect(component).toBeTruthy();
+  });
+});
