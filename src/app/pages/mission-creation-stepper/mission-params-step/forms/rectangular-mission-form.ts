@@ -81,6 +81,7 @@ export class RectangularMissionForm implements OnInit {
   ngOnInit(): void {
     const dimensions = this.initialDimensions();
 
+    if (!dimensions) return;
     this.form.setValue(
       {
         width: dimensions?.width,

@@ -2,7 +2,6 @@ import { Component, signal, inject } from "@angular/core";
 import { Router, RouterLink } from "@angular/router";
 
 import { Dialog } from "../../core/components/dialog/dialog";
-import { Stepper } from "../../core/components/stepper/stepper";
 import {
   TabsComponent,
   type TabItem,
@@ -23,7 +22,6 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
     MissionMapToolbar,
     Dialog,
     MissionTable,
-    Stepper,
   ],
   templateUrl: "./mission-editor.html",
   styleUrl: "./mission-editor.scss",
