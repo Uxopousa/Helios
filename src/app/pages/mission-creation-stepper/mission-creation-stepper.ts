@@ -119,6 +119,7 @@ export class MissionCreationStepper {
     }
   }
   protected selectTemplate(template: MissionTemplate): void {
+    this.missionParams.set(undefined);
     this.selectedTemplate.set(template);
   }
   protected onParamsChanged(params: MissionParams | undefined): void {
