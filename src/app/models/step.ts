@@ -1,5 +1,5 @@
-export type Step = {
-  number: number;
+export type Step<TId extends number = number> = {
+  number: TId;
   icon?: never;
   title: string;
 };

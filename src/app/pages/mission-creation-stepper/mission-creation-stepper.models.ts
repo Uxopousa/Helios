@@ -15,3 +15,8 @@ export const MISSION_BUTTON_LABELS: Record<MissionButtonId, string> = {
   [MissionButtonId.CANCEL]: "Cancelar",
   [MissionButtonId.ACCEPT]: "Aceptar",
 };
+export enum MissionStep {
+  TYPE = 1,
+  PARAMS = 2,
+  VALIDATION = 3,
+}

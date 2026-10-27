@@ -11,6 +11,7 @@ import { MissionValidationStep } from "../mission-creation-stepper/mission-valid
 import {
   MissionButtonId,
   MISSION_BUTTON_LABELS,
+  MissionStep,
 } from "./mission-creation-stepper.models";
 
 import { MissionParams } from "app/models/mission-params";
@@ -22,18 +23,18 @@ import { MissionParams } from "app/models/mission-params";
   styleUrl: "./mission-creation-stepper.scss",
 })
 export class MissionCreationStepper {
-  readonly currentStep = signal<number>(1);
+  readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
 
-  readonly steps: readonly Step[] = [
-    { number: 1, title: "Elegir misión" },
-    { number: 2, title: "Configurar" },
-    { number: 3, title: "Previsualizar" },
+  readonly steps: readonly Step<MissionStep>[] = [
+    { number: MissionStep.TYPE, title: "Elegir misión" },
+    { number: MissionStep.PARAMS, title: "Configurar" },
+    { number: MissionStep.VALIDATION, title: "Previsualizar" },
   ];
   selectedTemplate = signal<MissionTemplate | undefined>(undefined);
   readonly missionParams = signal<MissionParams | undefined>(undefined);
   readonly buttons = computed<StepperButton<MissionButtonId>[]>(() => {
     switch (this.currentStep()) {
-      case 1:
+      case MissionStep.TYPE:
         return [
           MissionCreationStepper.createMissionButton(MissionButtonId.CANCEL),
           MissionCreationStepper.createMissionButton(
@@ -42,7 +43,7 @@ export class MissionCreationStepper {
           ),
         ];
 
-      case 2:
+      case MissionStep.PARAMS:
         return [
           MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
           MissionCreationStepper.createMissionButton(
@@ -51,7 +52,7 @@ export class MissionCreationStepper {
           ),
         ];
 
-      case 3:
+      case MissionStep.VALIDATION:
         return [
           MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
           MissionCreationStepper.createMissionButton(MissionButtonId.ACCEPT),
@@ -63,7 +64,7 @@ export class MissionCreationStepper {
   });
 
   canceled = output<void>();
-
+  protected readonly MissionStep = MissionStep;
   private static createMissionButton(
     id: MissionButtonId,
     disabled = false,
@@ -79,18 +80,30 @@ export class MissionCreationStepper {
     };
   }
   protected goNext(): void {
-    if (this.currentStep() === 2 && !this.missionParams()) {
+    if (this.currentStep() === MissionStep.PARAMS && !this.missionParams()) {
       return;
     }
 
-    if (this.currentStep() < this.steps.length) {
-      this.currentStep.update((step) => step + 1);
+    const currentIndex = this.steps.findIndex(
+      (step) => step.number === this.currentStep(),
+    );
+
+    const nextStep = this.steps[currentIndex + 1];
+
+    if (nextStep) {
+      this.currentStep.set(nextStep.number);
     }
   }
 
   protected goPrevious(): void {
-    if (this.currentStep() > 1) {
-      this.currentStep.update((step) => step - 1);
+    const currentIndex = this.steps.findIndex(
+      (step) => step.number === this.currentStep(),
+    );
+
+    const previousStep = this.steps[currentIndex - 1];
+
+    if (previousStep) {
+      this.currentStep.set(previousStep.number);
     }
   }
 

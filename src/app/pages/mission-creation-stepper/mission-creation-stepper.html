@@ -5,14 +5,14 @@
   (buttonClicked)="onButtonClicked($event)"
 >
   @switch (currentStep()) {
-    @case (1) {
+    @case (MissionStep.TYPE) {
       <app-mission-type-step
         [selectedTemplate]="selectedTemplate()"
         (templateSelected)="selectTemplate($event)"
       />
     }
 
-    @case (2) {
+    @case (MissionStep.PARAMS) {
       @if (selectedTemplate(); as template) {
         <app-mission-params-step
           [selectedTemplate]="template"
@@ -22,7 +22,7 @@
       }
     }
 
-    @case (3) {
+    @case (MissionStep.VALIDATION) {
       @if (missionParams(); as params) {
         <app-mission-validation-step [params]="params" />
       }
