@@ -2,7 +2,8 @@
   <!-- Misión libre -->
   <button
     type="button"
-    class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+    disabled
+    class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 enabled:hover:border-primary-900 enabled:hover:bg-slate-50 dark:border-slate-700 dark:enabled:hover:bg-slate-800"
     [class.border-primary-900]="selectedTemplate() === 'blank'"
     [class.bg-slate-50]="selectedTemplate() === 'blank'"
     [class.dark:bg-slate-800]="selectedTemplate() === 'blank'"
@@ -23,14 +24,13 @@
         Comienza una misión desde cero.
       </p>
     </div>
-
-    <span aria-hidden="true" class="text-slate-400">›</span>
   </button>
 
   <!-- Misión circular -->
   <button
     type="button"
-    class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition hover:border-primary-900 hover:bg-slate-50 dark:border-slate-700 dark:hover:bg-slate-800"
+    disabled
+    class="flex w-full items-center gap-4 rounded-xl border border-slate-200 p-4 text-left transition disabled:cursor-not-allowed disabled:opacity-50 enabled:hover:border-primary-900 enabled:hover:bg-slate-50 dark:border-slate-700 dark:enabled:hover:bg-slate-800"
     [class.border-primary-900]="selectedTemplate() === 'circular'"
     [class.bg-slate-50]="selectedTemplate() === 'circular'"
     [class.dark:bg-slate-800]="selectedTemplate() === 'circular'"
@@ -57,8 +57,6 @@
         Plantilla para misión de barrido circular.
       </p>
     </div>
-
-    <span aria-hidden="true" class="text-slate-400">›</span>
   </button>
 
   <!-- Misión rectangular -->
@@ -91,7 +89,5 @@
         Plantilla para misión de barrido rectangular.
       </p>
     </div>
-
-    <span aria-hidden="true" class="text-slate-400">›</span>
   </button>
 </div>
