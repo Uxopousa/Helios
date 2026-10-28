@@ -11,7 +11,7 @@
     </div>
 
     <div class="app-toolbar">
-      <button type="button" class="app-btn" (click)="toggleDialog()">
+      <button type="button" class="app-btn" (click)="openDialog()">
         + Nueva misión
       </button>
 
@@ -35,8 +35,12 @@
   <app-dialog
     title="Nueva misión"
     description="Selecciona una plantilla para comenzar"
-    (closed)="toggleDialog()"
+    [size]="dialogSize()"
+    (closed)="closeDialog()"
   >
-    <app-mission-creation-stepper (canceled)="toggleDialog()" />
+    <app-mission-creation-stepper
+      (stepChanged)="onStepChanged($event)"
+      (canceled)="closeDialog()"
+    />
   </app-dialog>
 }

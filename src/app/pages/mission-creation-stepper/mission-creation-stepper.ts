@@ -30,8 +30,10 @@ export class MissionCreationStepper {
     { number: MissionStep.PARAMS, title: "Configurar" },
     { number: MissionStep.VALIDATION, title: "Previsualizar" },
   ];
+
   selectedTemplate = signal<MissionTemplate | undefined>(undefined);
   readonly missionParams = signal<MissionParams | undefined>(undefined);
+
   readonly buttons = computed<StepperButton<MissionButtonId>[]>(() => {
     switch (this.currentStep()) {
       case MissionStep.TYPE:
@@ -63,8 +65,11 @@ export class MissionCreationStepper {
     }
   });
 
-  canceled = output<void>();
+  readonly canceled = output<void>();
+  readonly stepChanged = output<MissionStep>();
+
   protected readonly MissionStep = MissionStep;
+
   private static createMissionButton(
     id: MissionButtonId,
     disabled = false,
@@ -79,6 +84,7 @@ export class MissionCreationStepper {
       disabled,
     };
   }
+
   protected goNext(): void {
     if (this.currentStep() === MissionStep.PARAMS && !this.missionParams()) {
       return;
@@ -92,6 +98,7 @@ export class MissionCreationStepper {
 
     if (nextStep) {
       this.currentStep.set(nextStep.number);
+      this.stepChanged.emit(nextStep.number);
     }
   }
 
@@ -104,6 +111,7 @@ export class MissionCreationStepper {
 
     if (previousStep) {
       this.currentStep.set(previousStep.number);
+      this.stepChanged.emit(previousStep.number);
     }
   }
 
@@ -130,10 +138,12 @@ export class MissionCreationStepper {
         break;
     }
   }
+
   protected selectTemplate(template: MissionTemplate): void {
     this.missionParams.set(undefined);
     this.selectedTemplate.set(template);
   }
+
   protected onParamsChanged(params: MissionParams | undefined): void {
     this.missionParams.set(params);
   }

@@ -2,12 +2,13 @@
   class="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4"
 >
   <section
-    class="app-card w-full max-w-2xl"
+    class="app-card flex max-h-[90vh] w-full min-h-0 flex-col transition-[max-width] duration-300 ease-in-out"
+    [ngClass]="sizeClasses[size()]"
     role="dialog"
     aria-modal="true"
     aria-labelledby="template-modal-title"
   >
-    <div class="mb-4 flex items-center justify-between gap-4">
+    <div class="mb-4 flex shrink-0 items-center justify-between gap-4">
       <div>
         <h2
           id="template-modal-title"
@@ -31,6 +32,8 @@
       </button>
     </div>
 
-    <ng-content></ng-content>
+    <div class="min-h-0 flex-1 overflow-y-auto">
+      <ng-content />
+    </div>
   </section>
 </div>

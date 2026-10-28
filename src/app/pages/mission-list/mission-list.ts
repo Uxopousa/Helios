@@ -1,8 +1,9 @@
-import { Component, inject, signal } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
 import { Router } from "@angular/router";
 
-import { Dialog } from "../../core/components/dialog/dialog";
+import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
 import { MissionCreationStepper } from "../mission-creation-stepper/mission-creation-stepper";
+import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { MissionTable } from "../mission-table/mission-table";
 
 @Component({
@@ -12,14 +13,32 @@ import { MissionTable } from "../mission-table/mission-table";
   styleUrl: "./mission-list.scss",
 })
 export class MissionList {
-  showDialog = signal<boolean>(false);
+  protected readonly showDialog = signal(false);
+  protected readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
+
+  protected readonly dialogSize = computed<DialogSize>(() =>
+    this.currentStep() === MissionStep.PARAMS
+      ? DialogSize.XXL
+      : DialogSize.DEFAULT,
+  );
 
   private readonly router = inject(Router);
 
-  toggleDialog() {
-    this.showDialog.update((value) => !value);
-  }
   openMissionEditorPlaceholder(): void {
     void this.router.navigateByUrl("/mission-editor");
+  }
+
+  protected openDialog(): void {
+    this.currentStep.set(MissionStep.TYPE);
+    this.showDialog.set(true);
+  }
+
+  protected closeDialog(): void {
+    this.showDialog.set(false);
+    this.currentStep.set(MissionStep.TYPE);
+  }
+
+  protected onStepChanged(step: MissionStep): void {
+    this.currentStep.set(step);
   }
 }
