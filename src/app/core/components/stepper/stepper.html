@@ -12,8 +12,8 @@
       <div class="stepper-title-container">
         <span
           class="stepper-step-button"
-          [class.stepper-step-button--completed]="step.number <= currentStep()"
-          [class.stepper-step-button--pending]="step.number > currentStep()"
+          [class.stepper-step-button-completed]="step.number <= currentStep()"
+          [class.stepper-step-button-pending]="step.number > currentStep()"
         >
           {{ step.title }}
         </span>
@@ -22,26 +22,26 @@
       <div class="stepper-indicator">
         @if (!first) {
           <div
-            class="stepper-line stepper-line--left"
-            [class.stepper-line--completed]="step.number <= currentStep()"
-            [class.stepper-line--pending]="step.number > currentStep()"
+            class="stepper-line stepper-line-left"
+            [class.stepper-line-completed]="step.number <= currentStep()"
+            [class.stepper-line-pending]="step.number > currentStep()"
             aria-hidden="true"
           ></div>
         }
 
         @if (!last) {
           <div
-            class="stepper-line stepper-line--right"
-            [class.stepper-line--completed]="step.number < currentStep()"
-            [class.stepper-line--pending]="step.number >= currentStep()"
+            class="stepper-line stepper-line-right"
+            [class.stepper-line-completed]="step.number < currentStep()"
+            [class.stepper-line-pending]="step.number >= currentStep()"
             aria-hidden="true"
           ></div>
         }
 
         <div
           class="stepper-circle"
-          [class.stepper-circle--completed]="step.number <= currentStep()"
-          [class.stepper-circle--pending]="step.number > currentStep()"
+          [class.stepper-circle-completed]="step.number <= currentStep()"
+          [class.stepper-circle-pending]="step.number > currentStep()"
           aria-hidden="true"
         >
           @if (step.number < currentStep()) {
@@ -83,8 +83,8 @@
     <button
       type="button"
       class="app-btn"
-      [class.app-btn--secondary]="button.variant === 'secondary'"
-      [class.app-btn--danger]="button.variant === 'danger'"
+      [class.app-btn-secondary]="button.variant === 'secondary'"
+      [class.app-btn-danger]="button.variant === 'danger'"
       [disabled]="button.disabled ?? false"
       (click)="buttonClicked.emit(button.id)"
     >

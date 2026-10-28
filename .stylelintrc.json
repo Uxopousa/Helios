@@ -5,14 +5,14 @@
     "stylelint-prettier/recommended"
   ],
   "rules": {
-		"at-rule-empty-line-before": [
-			"always",
-			{
-				"except": ["blockless-after-blockless", "first-nested"],
-				"ignore": ["after-comment"],
-				"ignoreAtRules": ["else"]
-			}
-		],
+    "at-rule-empty-line-before": [
+      "always",
+      {
+        "except": ["blockless-after-blockless", "first-nested"],
+        "ignore": ["after-comment"],
+        "ignoreAtRules": ["else"]
+      }
+    ],
     "scss/at-rule-no-unknown": [
       true,
       {
@@ -22,10 +22,37 @@
   },
   "overrides": [
     {
-      "files": ["**/*.component.scss"],
+      "files": [
+        "**/*.component.scss",
+        "src/app/core/components/dialog/dialog.scss",
+        "src/app/core/components/stepper/stepper.scss",
+        "src/app/pages/mission-creation-stepper/mission-creation-stepper.scss",
+        "src/app/pages/mission-creation-stepper/mission-params-step/mission-params-step.scss",
+        "src/app/pages/mission-creation-stepper/mission-type-step/mission-type-step.scss",
+        "src/app/pages/mission-creation-stepper/mission-validation-step/mission-validation-step.scss",
+        "src/app/pages/mission-editor/mission-item/mission-item.scss",
+        "src/app/pages/mission-list/mission-list.scss",
+        "src/app/pages/mission-table/mission-table.scss"
+      ],
       "rules": {
-        "no-empty-source": null,
-        "scss/at-rule-no-unknown": true
+        "no-empty-source": null
+      }
+    },
+    {
+      "files": ["src/styles.scss"],
+      "rules": {
+        "scss/at-rule-no-unknown": [
+          true,
+          {
+            "ignoreAtRules": [
+              "tailwind",
+              "apply",
+              "theme",
+              "custom-variant",
+              "utility"
+            ]
+          }
+        ]
       }
     }
   ]
