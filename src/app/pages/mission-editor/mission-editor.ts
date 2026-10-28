@@ -1,5 +1,5 @@
-import { Component, signal, inject } from "@angular/core";
-import { Router, RouterLink } from "@angular/router";
+import { Component, signal } from "@angular/core";
+import { RouterLink } from "@angular/router";
 
 import { Dialog } from "../../core/components/dialog/dialog";
 import {
@@ -39,17 +39,11 @@ export class MissionEditor {
 
   selectedTabId = "configurar";
 
-  private readonly router = inject(Router);
-
   openImportDialog(): void {
     this.showImportDialog.set(true);
   }
 
   closeImportDialog(): void {
     this.showImportDialog.set(false);
-  }
-
-  openMissionEditorPlaceholder(): void {
-    void this.router.navigateByUrl("/mission-editor");
   }
 }

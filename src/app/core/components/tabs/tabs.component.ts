@@ -54,8 +54,7 @@ export class TabsComponent {
       case "ArrowLeft":
       case "ArrowUp":
         nextPosition =
-          (currentPosition - 1 + enabledIndexes.length) %
-          enabledIndexes.length;
+          (currentPosition - 1 + enabledIndexes.length) % enabledIndexes.length;
         break;
       case "Home":
         nextPosition = 0;

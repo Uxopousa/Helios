@@ -1,4 +1,3 @@
-import { CommonModule } from "@angular/common";
 import { Component, inject } from "@angular/core";
 
 import { ToastService } from "./toast.service";
@@ -6,7 +5,6 @@ import { ToastService } from "./toast.service";
 @Component({
   selector: "helios-toast-host",
   standalone: true,
-  imports: [CommonModule],
   template: `
     @if (toast.message(); as text) {
       <div

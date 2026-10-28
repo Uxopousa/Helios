@@ -1,8 +1,6 @@
-import { CommonModule, DOCUMENT } from "@angular/common";
+import { DOCUMENT } from "@angular/common";
 import { Component, inject, signal } from "@angular/core";
 import { RouterLink, RouterLinkActive } from "@angular/router";
-
-import { LoadingComponent } from "../loading/loading.component";
 
 interface SectionItem {
   labelKey: string;
@@ -14,7 +12,7 @@ interface SectionItem {
 @Component({
   selector: "helios-sidenav",
   standalone: true,
-  imports: [CommonModule, RouterLink, RouterLinkActive, LoadingComponent],
+  imports: [RouterLink, RouterLinkActive],
   templateUrl: "./sidenav.component.html",
   styleUrl: "./sidenav.component.scss",
 })
@@ -60,7 +58,6 @@ export class SidenavComponent {
       return;
     }
     this.loggingOut.set(true);
-    // Let the dialog paint before the browser navigates to the auth logout endpoint.
     window.setTimeout(() => {
       window.location.assign("/logout");
     }, 150);

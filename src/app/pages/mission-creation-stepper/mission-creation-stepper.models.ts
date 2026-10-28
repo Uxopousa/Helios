@@ -1,13 +1,9 @@
-import { StepperButton } from "../../models/stepper-button";
-
 export enum MissionButtonId {
   NEXT = "next",
   PREVIOUS = "previous",
   CANCEL = "cancel",
   ACCEPT = "accept",
 }
-
-export type MissionButton = Omit<StepperButton<MissionButtonId>, "label">;
 
 export const MISSION_BUTTON_LABELS: Record<MissionButtonId, string> = {
   [MissionButtonId.NEXT]: "Siguiente",

@@ -11,6 +11,30 @@ import {
   type StyleSpecification,
 } from "maplibre-gl";
 
+function createInitialStyle(): StyleSpecification {
+  return {
+    version: 8,
+    sources: {
+      satellite: {
+        type: "raster",
+        tiles: [
+          "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
+        ],
+        tileSize: 256,
+        attribution:
+          "Tiles © Esri — Sources: Esri, Maxar, Earthstar Geographics",
+      },
+    },
+    layers: [
+      {
+        id: "satellite-layer",
+        type: "raster",
+        source: "satellite",
+      },
+    ],
+  };
+}
+
 @Component({
   selector: "app-mission-editor-map",
   standalone: true,
@@ -27,7 +51,7 @@ export class MissionEditorMap implements AfterViewInit, OnDestroy {
   ngAfterViewInit(): void {
     this.map = new MapLibreMap({
       container: this.mapHost.nativeElement,
-      style: this.createInitialStyle(),
+      style: createInitialStyle(),
       center: [-1.6458, 42.8125],
       zoom: 14,
       maxZoom: 18,
@@ -51,29 +75,5 @@ export class MissionEditorMap implements AfterViewInit, OnDestroy {
 
     this.resizeObserver = undefined;
     this.map = undefined;
-  }
-
-  private createInitialStyle(): StyleSpecification {
-    return {
-      version: 8,
-      sources: {
-        satellite: {
-          type: "raster",
-          tiles: [
-            "https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}",
-          ],
-          tileSize: 256,
-          attribution:
-            "Tiles © Esri — Sources: Esri, Maxar, Earthstar Geographics",
-        },
-      },
-      layers: [
-        {
-          id: "satellite-layer",
-          type: "raster",
-          source: "satellite",
-        },
-      ],
-    };
   }
 }

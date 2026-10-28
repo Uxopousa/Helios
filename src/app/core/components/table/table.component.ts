@@ -1,4 +1,4 @@
-import { CommonModule, DatePipe } from "@angular/common";
+import { DatePipe } from "@angular/common";
 import {
   Component,
   computed,
@@ -26,10 +26,26 @@ function isTextualColumn<T>(column: Column<T>): column is TextColumn<T> {
   return column.cellType === "text" || column.cellType === "datetime";
 }
 
+function columnLabel<T>(column: Column<T>): string {
+  if (column.labelKey) {
+    return column.labelKey;
+  }
+
+  return column.label ?? "";
+}
+
+function buttonIconLabel<T>(column: ButtonColumn<T>): string {
+  if (column.iconKey) {
+    return column.iconKey;
+  }
+
+  return column.icon ?? "action";
+}
+
 @Component({
   selector: "helios-table",
   standalone: true,
-  imports: [CommonModule, FormsModule],
+  imports: [FormsModule],
   providers: [DatePipe],
   templateUrl: "./table.component.html",
 })
@@ -115,6 +131,9 @@ export class TableComponent<T extends Record<string, unknown>> {
 
     return Math.max(1, Math.ceil(this.filteredData().length / this.pageSize()));
   });
+  readonly columnLabel = columnLabel<T>;
+  readonly buttonIconLabel = buttonIconLabel<T>;
+
   private readonly datePipe = inject(DatePipe);
 
   setSort(columnId: string): void {
@@ -379,22 +398,6 @@ export class TableComponent<T extends Record<string, unknown>> {
   trackByColumn(this: void, _index: number, column: Column<T>): string {
     void this;
     return `${column.cellType}-${String(column.attribute)}`;
-  }
-
-  columnLabel(column: Column<T>): string {
-    if (column.labelKey) {
-      return column.labelKey;
-    }
-
-    return column.label ?? "";
-  }
-
-  buttonIconLabel(column: ButtonColumn<T>): string {
-    if (column.iconKey) {
-      return column.iconKey;
-    }
-
-    return column.icon ?? "action";
   }
 
   buttonIconSrc(this: void, column: ButtonColumn<T>): string | undefined {

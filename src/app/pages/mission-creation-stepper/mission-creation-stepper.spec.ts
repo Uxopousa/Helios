@@ -1,4 +1,5 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { beforeEach, describe, expect, it } from "vitest";
 
 import { MissionCreationStepper } from "./mission-creation-stepper";
 

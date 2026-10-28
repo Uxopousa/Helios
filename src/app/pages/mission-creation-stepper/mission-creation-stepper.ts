@@ -134,7 +134,6 @@ export class MissionCreationStepper {
         break;
 
       case MissionButtonId.ACCEPT:
-        // Aquí irá la confirmación de la misión
         break;
     }
   }
