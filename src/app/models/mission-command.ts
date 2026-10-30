@@ -1,4 +1,5 @@
-export enum MissionCommand {
+// podriamos revisar a que esto sea un enum de mavlink commands IDs
+export enum MissionCommandID {
   WAYPOINT = 16,
   LOITER_TIME = 19,
   RTL = 20,

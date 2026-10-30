@@ -1,7 +1,6 @@
-import { MissionItem } from "./mission-item";
+// import { MissionItem } from "./mission-item";
 
-export interface Mission {
-  id: string;
-  name: string;
-  items: MissionItem[];
-}
+// export interface Mission {
+//   name: string;
+//   items: MissionItem[];
+// }

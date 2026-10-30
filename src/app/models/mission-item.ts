@@ -1,74 +1,72 @@
-import { Coordinate } from "./coordinate";
-import { MissionCommand } from "./mission-command";
+import { MissionCommandID } from "./mission-command";
 
-interface BaseMissionItem {
-  id: string;
+interface BaseMissionCommand {
+  seq: number;
+  systemID: number;
+  componentID: number;
+  commandID: MissionCommandID;
+  //function toMapPosition() -> 3DMapPosition
 }
 
-interface PositionedMissionItem extends BaseMissionItem {
-  coordinate: Coordinate;
-  altitudeMeters: number;
+export interface WaypointMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.WAYPOINT;
 }
 
-export interface Waypoint extends PositionedMissionItem {
-  command: MissionCommand.WAYPOINT;
+export interface TakeoffMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.TAKEOFF;
 }
 
-export interface Takeoff extends PositionedMissionItem {
-  command: MissionCommand.TAKEOFF;
+export interface LandMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.LAND;
 }
 
-export interface Land extends PositionedMissionItem {
-  command: MissionCommand.LAND;
+export interface RtlMissionComand extends BaseMissionCommand {
+  command: MissionCommandID.RTL;
 }
 
-export interface Rtl extends BaseMissionItem {
-  command: MissionCommand.RTL;
-}
-
-export interface LoiterTime extends PositionedMissionItem {
-  command: MissionCommand.LOITER_TIME;
+export interface LoiterMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.LOITER_TIME;
   durationSeconds: number;
 }
 
-export interface ChangeSpeed extends BaseMissionItem {
-  command: MissionCommand.CHANGE_SPEED;
+export interface ChangeSpeedMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.CHANGE_SPEED;
   speedMps: number;
 }
 
-export interface GimbalPitchYaw extends BaseMissionItem {
-  command: MissionCommand.GIMBAL_PITCHYAW;
+export interface GimbalPitchYawMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.GIMBAL_PITCHYAW;
   pitchDegrees: number;
   yawDegrees: number;
 }
 
-export interface ImageStartCapture extends BaseMissionItem {
-  command: MissionCommand.IMAGE_START_CAPTURE;
+export interface ImageStartCaptureMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.IMAGE_START_CAPTURE;
   intervalSeconds: number;
   count: number;
 }
 
-export interface ImageStopCapture extends BaseMissionItem {
-  command: MissionCommand.IMAGE_STOP_CAPTURE;
+export interface ImageStopCaptureMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.IMAGE_STOP_CAPTURE;
 }
 
-export interface VideoStartCapture extends BaseMissionItem {
-  command: MissionCommand.VIDEO_START_CAPTURE;
+export interface VideoStartCaptureMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.VIDEO_START_CAPTURE;
 }
 
-export interface VideoStopCapture extends BaseMissionItem {
-  command: MissionCommand.VIDEO_STOP_CAPTURE;
+export interface VideoStopCaptureMissionCommand extends BaseMissionCommand {
+  command: MissionCommandID.VIDEO_STOP_CAPTURE;
 }
 
-export type MissionItem =
-  | Waypoint
-  | Takeoff
-  | Land
-  | Rtl
-  | LoiterTime
-  | ChangeSpeed
-  | GimbalPitchYaw
-  | ImageStartCapture
-  | ImageStopCapture
-  | VideoStartCapture
-  | VideoStopCapture;
+export type MissionItemCommands =
+  | WaypointMissionCommand
+  | TakeoffMissionCommand
+  | LandMissionCommand
+  | RtlMissionComand
+  | LoiterMissionCommand
+  | ChangeSpeedMissionCommand
+  | GimbalPitchYawMissionCommand
+  | ImageStartCaptureMissionCommand
+  | ImageStopCaptureMissionCommand
+  | VideoStartCaptureMissionCommand
+  | VideoStopCaptureMissionCommand;
