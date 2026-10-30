@@ -1,0 +1,94 @@
+<ol class="stepper-list" [attr.aria-label]="ariaLabel()">
+  @for (
+    step of steps();
+    track step.number;
+    let first = $first;
+    let last = $last
+  ) {
+    <li
+      class="stepper-item"
+      [attr.aria-current]="step.number === currentStep() ? 'step' : null"
+    >
+      <div class="stepper-title-container">
+        <span
+          class="stepper-step-button"
+          [class.stepper-step-button-completed]="step.number <= currentStep()"
+          [class.stepper-step-button-pending]="step.number > currentStep()"
+        >
+          {{ step.title }}
+        </span>
+      </div>
+
+      <div class="stepper-indicator">
+        @if (!first) {
+          <div
+            class="stepper-line stepper-line-left"
+            [class.stepper-line-completed]="step.number <= currentStep()"
+            [class.stepper-line-pending]="step.number > currentStep()"
+            aria-hidden="true"
+          ></div>
+        }
+
+        @if (!last) {
+          <div
+            class="stepper-line stepper-line-right"
+            [class.stepper-line-completed]="step.number < currentStep()"
+            [class.stepper-line-pending]="step.number >= currentStep()"
+            aria-hidden="true"
+          ></div>
+        }
+
+        <div
+          class="stepper-circle"
+          [class.stepper-circle-completed]="step.number <= currentStep()"
+          [class.stepper-circle-pending]="step.number > currentStep()"
+          aria-hidden="true"
+        >
+          @if (step.number < currentStep()) {
+            <svg
+              xmlns="http://www.w3.org/2000/svg"
+              class="stepper-check-icon"
+              viewBox="0 0 24 24"
+            >
+              <path
+                d="M9.707 19.121a.997.997 0 0 1-1.414 0l-5.646-5.647a1.5 1.5 0 0 1 0-2.121l.707-.707a1.5 1.5 0 0 1 2.121 0L9 14.171l9.525-9.525a1.5 1.5 0 0 1 2.121 0l.707.707a1.5 1.5 0 0 1 0 2.121z"
+              />
+            </svg>
+          }
+
+          @else if (step.number === currentStep()) {
+            <span class="stepper-active-dot"></span>
+          }
+
+          @else {
+            <span class="stepper-step-number">
+              {{ step.number }}
+            </span>
+          }
+        </div>
+      </div>
+    </li>
+  }
+</ol>
+
+<section class="my-6">
+  <ng-content />
+</section>
+
+<nav
+  class="mt-6 flex flex-wrap items-center justify-end gap-3"
+  aria-label="Acciones del asistente"
+>
+  @for (button of buttons(); track button.id) {
+    <button
+      type="button"
+      class="app-btn"
+      [class.app-btn-secondary]="button.variant === 'secondary'"
+      [class.app-btn-danger]="button.variant === 'danger'"
+      [disabled]="button.disabled ?? false"
+      (click)="buttonClicked.emit(button.id)"
+    >
+      {{ button.label }}
+    </button>
+  }
+</nav>

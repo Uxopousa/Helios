@@ -1,0 +1,305 @@
+<main
+  class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
+>
+  <div class="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
+    <header class="flex flex-none flex-wrap items-center justify-between gap-3">
+      <div class="min-w-0">
+        <h1 class="control-page-title text-xl font-bold text-primary-900">
+          Editor de misión
+        </h1>
+      </div>
+
+      <a
+        routerLink="/mission-list"
+        class="inline-flex shrink-0 items-center gap-2 text-sm text-slate-500 transition hover:text-cyan-600 dark:text-slate-400"
+      >
+        <span
+          aria-hidden="true"
+          class="material-icon text-lg"
+          style="
+            --icon-url: url(&quot;/assets/icons/material/arrow_back.svg&quot;);
+          "
+        ></span>
+        Volver a misiones
+      </a>
+    </header>
+
+    <div class="mission-editor-layout">
+      <section class="flex min-w-0 flex-col gap-4">
+        <div class="mission-map-wrapper">
+          <app-mission-editor-map></app-mission-editor-map>
+          <app-mission-map-toolbar></app-mission-map-toolbar>
+        </div>
+      </section>
+
+      <aside class="flex min-w-0 flex-col gap-5">
+        <div class="app-toolbar">
+          <button type="button" class="app-btn">+ Nueva desde plantilla</button>
+
+          <button
+            type="button"
+            class="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+            (click)="openImportDialog()"
+          >
+            Importar misión
+          </button>
+        </div>
+
+        <div class="app-card flex min-w-0 flex-col gap-5">
+          <helios-tabs
+            [tabs]="editorTabs"
+            [(selectedTabId)]="selectedTabId"
+          ></helios-tabs>
+
+          @if (selectedTabId === "configurar") {
+            <div class="flex flex-col gap-2">
+              <label
+                for="mission-name"
+                class="text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Nombre de la misión
+              </label>
+
+              <input
+                id="mission-name"
+                type="text"
+                placeholder="Misión ejemplo"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label
+                for="altitude"
+                class="text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Altura de vuelo
+              </label>
+
+              <div class="relative">
+                <input
+                  id="altitude"
+                  type="number"
+                  min="1"
+                  value="50"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-12 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+
+                <span
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
+                >
+                  m
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label
+                for="spacing"
+                class="text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Separación entre pasadas
+              </label>
+
+              <div class="relative">
+                <input
+                  id="spacing"
+                  type="number"
+                  min="1"
+                  value="10"
+                  class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 pr-12 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+                />
+
+                <span
+                  class="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400"
+                >
+                  m
+                </span>
+              </div>
+            </div>
+
+            <div class="flex flex-col gap-2">
+              <label
+                for="pattern"
+                class="text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Opción con desplegable
+              </label>
+
+              <select
+                id="pattern"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              >
+                <option value="opcion1">Opción 1</option>
+                <option value="opcion2">Opción 2</option>
+                <option value="opcion3">Opción 3</option>
+              </select>
+            </div>
+
+            <div
+              class="rounded-xl border border-slate-200 bg-slate-50 p-4 dark:border-slate-700 dark:bg-slate-800/60"
+            >
+              <div class="flex items-start gap-3">
+                <span
+                  class="material-icon text-cyan-600 dark:text-cyan-400"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/info.svg&quot;);
+                  "
+                ></span>
+
+                <div>
+                  <p
+                    class="text-sm font-medium text-slate-800 dark:text-slate-200"
+                  >
+                    Aviso
+                  </p>
+
+                  <p
+                    class="mt-1 text-xs leading-relaxed text-slate-500 dark:text-slate-400"
+                  >
+                    Esto será un aviso
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <button type="button" class="app-btn w-full justify-center">
+              <span
+                class="material-icon mr-1 align-middle text-lg"
+                style="
+                  --icon-url: url(&quot;/assets/icons/material/check_circle.svg&quot;);
+                "
+              ></span>
+              Validar misión
+            </button>
+
+            <div class="flex flex-row gap-2">
+              <button type="button" class="app-btn flex-1 justify-center">
+                <span
+                  class="material-icon mr-1 align-middle text-lg"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/save.svg&quot;);
+                  "
+                ></span>
+                Guardar misión
+              </button>
+
+              <button type="button" class="app-btn flex-1 justify-center">
+                <span
+                  aria-hidden="true"
+                  class="material-icon mr-1 align-middle text-lg"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/download_2.svg&quot;);
+                  "
+                ></span>
+                Exportar .plan
+              </button>
+            </div>
+          } @else {
+            <section class="flex flex-col gap-4">
+              <div class="flex items-center justify-between gap-3">
+                <button
+                  type="button"
+                  class="app-btn shrink-0 justify-center"
+                  aria-label="Añadir item"
+                  title="Añadir item"
+                >
+                  <span
+                    aria-hidden="true"
+                    class="material-icon text-lg"
+                    style="
+                      --icon-url: url(&quot;/assets/icons/material/add.svg&quot;);
+                    "
+                  ></span>
+                  Añadir
+                </button>
+              </div>
+
+              <div class="flex flex-col gap-2">
+                <article
+                  class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
+                >
+                  <span
+                    class="material-icon text-rose-500"
+                    style="
+                      --icon-url: url(&quot;/assets/icons/material/location_on.svg&quot;);
+                    "
+                  ></span>
+
+                  <div class="min-w-0 flex-1">
+                    <p
+                      class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
+                    >
+                      Waypoint 1
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Info del waypoint
+                    </p>
+                  </div>
+
+                  <span
+                    class="material-icon text-base text-slate-400"
+                    style="
+                      --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                    "
+                  ></span>
+                </article>
+
+                <article
+                  class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
+                >
+                  <span
+                    class="material-icon text-emerald-600 dark:text-emerald-400"
+                    style="
+                      --icon-url: url(&quot;/assets/icons/material/flight_takeoff.svg&quot;);
+                    "
+                  ></span>
+
+                  <div class="min-w-0 flex-1">
+                    <p
+                      class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
+                    >
+                      Takeoff
+                    </p>
+
+                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                      Info del takeoff
+                    </p>
+                  </div>
+
+                  <span
+                    class="material-icon text-base text-slate-400"
+                    style="
+                      --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                    "
+                  ></span>
+                </article>
+              </div>
+            </section>
+          }
+        </div>
+      </aside>
+    </div>
+  </div>
+</main>
+
+@if (showImportDialog()) {
+  <app-dialog
+    title="Importar misión"
+    description="Selecciona una misión o importa desde archivo"
+    (closed)="closeImportDialog()"
+  >
+    <div class="flex max-h-[60vh] flex-col gap-3 overflow-y-auto">
+      <section
+        class="app-card mission-table-theme flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
+      >
+        <app-mission-table></app-mission-table>
+
+        <button type="button" class="app-btn">
+          Importar desde archivo .plan
+        </button>
+      </section>
+    </div>
+  </app-dialog>
+}

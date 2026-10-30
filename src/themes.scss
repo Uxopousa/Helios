@@ -1,20 +1,10 @@
-@use "@angular/material" as mat;
-
 $themes: (
-  default: mat.define-theme(
-      (
-        color: (
-          theme-type: light,
-          primary: mat.$azure-palette,
-          tertiary: mat.$green-palette,
-        ),
-        typography: (
-          plain-family: "Roboto",
-          brand-family: "Roboto",
-        ),
-        density: (
-          scale: 0,
-        ),
-      )
+  default: (
+    color: (
+      primary: #3f51b5,
+      accent: #4caf50,
+      warn: #f44336,
     ),
+    density: 0,
+  ),
 );

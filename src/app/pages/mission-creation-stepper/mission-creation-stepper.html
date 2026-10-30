@@ -1,0 +1,31 @@
+<app-stepper
+  [currentStep]="currentStep()"
+  [steps]="steps"
+  [buttons]="buttons()"
+  (buttonClicked)="onButtonClicked($event)"
+>
+  @switch (currentStep()) {
+    @case (MissionStep.TYPE) {
+      <app-mission-type-step
+        [selectedTemplate]="selectedTemplate()"
+        (templateSelected)="selectTemplate($event)"
+      />
+    }
+
+    @case (MissionStep.PARAMS) {
+      @if (selectedTemplate(); as template) {
+        <app-mission-params-step
+          [selectedTemplate]="template"
+          [initialParams]="missionParams()"
+          (params)="onParamsChanged($event)"
+        />
+      }
+    }
+
+    @case (MissionStep.VALIDATION) {
+      @if (missionParams(); as params) {
+        <app-mission-validation-step [params]="params" />
+      }
+    }
+  }
+</app-stepper>

@@ -1,0 +1,70 @@
+.map-floating-toolbar {
+  position: absolute;
+  z-index: 5;
+  top: 1rem;
+  left: 1rem;
+
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  align-items: center;
+}
+
+.map-tool-button {
+  cursor: pointer;
+
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+
+  width: 2.75rem;
+  height: 2.75rem;
+  border: 1px solid rgb(255 255 255 / 10%);
+  border-radius: 9999px;
+
+  color: white;
+
+  background: rgb(0 0 0 / 70%);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 4px 12px rgb(0 0 0 / 20%);
+
+  transition:
+    background-color 150ms ease,
+    color 150ms ease,
+    transform 150ms ease;
+}
+
+.map-tool-button:hover {
+  background: rgb(0 0 0 / 85%);
+}
+
+.map-tool-button:focus-visible {
+  outline: 2px solid #e11d48;
+  outline-offset: 2px;
+}
+
+.map-tool-button:active {
+  transform: scale(0.95);
+}
+
+.map-tool-primary {
+  border-color: #fb923c;
+  color: white;
+  background: #ea580c;
+}
+
+.map-tool-primary:hover {
+  background: #c2410c;
+}
+
+.map-tool-danger:hover {
+  border-color: #f87171;
+  color: #fecaca;
+  background: rgb(127 29 29 / 85%);
+}
+
+.map-tool-button svg {
+  flex-shrink: 0;
+  width: 1.25rem;
+  height: 1.25rem;
+}

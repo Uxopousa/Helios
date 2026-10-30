@@ -1,0 +1,318 @@
+<div class="relative">
+  @if (paginationEnabled()) {
+    <div class="mb-4 flex items-center gap-2">
+      <label class="text-sm" for="pageSize">{{ "Filas por página" }}</label>
+      <select
+        class="rounded border border-slate-300 bg-white px-2 py-1 text-sm dark:border-slate-700 dark:bg-slate-900"
+        id="pageSize"
+        [ngModel]="pageSize()"
+        (ngModelChange)="setPageSize($event)"
+      >
+        <option [ngValue]="5">5</option>
+        <option [ngValue]="10">10</option>
+        <option [ngValue]="20">20</option>
+      </select>
+    </div>
+  }
+  @if (filterEnabled()) {
+    <div class="mb-4">
+      <div class="mb-2 flex flex-wrap items-center gap-1.5">
+        @for (
+          filter of activeFilters();
+          track filter.filterKey.attribute + filter.filterValue.originalValue
+        ) {
+          <span
+            class="inline-flex max-w-full items-center gap-1 rounded-full border border-primary-100 bg-primary-50 px-2.5 py-1 text-xs font-medium text-primary-900"
+          >
+            <span class="min-w-0 truncate">
+              {{ filter.filterKey.label }}: {{ filter.filterValue.label }}
+            </span>
+            <button
+              class="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-primary-700 transition hover:bg-primary-100 hover:text-primary-900 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-primary-500"
+              (click)="removeFilter(filter)"
+              type="button"
+              [attr.aria-label]="
+                filter.filterKey.label + ': ' + filter.filterValue.label
+              "
+              [title]="filter.filterKey.label + ': ' + filter.filterValue.label"
+            >
+              <svg
+                class="h-3.5 w-3.5"
+                viewBox="0 0 24 24"
+                fill="none"
+                aria-hidden="true"
+              >
+                <path
+                  d="M6 6L18 18M18 6L6 18"
+                  stroke="currentColor"
+                  stroke-width="2"
+                  stroke-linecap="round"
+                />
+              </svg>
+            </button>
+          </span>
+        }
+      </div>
+
+      <div class="relative w-full">
+        <input
+          class="w-full rounded border border-slate-300 bg-white px-3 py-2 text-sm dark:border-slate-700 dark:bg-slate-900"
+          [ngModel]="filterInput()"
+          (ngModelChange)="setFilterInput($event); onFilterInput()"
+          (focus)="onFilterInput()"
+          (keydown.escape)="onEscape()"
+          (keydown.enter)="commitFilter($event)"
+          (keydown.tab)="autocompleteSuggestion($event)"
+          [placeholder]="'Filtrar por columna: valor'"
+        />
+
+        @if (suggestions().length > 0) {
+          <ul
+            class="absolute z-50 mt-1 max-h-40 w-full overflow-y-auto rounded border border-slate-200 bg-white shadow dark:border-slate-700 dark:bg-slate-900"
+          >
+            @for (suggestion of suggestions(); track suggestion.value) {
+              <li
+                class="px-3 py-2 text-sm hover:bg-slate-100 dark:hover:bg-slate-800"
+              >
+                <button
+                  class="w-full cursor-pointer text-left"
+                  (click)="applySuggestion(suggestion)"
+                  type="button"
+                >
+                  {{ suggestion.label }}
+                </button>
+              </li>
+            }
+          </ul>
+        }
+      </div>
+    </div>
+  }
+
+  <div class="overflow-x-auto">
+    <table class="w-full border-collapse text-center text-sm">
+      <thead>
+        <tr>
+          @for (
+            column of visibleColumns();
+            track trackByColumn($index, column)
+          ) {
+            <th
+              class="helios-table-header bg-slate-50 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-slate-600"
+              (click)="
+                column.cellType === 'text' || column.cellType === 'datetime'
+                  ? setSort(column.attribute)
+                  : undefined
+              "
+            >
+              @if (column.labelKey) {
+                {{ column.labelKey }}
+              } @else {
+                {{ column.label }}
+              }
+              @if (sortColumn() === column.attribute) {
+                <span>{{
+                  sortDirection() === "asc"
+                    ? "▲"
+                    : sortDirection() === "desc"
+                      ? "▼"
+                      : ""
+                }}</span>
+              }
+            </th>
+          }
+        </tr>
+      </thead>
+
+      <tbody>
+        @for (row of paginatedData(); track $index) {
+          <tr
+            class="cursor-pointer border-b border-slate-200 dark:border-slate-700"
+            (click)="onRowClick(row)"
+          >
+            @for (
+              column of visibleColumns();
+              track trackByColumn($index, column)
+            ) {
+              <td class="px-3 py-2 text-slate-700">
+                @if (
+                  column.cellType === "text" || column.cellType === "datetime"
+                ) {
+                  {{ resolveValue(row, column) }}
+                }
+                @if (column.cellType === "color") {
+                  <div class="flex w-full items-center justify-center">
+                    <span
+                      class="h-4 w-4 rounded-full"
+                      [style.backgroundColor]="resolveValue(row, column)"
+                    ></span>
+                  </div>
+                }
+                @if (isButtonColumn(column)) {
+                  <button
+                    class="inline-flex items-center justify-center rounded-lg p-1.5 text-primary-900 transition hover:bg-slate-100 dark:hover:bg-slate-700"
+                    (click)="
+                      column.action(row, $event); $event.stopPropagation()
+                    "
+                    type="button"
+                    [attr.aria-label]="buttonIconLabel(column)"
+                    [title]="buttonIconLabel(column)"
+                  >
+                    @switch (buttonIconName(column)) {
+                      @case ("enter") {
+                        <svg
+                          class="h-5 w-5"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M5 12H19M12 5L19 12L12 19"
+                            stroke="currentColor"
+                            stroke-width="2"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      }
+                      @case ("view") {
+                        <svg
+                          class="h-5 w-5"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M2.5 12C4.5 7.5 8 5 12 5C16 5 19.5 7.5 21.5 12C19.5 16.5 16 19 12 19C8 19 4.5 16.5 2.5 12Z"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                          <circle
+                            cx="12"
+                            cy="12"
+                            r="3"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                          />
+                        </svg>
+                      }
+                      @case ("delete") {
+                        <svg
+                          class="h-5 w-5 text-red-700"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M5 7H19"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                          />
+                          <path
+                            d="M9 7V5.5C9 4.67157 9.67157 4 10.5 4H13.5C14.3284 4 15 4.67157 15 5.5V7"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                          <path
+                            d="M8 7L8.7 18.1C8.76 19.17 9.64 20 10.71 20H13.29C14.36 20 15.24 19.17 15.3 18.1L16 7"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                          <path
+                            d="M10.5 11V16M13.5 11V16"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                          />
+                        </svg>
+                      }
+                      @case ("update") {
+                        <svg
+                          class="h-5 w-5"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          aria-hidden="true"
+                        >
+                          <path
+                            d="M19 8.5C17.8 5.9 15.2 4 12.1 4C8.2 4 5 7.1 4.6 10.9"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                          />
+                          <path
+                            d="M19 8.5V5M19 8.5H16"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                          <path
+                            d="M5 15.5C6.2 18.1 8.8 20 11.9 20C15.8 20 19 16.9 19.4 13.1"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                          />
+                          <path
+                            d="M5 15.5V19M5 15.5H8"
+                            stroke="currentColor"
+                            stroke-width="1.8"
+                            stroke-linecap="round"
+                            stroke-linejoin="round"
+                          />
+                        </svg>
+                      }
+                      @default {
+                        @if (buttonIconSrc(column); as iconSrc) {
+                          <img
+                            class="h-5 w-5 shrink-0"
+                            [src]="iconSrc"
+                            [alt]="buttonIconLabel(column)"
+                          />
+                        } @else {
+                          <span [style.color]="column.iconColor || undefined">{{
+                            buttonIconLabel(column)
+                          }}</span>
+                        }
+                      }
+                    }
+                  </button>
+                }
+              </td>
+            }
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+
+  @if (paginationEnabled()) {
+    <div class="mt-4 flex items-center justify-center gap-4">
+      <button
+        class="rounded border px-3 py-1 text-sm disabled:opacity-50"
+        [disabled]="currentPage() === 1"
+        (click)="goPrevPage()"
+        type="button"
+      >
+        Anterior
+      </button>
+      <span class="text-sm"
+        >Página {{ currentPage() }} de {{ totalPages() }}</span
+      >
+      <button
+        class="rounded border px-3 py-1 text-sm disabled:opacity-50"
+        [disabled]="currentPage() === totalPages()"
+        (click)="goNextPage()"
+        type="button"
+      >
+        Siguiente
+      </button>
+    </div>
+  }
+</div>

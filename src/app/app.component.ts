@@ -1,66 +1,39 @@
-import { Component, computed, inject, signal } from "@angular/core";
-import { MatButton } from "@angular/material/button";
-import {
-  MatCard,
-  MatCardActions,
-  MatCardContent,
-  MatCardHeader,
-  MatCardSubtitle,
-  MatCardTitle,
-} from "@angular/material/card";
-import { MatToolbar } from "@angular/material/toolbar";
+import { DOCUMENT } from "@angular/common";
+import { Component, inject, signal } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 
-import { APP_CONFIG } from "./config";
-import { APP_COMMIT, APP_NAME, APP_VERSION } from "./tokens";
+import { ToastHostComponent } from "./core/components/toast/toast-host.component";
 
-/**
- * Root component and application shell. It defines the main viewport layout —
- * header, routed content and footer — and demonstrates injecting the common
- * value tokens and the runtime {@link APP_CONFIG}.
- *
- * Routed views render through the `<router-outlet>` in the main region. The
- * welcome section is a placeholder; remove it once real routes are in place.
- */
 @Component({
   selector: "app-root",
   standalone: true,
-  imports: [
-    MatButton,
-    MatCard,
-    MatCardActions,
-    MatCardContent,
-    MatCardHeader,
-    MatCardSubtitle,
-    MatCardTitle,
-    MatToolbar,
-    RouterOutlet,
-  ],
+  imports: [RouterOutlet, ToastHostComponent],
   templateUrl: "./app.component.html",
   styleUrls: ["./app.component.scss"],
 })
 export class AppComponent {
-  protected readonly appName = inject(APP_NAME);
+  readonly darkMode = signal(false);
 
-  protected readonly appVersion = inject(APP_VERSION);
+  private readonly document = inject(DOCUMENT);
 
-  protected readonly appCommit = inject(APP_COMMIT);
+  constructor() {
+    const storedTheme = window.localStorage.getItem("helios-theme");
 
-  protected readonly appConfig = inject(APP_CONFIG);
+    const dark =
+      storedTheme === "dark" ||
+      (!storedTheme &&
+        window.matchMedia("(prefers-color-scheme: dark)").matches);
 
-  protected readonly configJson = JSON.stringify(this.appConfig, undefined, 2);
+    this.setDarkMode(dark);
+  }
 
-  protected readonly clickCount = signal(0);
+  toggleTheme(): void {
+    this.setDarkMode(!this.darkMode());
+  }
 
-  protected readonly greeting = computed(() => {
-    if (this.clickCount() === 0) {
-      return `${this.appName} is running!`;
-    }
-
-    return `${this.appName} clicked ${this.clickCount()} times`;
-  });
-
-  protected incrementClickCount(): void {
-    this.clickCount.update((count) => count + 1);
+  private setDarkMode(dark: boolean): void {
+    this.darkMode.set(dark);
+    this.document.documentElement.classList.toggle("dark", dark);
+    window.localStorage.setItem("helios-theme", dark ? "dark" : "light");
   }
 }

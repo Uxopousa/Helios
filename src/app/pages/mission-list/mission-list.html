@@ -1,0 +1,46 @@
+<main
+  class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
+>
+  <header
+    class="flex flex-none flex-wrap items-center justify-between gap-3 sm:gap-4"
+  >
+    <div>
+      <h2 class="control-page-title text-xl font-bold text-primary-900">
+        Misiones
+      </h2>
+    </div>
+
+    <div class="app-toolbar">
+      <button type="button" class="app-btn" (click)="openDialog()">
+        + Nueva misión
+      </button>
+
+      <button
+        type="button"
+        class="inline-flex min-h-11 items-center justify-center rounded-full border border-slate-300 px-4 py-2 text-sm font-medium text-slate-700 transition hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+      >
+        Importar misión
+      </button>
+    </div>
+  </header>
+
+  <section
+    class="app-card mission-table-theme flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto"
+  >
+    <app-mission-table></app-mission-table>
+  </section>
+</main>
+
+@if (showDialog()) {
+  <app-dialog
+    title="Nueva misión"
+    description="Selecciona una plantilla para comenzar"
+    [size]="dialogSize()"
+    (closed)="closeDialog()"
+  >
+    <app-mission-creation-stepper
+      (stepChanged)="onStepChanged($event)"
+      (canceled)="closeDialog()"
+    />
+  </app-dialog>
+}

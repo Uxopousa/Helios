@@ -1,0 +1,37 @@
+import { Component, computed, signal } from "@angular/core";
+
+import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
+import { MissionCreationStepper } from "../mission-creation-stepper/mission-creation-stepper";
+import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
+import { MissionTable } from "../mission-table/mission-table";
+
+@Component({
+  selector: "app-mission-list",
+  imports: [Dialog, MissionTable, MissionCreationStepper],
+  templateUrl: "./mission-list.html",
+  styleUrl: "./mission-list.scss",
+})
+export class MissionList {
+  protected readonly showDialog = signal(false);
+  protected readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
+
+  protected readonly dialogSize = computed<DialogSize>(() =>
+    this.currentStep() === MissionStep.PARAMS
+      ? DialogSize.XXL
+      : DialogSize.DEFAULT,
+  );
+
+  protected openDialog(): void {
+    this.currentStep.set(MissionStep.TYPE);
+    this.showDialog.set(true);
+  }
+
+  protected closeDialog(): void {
+    this.showDialog.set(false);
+    this.currentStep.set(MissionStep.TYPE);
+  }
+
+  protected onStepChanged(step: MissionStep): void {
+    this.currentStep.set(step);
+  }
+}

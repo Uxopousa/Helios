@@ -1,41 +1,56 @@
-<mat-toolbar class="app-header">
-  <span class="app-name">{{ appName }}</span>
-</mat-toolbar>
-
-<main class="app-main">
-  <!-- Routed views render here. -->
-  <router-outlet></router-outlet>
-
-  <!-- Placeholder landing shown until routes are added. Safe to delete. -->
-  <mat-card appearance="outlined" class="app-welcome">
-    <mat-card-header>
-      <mat-card-title>
-        <h1 class="title">{{ greeting() }}</h1>
-      </mat-card-title>
-      <mat-card-subtitle>
-        Placeholder landing — remove this card once real routes are in place.
-      </mat-card-subtitle>
-    </mat-card-header>
-
-    <mat-card-content>
-      <p class="config-label">Runtime configuration (config/static.json):</p>
-      <pre class="config">{{ configJson }}</pre>
-    </mat-card-content>
-
-    <mat-card-actions>
-      <button
-        type="button"
-        matButton="filled"
-        class="click-button"
-        (click)="incrementClickCount()"
+<div
+  class="flex min-h-dvh h-dvh overflow-hidden bg-gradient-app dark:bg-gradient-app-dark"
+>
+  <div class="flex-shrink-0">
+    <button
+      type="button"
+      class="fixed bottom-10 left-10 z-50 flex items-center justify-center rounded-lg bg-slate-800 p-3 text-white shadow-lg transition-colors hover:bg-slate-700 dark:bg-white dark:text-slate-800 dark:hover:bg-slate-100"
+      (click)="toggleTheme()"
+      [attr.aria-label]="
+        darkMode() ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+      "
+      [attr.title]="
+        darkMode() ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'
+      "
+      [attr.aria-pressed]="darkMode()"
+    >
+      <svg
+        class="h-5 w-5 shrink-0"
+        viewBox="0 0 24 24"
+        fill="none"
+        aria-hidden="true"
       >
-        Click me
-      </button>
-    </mat-card-actions>
-  </mat-card>
-</main>
+        @if (darkMode()) {
+          <circle
+            cx="12"
+            cy="12"
+            r="4"
+            stroke="currentColor"
+            stroke-width="2"
+          />
+          <path
+            d="M12 2v2m0 16v2M4.93 4.93l1.41 1.41m11.32 11.32 1.41 1.41M2 12h2m16 0h2M4.93 19.07l1.41-1.41M17.66 6.34l1.41-1.41"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+          />
+        } @else {
+          <path
+            d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5 8.5 8.5 0 1 0 20.5 14.5Z"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linejoin="round"
+          />
+        }
+      </svg>
+    </button>
+  </div>
 
-<mat-toolbar class="app-footer">
-  <span class="version">v{{ appVersion }}</span>
-  <span class="commit">{{ appCommit }}</span>
-</mat-toolbar>
+  <div class="min-w-0 flex-1 h-full overflow-hidden">
+    <div class="h-full w-full overflow-hidden bg-white dark:bg-background-dark">
+      <router-outlet></router-outlet>
+    </div>
+  </div>
+
+  <helios-toast-host />
+</div>

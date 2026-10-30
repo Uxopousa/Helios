@@ -1,0 +1,42 @@
+<div class="flex flex-col gap-6">
+  <div>
+    <h2 class="text-xl font-semibold">Configurar misión</h2>
+    <p class="text-sm text-gray-500">Introduce los parámetros de la misión.</p>
+  </div>
+
+  <div class="flex flex-col gap-2">
+    <label for="mission-name" class="text-sm font-medium">
+      Nombre de la misión
+    </label>
+
+    <input
+      id="mission-name"
+      type="text"
+      class="w-full rounded-lg border border-gray-300 px-4 py-2"
+      placeholder="Introduce el nombre"
+      [formControl]="name"
+    />
+  </div>
+
+  @switch (selectedTemplate()) {
+    @case ("blank") {
+      <p class="text-sm text-gray-500">
+        La misión libre no necesita parámetros adicionales.
+      </p>
+    }
+
+    @case ("circular") {
+      <app-circular-mission-form
+        [initialRadius]="getInitialRadius()"
+        (radiusChanged)="onRadiusChanged($event)"
+      />
+    }
+
+    @case ("rectangular") {
+      <app-rectangular-mission-form
+        [initialDimensions]="getInitialDimensions()"
+        (dimensionsChanged)="onDimensionsChanged($event)"
+      />
+    }
+  }
+</div>
