@@ -13,6 +13,9 @@ describe("Stepper", () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(Stepper);
+    fixture.componentRef.setInput("steps", []);
+    fixture.componentRef.setInput("currentStep", 0);
+    fixture.componentRef.setInput("buttons", []);
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

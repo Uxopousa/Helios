@@ -1,0 +1,82 @@
+@reference "../../../../styles.css";
+
+@layer components {
+  .stepper-list {
+    @apply mx-auto mt-6 flex w-full max-w-5xl items-start justify-center;
+  }
+
+  .stepper-item {
+    @apply relative min-w-0 flex-1;
+  }
+
+  .stepper-title-container {
+    @apply mb-3 flex justify-center px-1 text-center;
+  }
+
+  .stepper-step-button {
+    @apply text-xs md:text-sm;
+
+    font-weight: 600;
+    transition: color 150ms cubic-bezier(0.4, 0, 0.2, 1);
+  }
+
+  .stepper-step-button-completed {
+    @apply text-green-700 dark:text-green-500;
+  }
+
+  .stepper-step-button-pending {
+    @apply text-slate-400;
+  }
+
+  .stepper-indicator {
+    @apply relative flex items-center justify-center;
+  }
+
+  .stepper-line {
+    @apply absolute top-1/2 -z-0 h-0.5 w-1/2;
+  }
+
+  .stepper-line-left {
+    @apply right-1/2;
+  }
+
+  .stepper-line-right {
+    @apply left-1/2;
+  }
+
+  .stepper-line-completed {
+    @apply bg-green-600 dark:bg-green-500;
+  }
+
+  .stepper-line-pending {
+    @apply bg-slate-300 dark:bg-neutral-700;
+  }
+
+  .stepper-circle {
+    @apply relative z-10 flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white md:h-7 md:w-7 dark:bg-slate-900;
+
+    border: 2px solid;
+  }
+
+  .stepper-circle-completed {
+    @apply border-green-600 dark:border-green-500;
+  }
+
+  .stepper-circle-pending {
+    @apply border-slate-300 dark:border-neutral-700;
+  }
+
+  .stepper-check-icon {
+    @apply h-3.5 w-3.5 fill-green-600 dark:fill-green-500;
+  }
+
+  .stepper-active-dot {
+    @apply h-3 w-3 rounded-full bg-green-600 dark:bg-green-500;
+  }
+
+  .stepper-step-number {
+    @apply text-sm text-slate-400;
+
+    font-weight: 600;
+  }
+}

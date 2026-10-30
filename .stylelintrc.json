@@ -25,7 +25,6 @@
       "files": [
         "**/*.component.scss",
         "src/app/core/components/dialog/dialog.scss",
-        "src/app/core/components/stepper/stepper.scss",
         "src/app/pages/mission-creation-stepper/mission-creation-stepper.scss",
         "src/app/pages/mission-creation-stepper/mission-params-step/mission-params-step.scss",
         "src/app/pages/mission-creation-stepper/mission-type-step/mission-type-step.scss",
@@ -39,7 +38,10 @@
       }
     },
     {
-      "files": ["src/styles.scss"],
+      "files": [
+        "src/styles.css",
+        "src/app/core/components/stepper/stepper.css"
+      ],
       "rules": {
         "scss/at-rule-no-unknown": [
           true,
@@ -49,7 +51,8 @@
               "apply",
               "theme",
               "custom-variant",
-              "utility"
+              "utility",
+              "reference"
             ]
           }
         ]

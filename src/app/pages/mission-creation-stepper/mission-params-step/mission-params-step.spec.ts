@@ -13,6 +13,7 @@ describe("MissionParamsStep", () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(MissionParamsStep);
+    fixture.componentRef.setInput("selectedTemplate", "blank");
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

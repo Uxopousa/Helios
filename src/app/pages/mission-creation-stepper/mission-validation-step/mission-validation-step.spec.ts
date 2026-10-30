@@ -13,6 +13,10 @@ describe("MissionValidationStep", () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(MissionValidationStep);
+    fixture.componentRef.setInput("params", {
+      type: "blank",
+      name: "Misión de prueba",
+    });
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

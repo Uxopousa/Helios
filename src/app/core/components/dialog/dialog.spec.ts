@@ -13,6 +13,8 @@ describe("Dialog", () => {
     }).compileComponents();
 
     fixture = TestBed.createComponent(Dialog);
+    fixture.componentRef.setInput("title", "Importar misión");
+    fixture.componentRef.setInput("description", "Selecciona un archivo");
     component = fixture.componentInstance;
     await fixture.whenStable();
   });

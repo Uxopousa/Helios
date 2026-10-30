@@ -2,7 +2,7 @@
   "$schema": "./node_modules/@angular/cli/lib/config/schema.json",
   "version": 1,
   "projects": {
-    "helios-helios-mission-planner": {
+    "helios-mission-planner": {
       "projectType": "application",
       "schematics": {
         "@schematics/angular:component": {
@@ -30,10 +30,7 @@
               "src/assets"
             ],
             "styles": [
-              "src/tailwind.css",
-              "src/helios-foundation.css",
-              "src/helios-components.css",
-              "src/styles.scss"
+              "src/styles.css"
             ],
             "scripts": []
           },
@@ -68,15 +65,15 @@
         "serve": {
           "builder": "@angular/build:dev-server",
           "options": {
-            "buildTarget": "helios-helios-mission-planner:build",
+            "buildTarget": "helios-mission-planner:build",
             "proxyConfig": "proxy.conf.js"
           },
           "configurations": {
             "production": {
-              "buildTarget": "helios-helios-mission-planner:build:production"
+              "buildTarget": "helios-mission-planner:build:production"
             },
             "development": {
-              "buildTarget": "helios-helios-mission-planner:build:development"
+              "buildTarget": "helios-mission-planner:build:development"
             }
           },
           "defaultConfiguration": "development"
@@ -84,7 +81,7 @@
         "extract-i18n": {
           "builder": "@angular/build:extract-i18n",
           "options": {
-            "buildTarget": "helios-helios-mission-planner:build"
+            "buildTarget": "helios-mission-planner:build"
           }
         },
         "test": {
@@ -102,7 +99,6 @@
                 "src/**/*.spec.ts"
               ],
               "watch": false,
-              "headless": true,
               "coverage": true,
               "coverageInclude": [
                 "src/**/*.ts"
@@ -125,13 +121,13 @@
             }
           },
           "options": {
-            "browsers": [
-              "chromium"
-            ],
             "runnerConfig": true
           }
         }
       }
     }
+  },
+  "cli": {
+    "analytics": "90739cd4-ecb9-4580-8fd4-6e9167170529"
   }
 }

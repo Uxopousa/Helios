@@ -1,14 +1,13 @@
 import { Component, input, output } from "@angular/core";
 
-import { Step } from "../../../models/step";
-
-import { StepperButton } from "app/models/stepper-button";
+import { Step } from "./step";
+import { StepperButton } from "./stepper-button";
 
 @Component({
   selector: "app-stepper",
   imports: [],
   templateUrl: "./stepper.html",
-  styleUrl: "./stepper.scss",
+  styleUrl: "./stepper.css",
 })
 export class Stepper<TId extends string = string> {
   readonly steps = input.required<readonly Step[]>();

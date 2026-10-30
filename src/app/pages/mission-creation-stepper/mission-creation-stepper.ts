@@ -1,9 +1,9 @@
 import { Component, signal, output, computed } from "@angular/core";
 
+import { Step } from "../../core/components/stepper/step";
 import { Stepper } from "../../core/components/stepper/stepper";
+import { StepperButton } from "../../core/components/stepper/stepper-button";
 import { MissionTemplate } from "../../models/mission-template";
-import { Step } from "../../models/step";
-import { StepperButton } from "../../models/stepper-button";
 import { MissionParamsStep } from "../mission-creation-stepper/mission-params-step/mission-params-step";
 import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/mission-type-step";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
