@@ -26,6 +26,52 @@ export function isValidGimbal(gimbal: number): boolean {
   return isValidNumber(gimbal);
 }
 export function isValidMissionItem(missionItem: MissionItem): boolean {
+  if (!isValidId(missionItem.id)) {
+    return false;
+  }
 
+  if ("coordinate" in missionItem) {
+    if (
+      !isValidLatitude(missionItem.coordinate.latitude) ||
+      !isValidLongitude(missionItem.coordinate.longitude) ||
+      !isValidNumber(missionItem.altitudeMeters)
+    ) {
+      return false;
+    }
+  }
+
+  switch (missionItem.command) {
+    case MissionCommand.WAYPOINT:
+    case MissionCommand.TAKEOFF:
+    case MissionCommand.LAND:
+      return true;
+
+    case MissionCommand.LOITER_TIME:
+      return isValidDuration(missionItem.durationSeconds);
+
+    case MissionCommand.CHANGE_SPEED:
+      return isValidChangedSpeed(missionItem.speedMps);
+
+    case MissionCommand.GIMBAL_PITCHYAW:
+      return (
+        isValidGimbal(missionItem.pitchDegrees) &&
+        isValidGimbal(missionItem.yawDegrees)
+      );
+
+    case MissionCommand.IMAGE_START_CAPTURE:
+      return (
+        isValidNumber(missionItem.intervalSeconds) &&
+        missionItem.intervalSeconds > 0 &&
+        isValidCount(missionItem.count)
+      );
+
+    case MissionCommand.RTL:
+    case MissionCommand.IMAGE_STOP_CAPTURE:
+    case MissionCommand.VIDEO_START_CAPTURE:
+    case MissionCommand.VIDEO_STOP_CAPTURE:
+      return true;
+
+    default:
+      return false;
   }
 }
