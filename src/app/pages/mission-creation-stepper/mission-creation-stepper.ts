@@ -3,7 +3,6 @@ import { Component, signal, output, computed } from "@angular/core";
 import { Step } from "../../core/components/stepper/step";
 import { Stepper } from "../../core/components/stepper/stepper";
 import { StepperButton } from "../../core/components/stepper/stepper-button";
-import { MissionTemplate } from "../../models/mission-template";
 import { MissionParamsStep } from "../mission-creation-stepper/mission-params-step/mission-params-step";
 import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/mission-type-step";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
@@ -12,9 +11,9 @@ import {
   MissionButtonId,
   MISSION_BUTTON_LABELS,
   MissionStep,
+  MissionParams,
+  MissionTemplate,
 } from "./mission-creation-stepper.models";
-
-import { MissionParams } from "app/models/mission-params";
 
 @Component({
   selector: "app-mission-creation-stepper",

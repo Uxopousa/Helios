@@ -1,4 +1,4 @@
-import { MissionRow } from "../app/models/mission-row";
+import { MissionRow } from "../app/pages/mission-table/mission-table.models";
 
 export const MISSION_SEED: MissionRow[] = [
   {

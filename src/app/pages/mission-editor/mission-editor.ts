@@ -6,7 +6,7 @@ import {
   TabsComponent,
   type TabItem,
 } from "../../core/components/tabs/tabs.component";
-import { MissionTemplate } from "../../models/mission-template";
+import { MissionTemplate } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { MissionTable } from "../mission-table/mission-table";
 
 import { MissionEditorMap } from "./mission-editor-map/mission-editor-map";
