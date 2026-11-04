@@ -1,3 +1,5 @@
+export type MissionTemplate = "circular" | "rectangular" | "blank";
+
 export enum MissionButtonId {
   NEXT = "next",
   PREVIOUS = "previous",
@@ -16,3 +18,27 @@ export enum MissionStep {
   PARAMS = 2,
   VALIDATION = 3,
 }
+
+interface MissionBaseParams {
+  name: string;
+}
+
+interface BlankMissionParams extends MissionBaseParams {
+  type: "blank";
+}
+
+interface CircularMissionParams extends MissionBaseParams {
+  type: "circular";
+  radius: number;
+}
+
+interface RectangularMissionParams extends MissionBaseParams {
+  type: "rectangular";
+  width: number;
+  height: number;
+}
+
+export type MissionParams =
+  | BlankMissionParams
+  | CircularMissionParams
+  | RectangularMissionParams;

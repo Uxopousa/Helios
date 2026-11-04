@@ -2,8 +2,10 @@ import { Component, input, OnInit, output, signal } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 
-import { MissionParams } from "../../../models/mission-params";
-import { MissionTemplate } from "../../../models/mission-template";
+import {
+  MissionParams,
+  MissionTemplate,
+} from "../mission-creation-stepper.models";
 
 import { CircularMissionForm } from "./forms/circular-mission-form";
 import { RectangularMissionForm } from "./forms/rectangular-mission-form";

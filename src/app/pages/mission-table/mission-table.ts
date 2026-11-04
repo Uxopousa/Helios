@@ -4,7 +4,8 @@ import { Router } from "@angular/router";
 import { MISSION_SEED } from "../../../seed/missions.seed";
 import { TableComponent } from "../../core/components/table/table.component";
 import { TableDefinition } from "../../core/components/table/table.models";
-import { MissionRow } from "../../models/mission-row";
+
+import { MissionRow } from "./mission-table.models";
 
 @Component({
   selector: "app-mission-table",

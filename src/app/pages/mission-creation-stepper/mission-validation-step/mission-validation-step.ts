@@ -1,6 +1,6 @@
 import { Component, input } from "@angular/core";
 
-import { MissionParams } from "../../../models/mission-params";
+import { MissionParams } from "../mission-creation-stepper.models";
 
 @Component({
   selector: "app-mission-validation-step",
