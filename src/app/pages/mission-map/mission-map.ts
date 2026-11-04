@@ -56,8 +56,20 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   @ViewChild("mapHost", { static: true })
   private mapHost!: ElementRef<HTMLDivElement>;
 
-  readonly path = input<readonly Coordinate[]>([]);
-  readonly area = input<readonly Coordinate[]>([]);
+  readonly path = input<readonly Coordinate[]>([
+    { longitude: -1.649, latitude: 42.811 },
+    { longitude: -1.642, latitude: 42.811 },
+    { longitude: -1.642, latitude: 42.812 },
+    { longitude: -1.649, latitude: 42.812 },
+  ]);
+
+  readonly area = input<readonly Coordinate[]>([
+    { longitude: -1.649, latitude: 42.811 },
+    { longitude: -1.642, latitude: 42.811 },
+    { longitude: -1.642, latitude: 42.814 },
+    { longitude: -1.649, latitude: 42.814 },
+    { longitude: -1.649, latitude: 42.811 },
+  ]);
 
   private map?: MapLibreMap;
   private resizeObserver?: ResizeObserver;

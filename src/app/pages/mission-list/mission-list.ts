@@ -16,7 +16,8 @@ export class MissionList {
   protected readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
 
   protected readonly dialogSize = computed<DialogSize>(() =>
-    this.currentStep() === MissionStep.PARAMS
+    this.currentStep() === MissionStep.PARAMS ||
+    this.currentStep() === MissionStep.VALIDATION
       ? DialogSize.XXL
       : DialogSize.DEFAULT,
   );

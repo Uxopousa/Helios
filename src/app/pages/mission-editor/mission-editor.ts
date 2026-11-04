@@ -7,9 +7,9 @@ import {
   type TabItem,
 } from "../../core/components/tabs/tabs.component";
 import { MissionTemplate } from "../mission-creation-stepper/mission-creation-stepper.models";
+import { MissionMap } from "../mission-map/mission-map";
 import { MissionTable } from "../mission-table/mission-table";
 
-import { MissionEditorMap } from "./mission-editor-map/mission-editor-map";
 import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
 
 @Component({
@@ -18,7 +18,7 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
   imports: [
     TabsComponent,
     RouterLink,
-    MissionEditorMap,
+    MissionMap,
     MissionMapToolbar,
     Dialog,
     MissionTable,
