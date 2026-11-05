@@ -1,6 +1,8 @@
 export const MISSION_COMMAND_PARAM_COUNT = 7;
 export const MAVLINK_ID_MIN = 0;
 export const MAVLINK_ID_MAX = 255;
+export const DEFAULT_SYSTEM_ID = 1;
+export const DEFAULT_COMPONENT_ID = 1;
 export const MISSION_SEQUENCE_START = 0;
 export const MISSION_SEQUENCE_MAX = 65535;
 export const MISSION_FRAME_GLOBAL_RELATIVE_ALT = 3;
@@ -70,8 +72,49 @@ export interface Mission {
   items: MissionItem[];
 }
 
-export interface Map3DCoordinate {
+export interface LocalPoint {
+  x: number;
+  y: number;
+}
+
+export interface GeoCoordinate {
   latitude: number;
   longitude: number;
   altitude: number;
 }
+
+export type MissionTemplate = "circular" | "rectangular" | "blank";
+
+export interface MissionBaseParams {
+  name: string;
+}
+
+export interface BlankMissionParams extends MissionBaseParams {
+  type: "blank";
+}
+
+export interface CircularMissionParams extends MissionBaseParams {
+  type: "circular";
+  radius: number;
+}
+
+export interface RectangularSurveyParams {
+  width: number;
+  length: number;
+  latitude: number;
+  longitude: number;
+  orientation: number;
+  altitude: number;
+  spacing: number;
+  speed: number;
+}
+
+export interface RectangularMissionParams
+  extends MissionBaseParams, RectangularSurveyParams {
+  type: "rectangular";
+}
+
+export type MissionParams =
+  | BlankMissionParams
+  | CircularMissionParams
+  | RectangularMissionParams;

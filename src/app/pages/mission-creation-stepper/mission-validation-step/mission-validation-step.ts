@@ -1,7 +1,8 @@
-import { Component, input } from "@angular/core";
+import { Component, input, inject } from "@angular/core";
 
+import { MapService } from "../../../services/map-service/map-service";
+import { MissionParams } from "../../../services/mission-service/mission-models";
 import { MissionMap } from "../../mission-map/mission-map";
-import { MissionParams } from "../mission-creation-stepper.models";
 
 @Component({
   selector: "app-mission-validation-step",
@@ -10,5 +11,6 @@ import { MissionParams } from "../mission-creation-stepper.models";
   styleUrl: "./mission-validation-step.scss",
 })
 export class MissionValidationStep {
+  mapService = inject(MapService);
   readonly params = input.required<MissionParams>();
 }

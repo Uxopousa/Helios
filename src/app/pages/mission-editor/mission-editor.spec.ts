@@ -3,11 +3,12 @@ import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { provideRouter } from "@angular/router";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { MissionEditor } from "./mission-editor";
-import { MissionEditorMap } from "./mission-editor-map/mission-editor-map";
+import { MissionMap } from "../mission-map/mission-map";
 
-@Component({ selector: "app-mission-editor-map", template: "" })
-class MissionEditorMapStub {}
+import { MissionEditor } from "./mission-editor";
+
+@Component({ selector: "app-mission-map", template: "" })
+class MissionMapStub {}
 
 describe("MissionEditor", () => {
   let component: MissionEditor;
@@ -19,8 +20,8 @@ describe("MissionEditor", () => {
       providers: [provideRouter([])],
     })
       .overrideComponent(MissionEditor, {
-        remove: { imports: [MissionEditorMap] },
-        add: { imports: [MissionEditorMapStub] },
+        remove: { imports: [MissionMap] },
+        add: { imports: [MissionMapStub] },
       })
       .compileComponents();
 

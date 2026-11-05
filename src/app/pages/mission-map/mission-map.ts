@@ -9,6 +9,7 @@ import {
 } from "@angular/core";
 import {
   Map as MapLibreMap,
+  LngLatBounds,
   NavigationControl,
   type StyleSpecification,
   type GeoJSONSource,
@@ -16,6 +17,8 @@ import {
 } from "maplibre-gl";
 
 import { Coordinate } from "./mission-map.models";
+
+const MAX_MAP_ZOOM = 18;
 
 type MissionGeoJSON = Extract<
   GeoJSONSourceSpecification["data"],
@@ -56,31 +59,22 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   @ViewChild("mapHost", { static: true })
   private mapHost!: ElementRef<HTMLDivElement>;
 
-  readonly path = input<readonly Coordinate[]>([
-    { longitude: -1.649, latitude: 42.811 },
-    { longitude: -1.642, latitude: 42.811 },
-    { longitude: -1.642, latitude: 42.812 },
-    { longitude: -1.649, latitude: 42.812 },
-  ]);
+  readonly path = input<readonly Coordinate[]>([]);
 
-  readonly area = input<readonly Coordinate[]>([
-    { longitude: -1.649, latitude: 42.811 },
-    { longitude: -1.642, latitude: 42.811 },
-    { longitude: -1.642, latitude: 42.814 },
-    { longitude: -1.649, latitude: 42.814 },
-    { longitude: -1.649, latitude: 42.811 },
-  ]);
+  readonly area = input<readonly Coordinate[]>([]);
+  isEditable = input<boolean>(false);
+  showItemsInfo = input<boolean>(false);
+  showItemsDetail = input<boolean>(false);
 
   private map?: MapLibreMap;
   private resizeObserver?: ResizeObserver;
-
   ngAfterViewInit(): void {
     this.map = new MapLibreMap({
       container: this.mapHost.nativeElement,
       style: createInitialStyle(),
-      center: [-1.6458, 42.8125],
+
       zoom: 14,
-      maxZoom: 18,
+      maxZoom: MAX_MAP_ZOOM,
     });
 
     this.map.addControl(
@@ -92,6 +86,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       if (!this.map) return;
 
       this.addMissionLayers(this.map);
+      this.fitToPath();
     });
 
     this.resizeObserver = new ResizeObserver(() => {
@@ -105,6 +100,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.map
       ?.getSource<GeoJSONSource>("mission")
       ?.setData(this.createMissionData());
+    this.fitToPath();
   }
 
   ngOnDestroy(): void {
@@ -157,7 +153,36 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       filter: ["==", ["geometry-type"], "Polygon"],
       paint: {
         "fill-color": "#198EC8",
-        "fill-opacity": 0.55,
+        "fill-opacity": 0.15,
+      },
+    });
+
+    map.addLayer({
+      id: "mission-area-outline",
+      type: "line",
+      source: "mission",
+      filter: ["==", ["geometry-type"], "Polygon"],
+      layout: {
+        "line-join": "round",
+      },
+      paint: {
+        "line-color": "#0e7490",
+        "line-width": 2,
+      },
+    });
+
+    map.addLayer({
+      id: "mission-route-outline",
+      type: "line",
+      source: "mission",
+      filter: ["==", ["geometry-type"], "LineString"],
+      layout: {
+        "line-cap": "round",
+        "line-join": "round",
+      },
+      paint: {
+        "line-color": "#FFFFFF",
+        "line-width": 6,
       },
     });
 
@@ -166,10 +191,30 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       type: "line",
       source: "mission",
       filter: ["==", ["geometry-type"], "LineString"],
+      layout: {
+        "line-cap": "round",
+        "line-join": "round",
+      },
       paint: {
         "line-color": "#00B100",
         "line-width": 3,
       },
+    });
+  }
+  private fitToPath(): void {
+    const path = this.path();
+    if (!this.map || path.length === 0) return;
+
+    const bounds = new LngLatBounds();
+
+    for (const point of path) {
+      bounds.extend([point.longitude, point.latitude]);
+    }
+
+    this.map.fitBounds(bounds, {
+      padding: 40,
+      maxZoom: MAX_MAP_ZOOM,
+      duration: 0,
     });
   }
 }

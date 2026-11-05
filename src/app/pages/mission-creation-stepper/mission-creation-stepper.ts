@@ -1,8 +1,14 @@
-import { Component, signal, output, computed } from "@angular/core";
+import { Component, signal, output, computed, inject } from "@angular/core";
 
 import { Step } from "../../core/components/stepper/step";
 import { Stepper } from "../../core/components/stepper/stepper";
 import { StepperButton } from "../../core/components/stepper/stepper-button";
+import { MapService } from "../../services/map-service/map-service";
+import {
+  MissionParams,
+  MissionTemplate,
+} from "../../services/mission-service/mission-models";
+import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionParamsStep } from "../mission-creation-stepper/mission-params-step/mission-params-step";
 import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/mission-type-step";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
@@ -11,19 +17,19 @@ import {
   MissionButtonId,
   MISSION_BUTTON_LABELS,
   MissionStep,
-  MissionParams,
-  MissionTemplate,
 } from "./mission-creation-stepper.models";
 
 @Component({
   selector: "app-mission-creation-stepper",
   imports: [Stepper, MissionTypeStep, MissionParamsStep, MissionValidationStep],
+  providers: [MapService],
   templateUrl: "./mission-creation-stepper.html",
   styleUrl: "./mission-creation-stepper.scss",
 })
 export class MissionCreationStepper {
   readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
-
+  missionService = inject(MissionService);
+  mapService = inject(MapService);
   readonly steps: readonly Step<MissionStep>[] = [
     { number: MissionStep.TYPE, title: "Elegir misión" },
     { number: MissionStep.PARAMS, title: "Configurar" },
@@ -66,7 +72,7 @@ export class MissionCreationStepper {
 
   readonly canceled = output<void>();
   readonly stepChanged = output<MissionStep>();
-
+  readonly creationError = signal<string | undefined>(undefined);
   protected readonly MissionStep = MissionStep;
 
   private static createMissionButton(
@@ -85,10 +91,26 @@ export class MissionCreationStepper {
   }
 
   protected goNext(): void {
-    if (this.currentStep() === MissionStep.PARAMS && !this.missionParams()) {
-      return;
-    }
+    this.creationError.set(undefined);
+    if (this.currentStep() === MissionStep.PARAMS) {
+      const params = this.missionParams();
+      if (!params) return;
 
+      if (params.type === "rectangular") {
+        try {
+          const mission = this.missionService.createRectangularMission(params);
+          this.mapService.setMission(mission);
+          this.mapService.setRectangularArea(params);
+        } catch (error) {
+          this.creationError.set(
+            error instanceof Error
+              ? error.message
+              : "Failed to create mission.",
+          );
+          return;
+        }
+      }
+    }
     const currentIndex = this.steps.findIndex(
       (step) => step.number === this.currentStep(),
     );
@@ -138,6 +160,7 @@ export class MissionCreationStepper {
   }
 
   protected selectTemplate(template: MissionTemplate): void {
+    this.mapService.clearPath();
     this.missionParams.set(undefined);
     this.selectedTemplate.set(template);
   }

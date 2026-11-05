@@ -1,11 +1,21 @@
-import { Component, input, OnInit, output, signal } from "@angular/core";
+import {
+  Component,
+  input,
+  isDevMode,
+  OnInit,
+  output,
+  signal,
+  viewChild,
+} from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 
+import { RECTANGULAR_MISSION_SEED } from "../../../../seed/mission-params.seed";
 import {
   MissionParams,
   MissionTemplate,
-} from "../mission-creation-stepper.models";
+  RectangularSurveyParams,
+} from "../../../services/mission-service/mission-models";
 
 import { CircularMissionForm } from "./forms/circular-mission-form";
 import { RectangularMissionForm } from "./forms/rectangular-mission-form";
@@ -21,6 +31,8 @@ export class MissionParamsStep implements OnInit {
   readonly initialParams = input<MissionParams | undefined>(undefined);
   readonly params = output<MissionParams | undefined>();
 
+  protected readonly isDevelopment = isDevMode();
+
   protected readonly name = new FormControl("", {
     nonNullable: true,
     validators: [(control) => Validators.required(control)],
@@ -28,9 +40,11 @@ export class MissionParamsStep implements OnInit {
 
   protected readonly radius = signal<number | undefined>(undefined);
 
-  protected readonly dimensions = signal<
-    { width: number; height: number } | undefined
-  >(undefined);
+  protected readonly surveyParams = signal<RectangularSurveyParams | undefined>(
+    undefined,
+  );
+
+  private readonly rectangularForm = viewChild(RectangularMissionForm);
 
   constructor() {
     this.name.valueChanges
@@ -51,12 +65,17 @@ export class MissionParamsStep implements OnInit {
         break;
 
       case "rectangular":
-        this.dimensions.set({
-          width: initial.width,
-          height: initial.height,
-        });
+        this.surveyParams.set(initial);
         break;
     }
+  }
+
+  protected fillExample(): void {
+    const rectangularForm = this.rectangularForm();
+    if (!this.isDevelopment || !rectangularForm) return;
+
+    this.name.setValue(RECTANGULAR_MISSION_SEED.name, { emitEvent: false });
+    rectangularForm.form.patchValue(RECTANGULAR_MISSION_SEED);
   }
 
   protected onRadiusChanged(radius: number | undefined): void {
@@ -64,10 +83,10 @@ export class MissionParamsStep implements OnInit {
     this.sendParams();
   }
 
-  protected onDimensionsChanged(
-    dimensions: { width: number; height: number } | undefined,
+  protected onSurveyParamsChanged(
+    params: RectangularSurveyParams | undefined,
   ): void {
-    this.dimensions.set(dimensions);
+    this.surveyParams.set(params);
     this.sendParams();
   }
 
@@ -96,16 +115,9 @@ export class MissionParamsStep implements OnInit {
       }
 
       case "rectangular": {
-        const dimensions = this.dimensions();
-
+        const survey = this.surveyParams();
         this.params.emit(
-          dimensions &&
-            Number.isFinite(dimensions.width) &&
-            Number.isFinite(dimensions.height) &&
-            dimensions.width > 0 &&
-            dimensions.height > 0
-            ? { type: "rectangular", name, ...dimensions }
-            : undefined,
+          survey ? { ...survey, type: "rectangular", name } : undefined,
         );
         break;
       }
@@ -117,13 +129,8 @@ export class MissionParamsStep implements OnInit {
     return params?.type === "circular" ? params.radius : undefined;
   }
 
-  protected getInitialDimensions():
-    | { width: number; height: number }
-    | undefined {
+  protected getInitialSurveyParams(): RectangularSurveyParams | undefined {
     const params = this.initialParams();
-
-    return params?.type === "rectangular"
-      ? { width: params.width, height: params.height }
-      : undefined;
+    return params?.type === "rectangular" ? params : undefined;
   }
 }

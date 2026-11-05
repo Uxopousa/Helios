@@ -1,6 +1,6 @@
 import { Component, output, input } from "@angular/core";
 
-import { MissionTemplate } from "../mission-creation-stepper.models";
+import { MissionTemplate } from "../../../services/mission-service/mission-models";
 
 @Component({
   selector: "app-mission-type-step",

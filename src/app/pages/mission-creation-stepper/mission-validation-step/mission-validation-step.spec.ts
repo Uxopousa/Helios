@@ -1,6 +1,8 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 
+import { MapService } from "../../../services/map-service/map-service";
+
 import { MissionValidationStep } from "./mission-validation-step";
 
 describe("MissionValidationStep", () => {
@@ -10,6 +12,7 @@ describe("MissionValidationStep", () => {
   beforeEach(async () => {
     await TestBed.configureTestingModule({
       imports: [MissionValidationStep],
+      providers: [MapService],
     }).compileComponents();
 
     fixture = TestBed.createComponent(MissionValidationStep);

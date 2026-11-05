@@ -41,25 +41,41 @@
 
         @if (mission.type === "rectangular") {
           <div class="flex items-center gap-2">
-            <dt class="text-sm text-slate-500 dark:text-slate-400">Ancho</dt>
+            <dt class="text-sm text-slate-500 dark:text-slate-400">Altitud</dt>
             <dd
               class="text-sm font-semibold text-slate-900 dark:text-text-dark"
             >
-              {{ mission.width }} m
+              {{ mission.altitude }} m
             </dd>
           </div>
-
           <div class="flex items-center gap-2">
-            <dt class="text-sm text-slate-500 dark:text-slate-400">Alto</dt>
+            <dt class="text-sm text-slate-500 dark:text-slate-400">
+              Separación
+            </dt>
             <dd
               class="text-sm font-semibold text-slate-900 dark:text-text-dark"
             >
-              {{ mission.height }} m
+              {{ mission.spacing }} m
+            </dd>
+          </div>
+          <div class="flex items-center gap-2">
+            <dt class="text-sm text-slate-500 dark:text-slate-400">
+              Velocidad
+            </dt>
+            <dd
+              class="text-sm font-semibold text-slate-900 dark:text-text-dark"
+            >
+              {{ mission.speed }} m/s
             </dd>
           </div>
         }
       </dl>
     </div>
-    <section class="mt-4"><app-mission-map></app-mission-map></section>
+    <section class="mt-4">
+      <app-mission-map
+        [path]="mapService.path()"
+        [area]="mapService.area()"
+      ></app-mission-map>
+    </section>
   </div>
 </div>

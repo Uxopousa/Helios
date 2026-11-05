@@ -1,4 +1,14 @@
 <div class="flex flex-col gap-6">
+  @if (isDevelopment && selectedTemplate() === "rectangular") {
+    <button
+      type="button"
+      class="self-end rounded-lg border border-slate-300 px-3 py-1 text-sm font-medium text-slate-700 hover:bg-slate-100 dark:border-slate-600 dark:text-slate-200 dark:hover:bg-slate-700"
+      (click)="fillExample()"
+    >
+      Rellenar ejemplo
+    </button>
+  }
+
   <div class="flex flex-col gap-2">
     <label for="mission-name" class="text-sm font-medium">
       Nombre de la misión
@@ -29,8 +39,8 @@
 
     @case ("rectangular") {
       <app-rectangular-mission-form
-        [initialDimensions]="getInitialDimensions()"
-        (dimensionsChanged)="onDimensionsChanged($event)"
+        [initialParams]="getInitialSurveyParams()"
+        (paramsChanged)="onSurveyParamsChanged($event)"
       />
     }
   }

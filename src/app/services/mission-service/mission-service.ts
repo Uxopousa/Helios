@@ -4,6 +4,7 @@ import {
   hasText,
   isIntegerInRange,
 } from "../../core/validation/code-validation";
+import { rotatePoints, toGeoCoordinates } from "../mission-geometry";
 
 import { IMissionCommand } from "./mission-commands/mission-command";
 import { MissionCommandChangeSpeed } from "./mission-commands/mission-command-change-speed";
@@ -18,16 +19,32 @@ import { MissionCommandVideoStartCapture } from "./mission-commands/mission-comm
 import { MissionCommandVideoStopCapture } from "./mission-commands/mission-command-video-stop-capture";
 import { MissionCommandWaypoint } from "./mission-commands/mission-command-waypoint";
 import {
+  DEFAULT_COMPONENT_ID,
+  DEFAULT_SYSTEM_ID,
+  LocalPoint,
   MAVLINK_ID_MIN,
   MAVLINK_ID_MAX,
   MISSION_SEQUENCE_START,
   MISSION_SEQUENCE_MAX,
-  Map3DCoordinate,
   Mission,
   MissionCommandID,
   MissionCommandParams,
   MissionItem,
+  RectangularMissionParams,
+  SpeedType,
 } from "./mission-models";
+
+const MAX_LATITUDE_DEGREES = 90;
+const MAX_LONGITUDE_DEGREES = 180;
+const FULL_ROTATION_DEGREES = 360;
+const MIN_ORIENTATION_DEGREES = 0;
+const MIN_SURVEY_VALUE = 0;
+const HALF_DIMENSION_FACTOR = 0.5;
+const MIN_PASS_INTERVALS = 1;
+const POINTS_PER_PASS = 2;
+const ADDITIONAL_MISSION_COMMANDS = 3;
+const KEEP_CURRENT_THROTTLE = -1;
+const DEFAULT_COMMAND_PARAM = 0;
 
 @Injectable({ providedIn: "root" })
 export class MissionService {
@@ -47,6 +64,34 @@ export class MissionService {
     [MissionCommandID.VIDEO_START_CAPTURE]: MissionCommandVideoStartCapture,
     [MissionCommandID.VIDEO_STOP_CAPTURE]: MissionCommandVideoStopCapture,
   };
+
+  private static generateZigzag(
+    width: number,
+    length: number,
+    spacing: number,
+  ): LocalPoint[] {
+    const points: LocalPoint[] = [];
+    const halfWidth = width * HALF_DIMENSION_FACTOR;
+    const halfLength = length * HALF_DIMENSION_FACTOR;
+    const intervals = Math.max(MIN_PASS_INTERVALS, Math.ceil(width / spacing));
+
+    const passCount = intervals + 1;
+    const itemCount = POINTS_PER_PASS * passCount + ADDITIONAL_MISSION_COMMANDS;
+    const maxItemCount = MISSION_SEQUENCE_MAX - MISSION_SEQUENCE_START + 1;
+    if (itemCount > maxItemCount) {
+      throw new Error("The spacing generates too many points for a mission.");
+    }
+    const separation = width / intervals;
+    for (let i = 0; i <= intervals; i++) {
+      const x = -halfWidth + i * separation;
+      const upwards = i % 2 === 0;
+      points.push(
+        { x, y: upwards ? -halfLength : halfLength },
+        { x, y: upwards ? halfLength : -halfLength },
+      );
+    }
+    return points;
+  }
 
   buildMissionCommandFromParams(
     commandID: MissionCommandID,
@@ -125,18 +170,87 @@ export class MissionService {
     return startsWithTakeoff && endsWithRtl && hasValidIntermediateCommands;
   }
 
-  toMapPosition(item: MissionItem): Map3DCoordinate | undefined {
-    if (!this.isValidMissionItem(item)) return undefined;
-
-    const { "5": latitude, "6": longitude, "7": altitude } = item.params;
-    switch (item.commandID) {
-      case MissionCommandID.WAYPOINT:
-      case MissionCommandID.LOITER_TIME:
-      case MissionCommandID.LAND:
-      case MissionCommandID.TAKEOFF:
-        return { latitude, longitude, altitude };
-      default:
-        return undefined;
+  createRectangularMission(params: RectangularMissionParams): Mission {
+    const positiveValues = [
+      params.width,
+      params.length,
+      params.spacing,
+      params.altitude,
+      params.speed,
+    ];
+    if (
+      !hasText(params.name) ||
+      !positiveValues.every(
+        (value) => Number.isFinite(value) && value > MIN_SURVEY_VALUE,
+      ) ||
+      !Number.isFinite(params.latitude) ||
+      Math.abs(params.latitude) > MAX_LATITUDE_DEGREES ||
+      !Number.isFinite(params.longitude) ||
+      Math.abs(params.longitude) > MAX_LONGITUDE_DEGREES ||
+      !Number.isFinite(params.orientation) ||
+      params.orientation < MIN_ORIENTATION_DEGREES ||
+      params.orientation > FULL_ROTATION_DEGREES
+    ) {
+      throw new Error("Invalid rectangular mission parameters.");
     }
+
+    const points = MissionService.generateZigzag(
+      params.width,
+      params.length,
+      params.spacing,
+    );
+    const rotatedPoints = rotatePoints(points, params.orientation);
+    const coordinates = toGeoCoordinates(rotatedPoints, params);
+    const items: MissionItem[] = [];
+    const addItem = (
+      commandID: MissionCommandID,
+      commandParams: Partial<MissionCommandParams> = {},
+    ): void => {
+      const item = this.buildMissionItem({
+        seq: MISSION_SEQUENCE_START + items.length,
+        systemID: DEFAULT_SYSTEM_ID,
+        componentID: DEFAULT_COMPONENT_ID,
+        commandID,
+        params: {
+          "1": DEFAULT_COMMAND_PARAM,
+          "2": DEFAULT_COMMAND_PARAM,
+          "3": DEFAULT_COMMAND_PARAM,
+          "4": DEFAULT_COMMAND_PARAM,
+          "5": DEFAULT_COMMAND_PARAM,
+          "6": DEFAULT_COMMAND_PARAM,
+          "7": DEFAULT_COMMAND_PARAM,
+          ...commandParams,
+        },
+      });
+      if (!item) {
+        throw new Error("Failed to build a mission item.");
+      }
+      items.push(item);
+    };
+
+    addItem(MissionCommandID.TAKEOFF, {
+      "5": params.latitude,
+      "6": params.longitude,
+      "7": params.altitude,
+    });
+    addItem(MissionCommandID.CHANGE_SPEED, {
+      "1": SpeedType.GROUNDSPEED,
+      "2": params.speed,
+      "3": KEEP_CURRENT_THROTTLE,
+    });
+    for (const coordinate of coordinates) {
+      addItem(MissionCommandID.WAYPOINT, {
+        "5": coordinate.latitude,
+        "6": coordinate.longitude,
+        "7": coordinate.altitude,
+      });
+    }
+    addItem(MissionCommandID.RTL);
+
+    const mission: Mission = { name: params.name.trim(), items };
+    if (!this.isValidMission(mission)) {
+      throw new Error("Failed to generate a valid mission.");
+    }
+    return mission;
   }
 }
