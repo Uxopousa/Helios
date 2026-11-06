@@ -1,10 +1,11 @@
-import { Component, input } from "@angular/core";
+import { Component, input, output } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
+import { MapMissionItem } from "../../services/map-service/map-models";
 import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import { MissionService } from "../../services/mission-service/mission-service";
@@ -15,6 +16,10 @@ import { MissionEditor } from "./mission-editor";
 
 @Component({ selector: "app-mission-map", template: "" })
 class MissionMapStub {
+  readonly items = input<readonly MapMissionItem[]>([]);
+  readonly selectedItemSeq = input<number>();
+  readonly isEditable = input(false);
+  readonly itemSelected = output<number>();
   readonly path = input<readonly Coordinate[]>([]);
   readonly area = input<readonly Coordinate[]>([]);
 }
@@ -48,17 +53,28 @@ describe("MissionEditor", () => {
 
   it("should create", () => {
     expect(component).toBeTruthy();
+    expect(component.itemsMinimized()).toBe(false);
+    expect(component.configurationMinimized()).toBe(true);
+    expect(component.elementsMinimized()).toBe(true);
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      "[role='toolbar'] button",
+    );
+    expect(buttons[buttons.length - 1].getAttribute("aria-label")).toBe(
+      "Ajustes de misión",
+    );
   });
 
   it("minimizes and reopens the configuration without losing unfinished input", async () => {
     const element = fixture.nativeElement as HTMLElement;
+    const toggle = element.querySelector<HTMLButtonElement>(
+      'button[aria-controls="mission-configuration-panel"]',
+    )!;
+    toggle.click();
+    await fixture.whenStable();
     const width = element.querySelector<HTMLInputElement>("#survey-width")!;
     width.value = "90";
     width.dispatchEvent(new Event("input"));
 
-    const toggle = element.querySelector<HTMLButtonElement>(
-      'button[aria-controls="mission-configuration-panel"]',
-    )!;
     toggle.click();
     await fixture.whenStable();
     expect(component.configurationMinimized()).toBe(true);
@@ -111,21 +127,35 @@ describe("MissionEditor", () => {
     expect(component.surveyParams()).toBeUndefined();
   });
 
-  it("preserves unfinished input when switching tabs", async () => {
+  it("toggles the items panel independently without losing unfinished configuration", async () => {
     const element = fixture.nativeElement as HTMLElement;
+    element
+      .querySelector<HTMLButtonElement>(
+        'button[aria-controls="mission-configuration-panel"]',
+      )!
+      .click();
+    await fixture.whenStable();
     const width = element.querySelector<HTMLInputElement>("#survey-width");
     if (!width) throw new Error("Width input was not rendered.");
     width.value = "";
     width.dispatchEvent(new Event("input"));
     expect(component.surveyParams()).toBeUndefined();
 
-    const tabs = element.querySelectorAll<HTMLButtonElement>("[role='tab']");
-    tabs[1].click();
+    const itemsToggle = element.querySelector<HTMLButtonElement>(
+      'button[aria-controls="mission-items-panel"]',
+    )!;
+    expect(component.itemsMinimized()).toBe(false);
+    expect(element.querySelector("helios-tabs")).toBeNull();
+    itemsToggle.click();
     await fixture.whenStable();
-    expect(component.selectedTabId).toBe("items");
-    tabs[0].click();
+    expect(component.itemsMinimized()).toBe(true);
+    expect(component.configurationMinimized()).toBe(false);
+    expect(itemsToggle.getAttribute("aria-expanded")).toBe("false");
+
+    itemsToggle.click();
     await fixture.whenStable();
-    expect(component.selectedTabId).toBe("configurar");
+    expect(component.itemsMinimized()).toBe(false);
+    expect(component.configurationMinimized()).toBe(false);
 
     expect(
       element.querySelector<HTMLInputElement>("#survey-width")?.value,
@@ -146,11 +176,13 @@ describe("MissionEditor", () => {
           ?.valueAsNumber,
       ).toBe(value);
     }
-    element.querySelectorAll<HTMLButtonElement>("[role='tab']")[1].click();
+    element
+      .querySelector<HTMLButtonElement>(
+        'button[aria-controls="mission-items-panel"]',
+      )!
+      .click();
     await fixture.whenStable();
-    const items = element.querySelectorAll(
-      "ol[aria-label='Items de la misión'] li",
-    );
+    const items = element.querySelectorAll("ol[aria-label='Items'] li");
     const mission = TestBed.inject(MissionEditorState).mission()!;
     expect(items.length).toBe(mission.items.length);
     for (const [index, item] of mission.items.entries()) {
@@ -231,5 +263,21 @@ describe("MissionEditor", () => {
     await fixture.whenStable();
     expect(map.path()).toEqual([]);
     expect(map.area()).toEqual([]);
+  });
+
+  it("shares marker selection with the editor state without replacing the route", async () => {
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    expect(map.isEditable()).toBe(true);
+    expect(map.items().length).toBeGreaterThan(0);
+    const route = map.path();
+    const item = map.items()[1];
+    map.itemSelected.emit(item.seq);
+    await fixture.whenStable();
+    expect(TestBed.inject(MissionEditorState).selectedItem()?.seq).toBe(
+      item.seq,
+    );
+    expect(map.selectedItemSeq()).toBe(item.seq);
+    expect(map.path()).toBe(route);
   });
 });

@@ -21,7 +21,6 @@ describe("MissionEditorState", () => {
     expect(otherConsumer.mission()).toEqual(mission);
     expect(otherConsumer.params()).toEqual(params);
 
-    // Later changes in the creation flow must not mutate the editing session.
     mission.items[0].params["7"] = 999;
     params.altitude = 999;
     expect(state.mission()?.items[0].params["7"]).toBe(

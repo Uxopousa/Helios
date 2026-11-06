@@ -7,6 +7,10 @@ import { Component, ElementRef, input, output, viewChild } from "@angular/core";
   styleUrl: "./mission-map-toolbar.scss",
 })
 export class MissionMapToolbar {
+  readonly itemsExpanded = input(false);
+  readonly itemsToggled = output<void>();
+  readonly itemsButton =
+    viewChild<ElementRef<HTMLButtonElement>>("itemsButton");
   readonly elementsExpanded = input(false);
   readonly elementsToggled = output<void>();
   readonly elementsButton =

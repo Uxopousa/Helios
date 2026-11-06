@@ -1,0 +1,145 @@
+import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+import { MapMissionItem } from "../../services/map-service/map-models";
+
+import { MissionMap } from "./mission-map";
+
+const mapCalls = vi.hoisted(() => ({
+  fitBounds: vi.fn(),
+  remove: vi.fn(),
+  positions: [] as number[][],
+}));
+
+vi.mock("maplibre-gl", () => ({
+  Map: class {
+    addControl = vi.fn();
+    on = vi.fn();
+    getSource = vi.fn(() => undefined);
+    fitBounds = mapCalls.fitBounds;
+    remove = mapCalls.remove;
+    constructor(readonly options: { container: HTMLElement }) {}
+  },
+  NavigationControl: class {},
+  AttributionControl: class {},
+  LngLatBounds: class {
+    extend = vi.fn();
+  },
+  Marker: class {
+    constructor(readonly options: { element: HTMLElement }) {}
+    setLngLat(position: number[]): this {
+      mapCalls.positions.push(position);
+      return this;
+    }
+    addTo(map: { options: { container: HTMLElement } }): this {
+      map.options.container.append(this.options.element);
+      return this;
+    }
+    remove(): void {
+      this.options.element.remove();
+    }
+  },
+}));
+
+const items: MapMissionItem[] = [
+  {
+    seq: 0,
+    number: 1,
+    kind: "takeoff",
+    label: "Despegue",
+    icon: "flight_takeoff",
+    latitude: 42,
+    longitude: -1,
+    altitude: 50,
+  },
+  {
+    seq: 2,
+    number: 3,
+    kind: "waypoint",
+    label: "Waypoint",
+    icon: "location_on",
+    latitude: 42,
+    longitude: -1,
+    altitude: 50,
+  },
+  {
+    seq: 3,
+    number: 4,
+    kind: "land",
+    label: "Aterrizaje",
+    icon: "location_on",
+    latitude: 43,
+    longitude: -2,
+    altitude: 0,
+  },
+];
+
+describe("MissionMap markers", () => {
+  let fixture: ComponentFixture<MissionMap>;
+
+  beforeEach(async () => {
+    vi.clearAllMocks();
+    mapCalls.positions.length = 0;
+    vi.stubGlobal(
+      "ResizeObserver",
+      class {
+        observe = vi.fn();
+        disconnect = vi.fn();
+      },
+    );
+    await TestBed.configureTestingModule({
+      imports: [MissionMap],
+    }).compileComponents();
+    fixture = TestBed.createComponent(MissionMap);
+    fixture.componentRef.setInput("items", items);
+    fixture.componentRef.setInput("path", items);
+  });
+
+  afterEach(() => {
+    fixture.destroy();
+    vi.unstubAllGlobals();
+  });
+
+  it("keeps coincident items individually selectable at their actual coordinates", async () => {
+    fixture.componentRef.setInput("isEditable", true);
+    const selected = vi.fn();
+    fixture.componentInstance.itemSelected.subscribe(selected);
+    await fixture.whenStable();
+    const buttons = (fixture.nativeElement as HTMLElement).querySelectorAll(
+      "button",
+    );
+    expect(Array.from(buttons, (button) => button.textContent)).toEqual([
+      "1",
+      "3",
+      "4",
+    ]);
+    expect(buttons[0].parentElement).toBe(buttons[1].parentElement);
+    expect(mapCalls.positions).toEqual([
+      [-1, 42],
+      [-2, 43],
+    ]);
+    buttons[1].click();
+    expect(selected).toHaveBeenCalledWith(2);
+    fixture.componentRef.setInput("selectedItemSeq", 2);
+    await fixture.whenStable();
+    expect(buttons[1].getAttribute("aria-pressed")).toBe("true");
+    expect(buttons[0].getAttribute("aria-pressed")).toBe("false");
+    expect(mapCalls.fitBounds).not.toHaveBeenCalled();
+  });
+
+  it("shows non-interactive markers in the preview and removes obsolete markers", async () => {
+    const selected = vi.fn();
+    fixture.componentInstance.itemSelected.subscribe(selected);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector("button")).toBeNull();
+    const markers = element.querySelectorAll<HTMLElement>("[role='img']");
+    expect(markers).toHaveLength(3);
+    markers[0].click();
+    expect(selected).not.toHaveBeenCalled();
+    fixture.componentRef.setInput("items", []);
+    await fixture.whenStable();
+    expect(element.querySelectorAll("[role='img']")).toHaveLength(0);
+    expect(markers[0].isConnected).toBe(false);
+  });
+});

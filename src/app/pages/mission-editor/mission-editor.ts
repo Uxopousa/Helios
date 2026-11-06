@@ -3,10 +3,6 @@ import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 
 import { Dialog } from "../../core/components/dialog/dialog";
-import {
-  TabsComponent,
-  type TabItem,
-} from "../../core/components/tabs/tabs.component";
 import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
@@ -26,7 +22,6 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
   standalone: true,
   imports: [
     FloatingPanel,
-    TabsComponent,
     RouterLink,
     MissionMap,
     MissionMapToolbar,
@@ -45,8 +40,9 @@ export class MissionEditor {
   readonly missionItems = computed(
     () => this.editorState.mission()?.items ?? [],
   );
-  readonly configurationMinimized = signal(false);
-  readonly elementsMinimized = signal(false);
+  readonly configurationMinimized = signal(true);
+  readonly itemsMinimized = signal(false);
+  readonly elementsMinimized = signal(true);
   readonly selectedCommand = signal<MissionCommandID>(
     MissionCommandID.WAYPOINT,
   );
@@ -82,13 +78,6 @@ export class MissionEditor {
   readonly surveyParams = signal<RectangularSurveyParams | undefined>(
     undefined,
   );
-
-  readonly editorTabs: TabItem[] = [
-    { id: "configurar", label: "Configurar misión" },
-    { id: "items", label: "Items" },
-  ];
-
-  selectedTabId = "configurar";
 
   protected readonly MissionCommandID = MissionCommandID;
 

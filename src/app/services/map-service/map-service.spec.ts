@@ -1,7 +1,11 @@
 import { TestBed } from "@angular/core/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 
-import { RectangularMissionParams } from "../mission-service/mission-models";
+import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
+import {
+  MissionCommandID,
+  RectangularMissionParams,
+} from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
 import { MapService } from "./map-service";
@@ -42,4 +46,35 @@ describe("MapService: rectangular area", () => {
       }
     },
   );
+
+  it("keeps mission numbering, excludes non-spatial commands and rejects invalid positions", () => {
+    const map = TestBed.inject(MapService);
+    const mission = TestBed.inject(MissionService).createRectangularMission(
+      RECTANGULAR_MISSION_SEED,
+    );
+    const invalidWaypoint = mission.items.find(
+      (item) => item.commandID === MissionCommandID.WAYPOINT,
+    )!;
+    invalidWaypoint.params["5"] = NaN;
+    map.setMission(mission, RECTANGULAR_MISSION_SEED);
+    const markers = map.items();
+    expect(markers[0]).toMatchObject({
+      seq: 0,
+      number: 1,
+      kind: "takeoff",
+      latitude: RECTANGULAR_MISSION_SEED.latitude,
+    });
+    expect(markers.some((item) => item.seq === 1)).toBe(false);
+    expect(markers.some((item) => item.seq === invalidWaypoint.seq)).toBe(
+      false,
+    );
+    expect(markers.some((item) => item.seq === mission.items.length - 1)).toBe(
+      false,
+    );
+    expect(markers[1].number).toBe(4);
+    expect(map.path()).toHaveLength(markers.length);
+    map.clearPath();
+    expect(map.items()).toEqual([]);
+    expect(map.path()).toEqual([]);
+  });
 });

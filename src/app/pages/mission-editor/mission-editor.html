@@ -30,11 +30,17 @@
           <app-mission-map
             [path]="mapService.path()"
             [area]="mapService.area()"
+            [items]="mapService.items()"
+            [isEditable]="true"
+            [selectedItemSeq]="editorState.selectedItem()?.seq"
+            (itemSelected)="editorState.selectItem($event)"
           ></app-mission-map>
           <app-mission-map-toolbar
             #mapToolbar
             [elementsExpanded]="!elementsMinimized()"
             (elementsToggled)="elementsMinimized.set(!elementsMinimized())"
+            [itemsExpanded]="!itemsMinimized()"
+            (itemsToggled)="itemsMinimized.set(!itemsMinimized())"
             [configurationExpanded]="!configurationMinimized()"
             (configurationToggled)="
               configurationMinimized.set(!configurationMinimized())
@@ -51,14 +57,8 @@
         [(minimized)]="elementsMinimized"
         [minimizeTarget]="mapToolbar.elementsButton()?.nativeElement"
         cdkDragBoundary=".mission-editor-layout"
-        aria-labelledby="mission-elements-title"
+        aria-label="Añadir elementos"
       >
-        <h2
-          id="mission-elements-title"
-          class="shrink-0 text-center text-base font-bold text-primary-900 dark:text-slate-100"
-        >
-          Añadir elemento
-        </h2>
         <div
           class="flex min-h-0 flex-col gap-1 overflow-y-auto"
           role="group"
@@ -80,24 +80,21 @@
 
       <app-floating-panel
         id="mission-configuration-panel"
-        class="mission-editor-sidebar"
+        class="mission-editor-sidebar mission-editor-adjustments"
         [draggable]="true"
         [minimizable]="true"
         [(minimized)]="configurationMinimized"
         [minimizeTarget]="mapToolbar.configurationButton()?.nativeElement"
         cdkDragBoundary=".mission-editor-layout"
-        aria-label="Configuración de misión e items"
+        aria-labelledby="mission-configuration-title"
       >
-        <helios-tabs
-          class="shrink-0"
-          [tabs]="editorTabs"
-          [(selectedTabId)]="selectedTabId"
-        ></helios-tabs>
-
-        <div
-          class="flex min-h-0 flex-col gap-5 overflow-y-auto"
-          [hidden]="selectedTabId !== 'configurar'"
+        <h2
+          id="mission-configuration-title"
+          class="shrink-0 text-center text-base font-bold text-primary-900 dark:text-slate-100"
         >
+          Ajustes de misión
+        </h2>
+        <div class="flex min-h-0 flex-col gap-5 overflow-y-auto">
           <div class="flex flex-col gap-2">
             <label
               for="mission-name"
@@ -155,81 +152,96 @@
             </button>
           </div>
         </div>
+      </app-floating-panel>
 
-        @if (selectedTabId === "items") {
-          <section class="flex min-h-0 flex-col gap-4 overflow-y-auto">
-            <div class="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                class="app-btn shrink-0 justify-center"
-                aria-label="Añadir item"
-                title="Añadir item"
+      <app-floating-panel
+        id="mission-items-panel"
+        class="mission-editor-sidebar"
+        [draggable]="true"
+        [minimizable]="true"
+        [(minimized)]="itemsMinimized"
+        [minimizeTarget]="mapToolbar.itemsButton()?.nativeElement"
+        cdkDragBoundary=".mission-editor-layout"
+        aria-labelledby="mission-items-title"
+      >
+        <h2
+          id="mission-items-title"
+          class="shrink-0 text-center text-base font-bold text-primary-900 dark:text-slate-100"
+        >
+          Items
+        </h2>
+        <section class="flex min-h-0 flex-col gap-4 overflow-y-auto">
+          <div class="flex items-center justify-between gap-3">
+            <button
+              type="button"
+              class="app-btn shrink-0 justify-center"
+              aria-label="Añadir item"
+              title="Añadir item"
+            >
+              <span
+                aria-hidden="true"
+                class="material-icon text-lg"
+                style="
+                  --icon-url: url(&quot;/assets/icons/material/add.svg&quot;);
+                "
+              ></span>
+              Añadir
+            </button>
+          </div>
+
+          <ol class="flex flex-col gap-2" aria-label="Items">
+            @for (item of missionItems(); track item.seq) {
+              <li
+                class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
               >
                 <span
+                  class="shrink-0 text-sm font-semibold text-primary-900 dark:text-slate-100"
+                >
+                  {{ item.seq + 1 }}
+                </span>
+                <span
                   aria-hidden="true"
-                  class="material-icon text-lg"
-                  style="
-                    --icon-url: url(&quot;/assets/icons/material/add.svg&quot;);
+                  class="material-icon"
+                  [class.text-rose-500]="
+                    item.commandID !== MissionCommandID.TAKEOFF
+                  "
+                  [class.text-emerald-600]="
+                    item.commandID === MissionCommandID.TAKEOFF
+                  "
+                  [class.dark:text-emerald-400]="
+                    item.commandID === MissionCommandID.TAKEOFF
+                  "
+                  [style.--icon-url]="
+                    'url(/assets/icons/material/' +
+                    commandIcon(item.commandID) +
+                    '.svg)'
                   "
                 ></span>
-                Añadir
-              </button>
-            </div>
-
-            <ol class="flex flex-col gap-2" aria-label="Items de la misión">
-              @for (item of missionItems(); track item.seq) {
-                <li
-                  class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
-                >
-                  <span
-                    class="shrink-0 text-sm font-semibold text-primary-900 dark:text-slate-100"
+                <div class="min-w-0 flex-1">
+                  <p
+                    class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
                   >
-                    {{ item.seq + 1 }}
-                  </span>
-                  <span
-                    aria-hidden="true"
-                    class="material-icon"
-                    [class.text-rose-500]="
-                      item.commandID !== MissionCommandID.TAKEOFF
-                    "
-                    [class.text-emerald-600]="
-                      item.commandID === MissionCommandID.TAKEOFF
-                    "
-                    [class.dark:text-emerald-400]="
-                      item.commandID === MissionCommandID.TAKEOFF
-                    "
-                    [style.--icon-url]="
-                      'url(/assets/icons/material/' +
-                      commandIcon(item.commandID) +
-                      '.svg)'
-                    "
-                  ></span>
-                  <div class="min-w-0 flex-1">
-                    <p
-                      class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
-                    >
-                      {{ commandLabel(item.commandID) }}
-                    </p>
-                    <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                      {{ itemDescription(item) }}
-                    </p>
-                  </div>
-                  <span
-                    aria-hidden="true"
-                    class="material-icon text-base text-slate-400"
-                    style="
-                      --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
-                    "
-                  ></span>
-                </li>
-              } @empty {
-                <li class="text-sm text-slate-500 dark:text-slate-400">
-                  La misión no contiene items.
-                </li>
-              }
-            </ol>
-          </section>
-        }
+                    {{ commandLabel(item.commandID) }}
+                  </p>
+                  <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                    {{ itemDescription(item) }}
+                  </p>
+                </div>
+                <span
+                  aria-hidden="true"
+                  class="material-icon text-base text-slate-400"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                  "
+                ></span>
+              </li>
+            } @empty {
+              <li class="text-sm text-slate-500 dark:text-slate-400">
+                La misión no contiene items.
+              </li>
+            }
+          </ol>
+        </section>
       </app-floating-panel>
     </div>
   </div>

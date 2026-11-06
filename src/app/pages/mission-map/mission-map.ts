@@ -5,16 +5,22 @@ import {
   OnDestroy,
   OnChanges,
   input,
+  output,
+  SimpleChanges,
   ViewChild,
 } from "@angular/core";
 import {
   Map as MapLibreMap,
   LngLatBounds,
   NavigationControl,
+  AttributionControl,
+  Marker,
   type StyleSpecification,
   type GeoJSONSource,
   type GeoJSONSourceSpecification,
 } from "maplibre-gl";
+
+import { MapMissionItem } from "../../services/map-service/map-models";
 
 import { Coordinate } from "./mission-map.models";
 
@@ -59,6 +65,10 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   @ViewChild("mapHost", { static: true })
   private mapHost!: ElementRef<HTMLDivElement>;
 
+  readonly items = input<readonly MapMissionItem[]>([]);
+  readonly selectedItemSeq = input<number>();
+  readonly itemSelected = output<number>();
+
   readonly path = input<readonly Coordinate[]>([]);
 
   readonly area = input<readonly Coordinate[]>([]);
@@ -67,6 +77,8 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   showItemsDetail = input<boolean>(false);
 
   private map?: MapLibreMap;
+  private readonly markers: Marker[] = [];
+  private readonly markerElements = new Map<number, HTMLElement>();
   private resizeObserver?: ResizeObserver;
   ngAfterViewInit(): void {
     this.map = new MapLibreMap({
@@ -75,12 +87,17 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
       zoom: 14,
       maxZoom: MAX_MAP_ZOOM,
+      attributionControl: false,
     });
+
+    this.map.addControl(new AttributionControl(), "bottom-left");
 
     this.map.addControl(
       new NavigationControl({ showZoom: false }),
       "bottom-right",
     );
+
+    this.renderMarkers();
 
     this.map.on("load", () => {
       if (!this.map) return;
@@ -96,19 +113,104 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.resizeObserver.observe(this.mapHost.nativeElement);
   }
 
-  ngOnChanges(): void {
-    this.map
-      ?.getSource<GeoJSONSource>("mission")
-      ?.setData(this.createMissionData());
-    this.fitToPath();
+  ngOnChanges(changes: SimpleChanges): void {
+    if (changes["path"] || changes["area"]) {
+      this.map
+        ?.getSource<GeoJSONSource>("mission")
+        ?.setData(this.createMissionData());
+      this.fitToPath();
+    }
+    if (changes["items"] || changes["isEditable"]) {
+      this.renderMarkers();
+    } else if (changes["selectedItemSeq"]) {
+      this.updateMarkerSelection();
+    }
   }
 
   ngOnDestroy(): void {
+    this.clearMarkers();
     this.resizeObserver?.disconnect();
     this.map?.remove();
 
     this.resizeObserver = undefined;
     this.map = undefined;
+  }
+
+  private clearMarkers(): void {
+    this.markers.forEach((marker) => marker.remove());
+    this.markers.length = 0;
+    this.markerElements.clear();
+  }
+
+  private renderMarkers(): void {
+    this.clearMarkers();
+    if (!this.map) return;
+    const groups = new Map<string, MapMissionItem[]>();
+    for (const item of this.items()) {
+      const key = `${item.longitude},${item.latitude}`;
+      const group = groups.get(key) ?? [];
+      group.push(item);
+      groups.set(key, group);
+    }
+    for (const group of groups.values()) {
+      const element = document.createElement("div");
+      element.className = "flex items-center gap-1";
+      for (const item of group) {
+        const control = document.createElement(
+          this.isEditable() ? "button" : "span",
+        );
+        control.className =
+          "app-btn app-btn-secondary gap-1 border-2 px-2 py-1 text-xs";
+        control.style.cursor = this.isEditable() ? "pointer" : "default";
+        const label = `${item.number}. ${item.label} · Altitud: ${item.altitude} m`;
+        control.title = label;
+        control.setAttribute("aria-label", label);
+        const icon = document.createElement("span");
+        icon.className = "material-icon";
+        icon.style.setProperty(
+          "--icon-url",
+          `url('/assets/icons/material/${item.icon}.svg')`,
+        );
+        icon.setAttribute("aria-hidden", "true");
+        const number = document.createElement("span");
+        number.textContent = String(item.number);
+        control.append(icon, number);
+        if (control instanceof HTMLButtonElement) {
+          control.type = "button";
+          control.addEventListener("click", (event) => {
+            event.stopPropagation();
+            this.itemSelected.emit(item.seq);
+          });
+        } else {
+          control.setAttribute("role", "img");
+        }
+        element.append(control);
+        this.markerElements.set(item.seq, control);
+      }
+      this.markers.push(
+        new Marker({ element, anchor: "center" })
+          .setLngLat([group[0].longitude, group[0].latitude])
+          .addTo(this.map),
+      );
+    }
+    this.updateMarkerSelection();
+  }
+
+  private updateMarkerSelection(): void {
+    for (const item of this.items()) {
+      const control = this.markerElements.get(item.seq);
+      if (!control) continue;
+      const selected = item.seq === this.selectedItemSeq();
+      control.classList.toggle("app-btn-secondary", !selected);
+      control.classList.toggle("ring-2", selected);
+      control.classList.toggle("ring-rose-400", selected);
+      if (this.isEditable())
+        control.setAttribute("aria-pressed", String(selected));
+      const icon = control.firstElementChild;
+      if (icon) {
+        icon.className = `material-icon ${selected ? "text-white" : item.kind === "takeoff" ? "text-emerald-600" : item.kind === "land" ? "text-rose-600" : "text-rose-500"}`;
+      }
+    }
   }
 
   private createMissionData(): MissionGeoJSON {

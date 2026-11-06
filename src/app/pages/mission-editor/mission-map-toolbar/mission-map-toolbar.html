@@ -66,12 +66,31 @@
   <button
     type="button"
     class="map-tool-button"
+    #itemsButton
+    [attr.aria-expanded]="itemsExpanded()"
+    aria-controls="mission-items-panel"
+    (click)="itemsToggled.emit()"
+    title="Items"
+    aria-label="Items"
+  >
+    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+    </svg>
+  </button>
+  <button
+    type="button"
+    class="map-tool-button"
     #configurationButton
     [attr.aria-expanded]="configurationExpanded()"
     aria-controls="mission-configuration-panel"
     (click)="configurationToggled.emit()"
-    title="Configurar misión"
-    aria-label="Configurar misión"
+    title="Ajustes de misión"
+    aria-label="Ajustes de misión"
   >
     <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
       <path

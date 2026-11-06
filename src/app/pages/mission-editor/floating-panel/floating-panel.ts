@@ -75,7 +75,6 @@ export class FloatingPanel implements OnDestroy {
     const expanded = { transform: "none", opacity: 1 };
     const finish = (): void => {
       surface.style.visibility = minimized ? "hidden" : "visible";
-      // The outer host retains the CDK drag position; only this surface animates.
       surface.style.transform = "none";
       surface.style.opacity = minimized ? "0" : "1";
     };
@@ -88,7 +87,6 @@ export class FloatingPanel implements OnDestroy {
       return;
     }
 
-    // Measure the unscaled surface even when reversing an in-progress animation.
     const animation = surface.animate(
       [
         interruptedFrame ?? (minimized ? expanded : collapsed),

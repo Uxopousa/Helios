@@ -1,7 +1,7 @@
 <div
   class="flex min-h-dvh h-dvh overflow-hidden bg-gradient-app dark:bg-gradient-app-dark"
 >
-  <div class="flex-shrink-0">
+  <div class="flex-shrink-0" [hidden]="editorActive()">
     <button
       type="button"
       class="fixed bottom-10 left-10 z-50 flex size-11 items-center justify-center rounded-full bg-slate-800 text-white shadow-lg transition-colors hover:bg-slate-700 dark:bg-white dark:text-slate-800 dark:hover:bg-slate-100"
@@ -48,7 +48,16 @@
 
   <div class="min-w-0 flex-1 h-full overflow-hidden">
     <div class="h-full w-full overflow-hidden bg-white dark:bg-background-dark">
-      <router-outlet></router-outlet>
+      <router-outlet
+        #outlet="outlet"
+        (activate)="
+          editorActive.set(
+            outlet.activatedRoute.snapshot.routeConfig?.path ===
+              'mission-editor'
+          )
+        "
+        (deactivate)="editorActive.set(false)"
+      ></router-outlet>
     </div>
   </div>
 

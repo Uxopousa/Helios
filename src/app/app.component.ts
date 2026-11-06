@@ -13,6 +13,7 @@ import { ToastHostComponent } from "./core/components/toast/toast-host.component
 })
 export class AppComponent {
   readonly darkMode = signal(false);
+  readonly editorActive = signal(false);
 
   private readonly document = inject(DOCUMENT);
 
