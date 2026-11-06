@@ -40,8 +40,16 @@ export class MapService {
     return [...coordinates, coordinates[0]];
   }
 
-  setMission(mission: MissionModels.Mission): void {
+  setMission(
+    mission: MissionModels.Mission,
+    params?: MissionModels.MissionParams,
+  ): void {
     this.pathState.set(this.toMapPath(mission));
+    if (params?.type === "rectangular") {
+      this.setRectangularArea(params);
+    } else {
+      this.areaState.set([]);
+    }
   }
 
   setRectangularArea(params: MissionModels.RectangularMissionParams): void {

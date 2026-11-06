@@ -4,7 +4,9 @@ import { Step } from "../../core/components/stepper/step";
 import { Stepper } from "../../core/components/stepper/stepper";
 import { StepperButton } from "../../core/components/stepper/stepper-button";
 import { MapService } from "../../services/map-service/map-service";
+import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
+  Mission,
   MissionParams,
   MissionTemplate,
 } from "../../services/mission-service/mission-models";
@@ -27,6 +29,8 @@ import {
   styleUrl: "./mission-creation-stepper.scss",
 })
 export class MissionCreationStepper {
+  readonly editRequested = output<void>();
+
   readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
   missionService = inject(MissionService);
   mapService = inject(MapService);
@@ -62,7 +66,14 @@ export class MissionCreationStepper {
       case MissionStep.VALIDATION:
         return [
           MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
-          MissionCreationStepper.createMissionButton(MissionButtonId.ACCEPT),
+          MissionCreationStepper.createMissionButton(
+            MissionButtonId.EDIT,
+            this.generatedMission() === undefined,
+          ),
+          MissionCreationStepper.createMissionButton(
+            MissionButtonId.SAVE,
+            true,
+          ),
         ];
 
       default:
@@ -75,6 +86,9 @@ export class MissionCreationStepper {
   readonly creationError = signal<string | undefined>(undefined);
   protected readonly MissionStep = MissionStep;
 
+  private readonly editorState = inject(MissionEditorState);
+  private readonly generatedMission = signal<Mission | undefined>(undefined);
+
   private static createMissionButton(
     id: MissionButtonId,
     disabled = false,
@@ -83,7 +97,7 @@ export class MissionCreationStepper {
       id,
       label: MISSION_BUTTON_LABELS[id],
       variant:
-        id === MissionButtonId.NEXT || id === MissionButtonId.ACCEPT
+        id === MissionButtonId.NEXT || id === MissionButtonId.EDIT
           ? "primary"
           : "secondary",
       disabled,
@@ -96,11 +110,12 @@ export class MissionCreationStepper {
       const params = this.missionParams();
       if (!params) return;
 
+      this.generatedMission.set(undefined);
       if (params.type === "rectangular") {
         try {
           const mission = this.missionService.createRectangularMission(params);
-          this.mapService.setMission(mission);
-          this.mapService.setRectangularArea(params);
+          this.mapService.setMission(mission, params);
+          this.generatedMission.set(mission);
         } catch (error) {
           this.creationError.set(
             error instanceof Error
@@ -109,6 +124,8 @@ export class MissionCreationStepper {
           );
           return;
         }
+      } else if (params.type === "blank") {
+        this.generatedMission.set({ name: params.name.trim(), items: [] });
       }
     }
     const currentIndex = this.steps.findIndex(
@@ -154,18 +171,34 @@ export class MissionCreationStepper {
         this.cancel();
         break;
 
-      case MissionButtonId.ACCEPT:
+      case MissionButtonId.EDIT: {
+        const mission = this.generatedMission();
+        const params = this.missionParams();
+        if (
+          this.currentStep() !== MissionStep.VALIDATION ||
+          !mission ||
+          !params
+        )
+          return;
+        this.editorState.startEditing(mission, params);
+        this.editRequested.emit();
+        break;
+      }
+
+      case MissionButtonId.SAVE:
         break;
     }
   }
 
   protected selectTemplate(template: MissionTemplate): void {
+    this.generatedMission.set(undefined);
     this.mapService.clearPath();
     this.missionParams.set(undefined);
     this.selectedTemplate.set(template);
   }
 
   protected onParamsChanged(params: MissionParams | undefined): void {
+    this.generatedMission.set(undefined);
     this.missionParams.set(params);
   }
 }

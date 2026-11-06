@@ -41,6 +41,7 @@
     <app-mission-creation-stepper
       (stepChanged)="onStepChanged($event)"
       (canceled)="closeDialog()"
+      (editRequested)="editMission()"
     />
   </app-dialog>
 }

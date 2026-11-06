@@ -1,15 +1,23 @@
-import { Component } from "@angular/core";
+import { Component, input } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
+import { By } from "@angular/platform-browser";
 import { provideRouter } from "@angular/router";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
+import { MapService } from "../../services/map-service/map-service";
+import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
+import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionMap } from "../mission-map/mission-map";
+import { Coordinate } from "../mission-map/mission-map.models";
 
 import { MissionEditor } from "./mission-editor";
 
 @Component({ selector: "app-mission-map", template: "" })
-class MissionMapStub {}
+class MissionMapStub {
+  readonly path = input<readonly Coordinate[]>([]);
+  readonly area = input<readonly Coordinate[]>([]);
+}
 
 describe("MissionEditor", () => {
   let component: MissionEditor;
@@ -26,6 +34,13 @@ describe("MissionEditor", () => {
       })
       .compileComponents();
 
+    const mission = TestBed.inject(MissionService).createRectangularMission(
+      RECTANGULAR_MISSION_SEED,
+    );
+    TestBed.inject(MissionEditorState).startEditing(
+      mission,
+      RECTANGULAR_MISSION_SEED,
+    );
     fixture = TestBed.createComponent(MissionEditor);
     component = fixture.componentInstance;
     await fixture.whenStable();
@@ -38,7 +53,7 @@ describe("MissionEditor", () => {
   it("minimizes and reopens the configuration without losing unfinished input", async () => {
     const element = fixture.nativeElement as HTMLElement;
     const width = element.querySelector<HTMLInputElement>("#survey-width")!;
-    width.value = "80";
+    width.value = "90";
     width.dispatchEvent(new Event("input"));
 
     const toggle = element.querySelector<HTMLButtonElement>(
@@ -65,7 +80,7 @@ describe("MissionEditor", () => {
     ).toBe(false);
     expect(
       element.querySelector<HTMLInputElement>("#survey-width")!.value,
-    ).toBe("80");
+    ).toBe("90");
   });
 
   it("captures the rectangular fields and rejects invalid values", async () => {
@@ -100,7 +115,7 @@ describe("MissionEditor", () => {
     const element = fixture.nativeElement as HTMLElement;
     const width = element.querySelector<HTMLInputElement>("#survey-width");
     if (!width) throw new Error("Width input was not rendered.");
-    width.value = "80";
+    width.value = "";
     width.dispatchEvent(new Event("input"));
     expect(component.surveyParams()).toBeUndefined();
 
@@ -113,7 +128,108 @@ describe("MissionEditor", () => {
     expect(component.selectedTabId).toBe("configurar");
 
     expect(
+      element.querySelector<HTMLInputElement>("#survey-width")?.value,
+    ).toBe("");
+  });
+
+  it("loads the mission configuration and lists its actual commands in sequence", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    expect(
+      element.querySelector<HTMLInputElement>("#mission-name")?.value,
+    ).toBe(RECTANGULAR_MISSION_SEED.name);
+    const { type, name, ...survey } = RECTANGULAR_MISSION_SEED;
+    expect(type).toBe("rectangular");
+    expect(name).toBe(component.missionName.value);
+    for (const [field, value] of Object.entries(survey)) {
+      expect(
+        element.querySelector<HTMLInputElement>(`#survey-${field}`)
+          ?.valueAsNumber,
+      ).toBe(value);
+    }
+    element.querySelectorAll<HTMLButtonElement>("[role='tab']")[1].click();
+    await fixture.whenStable();
+    const items = element.querySelectorAll(
+      "ol[aria-label='Items de la misión'] li",
+    );
+    const mission = TestBed.inject(MissionEditorState).mission()!;
+    expect(items.length).toBe(mission.items.length);
+    for (const [index, item] of mission.items.entries()) {
+      expect(items[index].querySelector("span")?.textContent?.trim()).toBe(
+        String(item.seq + 1),
+      );
+      expect(items[index].querySelector("p")?.textContent?.trim()).toBe(
+        component.commandLabel(item.commandID),
+      );
+    }
+    expect(items[0].textContent).toContain("Despegue");
+    expect(items[1].textContent).toContain("Cambiar velocidad");
+    expect(items[items.length - 1].textContent).toContain("Volver al inicio");
+  });
+
+  it("updates the configuration and items when a different mission is loaded", async () => {
+    const params = {
+      ...RECTANGULAR_MISSION_SEED,
+      name: "Otra misión",
+      altitude: 75,
+      width: 20,
+    };
+    const mission =
+      TestBed.inject(MissionService).createRectangularMission(params);
+    TestBed.inject(MissionEditorState).startEditing(mission, params);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    expect(
+      element.querySelector<HTMLInputElement>("#mission-name")?.value,
+    ).toBe(params.name);
+    expect(
+      element.querySelector<HTMLInputElement>("#survey-altitude")
+        ?.valueAsNumber,
+    ).toBe(75);
+    expect(
       element.querySelector<HTMLInputElement>("#survey-width")?.valueAsNumber,
-    ).toBe(80);
+    ).toBe(20);
+    expect(component.missionItems()).toEqual(mission.items);
+  });
+
+  it("passes the same route and area as the preview to the editor map", () => {
+    const preview = TestBed.runInInjectionContext(() => new MapService());
+    preview.setMission(
+      TestBed.inject(MissionEditorState).mission()!,
+      RECTANGULAR_MISSION_SEED,
+    );
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    expect(map.path().length).toBeGreaterThan(0);
+    expect(map.path()).toEqual(preview.path());
+    expect(map.area()).toEqual(preview.area());
+    expect(map.area()).toHaveLength(5);
+  });
+
+  it("updates the map for another mission and removes the previous rectangular area", async () => {
+    const state = TestBed.inject(MissionEditorState);
+    const params = {
+      ...RECTANGULAR_MISSION_SEED,
+      latitude: 42.8,
+      longitude: -1.6,
+    };
+    const mission =
+      TestBed.inject(MissionService).createRectangularMission(params);
+    state.startEditing(mission, params);
+    await fixture.whenStable();
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    expect(map.path()[0]).toMatchObject({
+      latitude: params.latitude,
+      longitude: params.longitude,
+    });
+    expect(map.area()).toHaveLength(5);
+
+    state.startEditing(
+      { name: "Libre", items: [] },
+      { type: "blank", name: "Libre" },
+    );
+    await fixture.whenStable();
+    expect(map.path()).toEqual([]);
+    expect(map.area()).toEqual([]);
   });
 });

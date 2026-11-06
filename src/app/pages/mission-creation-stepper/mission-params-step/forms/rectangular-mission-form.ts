@@ -1,4 +1,4 @@
-import { Component, input, output, OnInit } from "@angular/core";
+import { Component, input, output, OnChanges } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   FormControl,
@@ -60,7 +60,7 @@ function isFiniteNumber(value: unknown): value is number {
     </div>
   `,
 })
-export class RectangularMissionForm implements OnInit {
+export class RectangularMissionForm implements OnChanges {
   readonly initialParams = input<RectangularSurveyParams | undefined>(
     undefined,
   );
@@ -170,7 +170,7 @@ export class RectangularMissionForm implements OnInit {
     });
   }
 
-  ngOnInit(): void {
+  ngOnChanges(): void {
     const params = this.initialParams();
     if (params) this.form.patchValue(params, { emitEvent: false });
   }

@@ -1,4 +1,4 @@
-import { Component, signal } from "@angular/core";
+import { Component, computed, effect, inject, signal } from "@angular/core";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 
@@ -7,9 +7,11 @@ import {
   TabsComponent,
   type TabItem,
 } from "../../core/components/tabs/tabs.component";
+import { MapService } from "../../services/map-service/map-service";
+import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
   MissionCommandID,
-  MissionTemplate,
+  MissionItem,
   RectangularSurveyParams,
 } from "../../services/mission-service/mission-models";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
@@ -35,8 +37,14 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
   ],
   templateUrl: "./mission-editor.html",
   styleUrl: "./mission-editor.scss",
+  providers: [MapService],
 })
 export class MissionEditor {
+  readonly editorState = inject(MissionEditorState);
+  readonly mapService = inject(MapService);
+  readonly missionItems = computed(
+    () => this.editorState.mission()?.items ?? [],
+  );
   readonly configurationMinimized = signal(false);
   readonly elementsMinimized = signal(false);
   readonly selectedCommand = signal<MissionCommandID>(
@@ -65,7 +73,7 @@ export class MissionEditor {
   showTemplateDialog = signal<boolean>(false);
   showImportDialog = signal<boolean>(false);
 
-  selectedTemplate = signal<MissionTemplate | undefined>(undefined);
+  readonly selectedTemplate = computed(() => this.editorState.params()?.type);
 
   readonly missionName = new FormControl("", {
     nonNullable: true,
@@ -81,6 +89,79 @@ export class MissionEditor {
   ];
 
   selectedTabId = "configurar";
+
+  protected readonly MissionCommandID = MissionCommandID;
+
+  constructor() {
+    effect(() => {
+      const mission = this.editorState.mission();
+      const params = this.editorState.params();
+      if (mission) {
+        this.mapService.setMission(mission, params);
+      } else {
+        this.mapService.clearPath();
+      }
+    });
+
+    effect(() => {
+      const mission = this.editorState.mission();
+      const params = this.editorState.params();
+      this.missionName.setValue(mission?.name ?? "", { emitEvent: false });
+      if (params?.type === "rectangular") {
+        this.surveyParams.set({
+          width: params.width,
+          length: params.length,
+          latitude: params.latitude,
+          longitude: params.longitude,
+          orientation: params.orientation,
+          altitude: params.altitude,
+          spacing: params.spacing,
+          speed: params.speed,
+        });
+      } else {
+        this.surveyParams.set(undefined);
+      }
+    });
+  }
+
+  commandLabel(commandID: MissionCommandID): string {
+    return (
+      this.availableCommands.find((command) => command.id === commandID)
+        ?.label ?? "Elemento de misión"
+    );
+  }
+
+  commandIcon(commandID: MissionCommandID): string {
+    switch (commandID) {
+      case this.MissionCommandID.TAKEOFF:
+        return "flight_takeoff";
+      case this.MissionCommandID.WAYPOINT:
+      case this.MissionCommandID.LOITER_TIME:
+      case this.MissionCommandID.LAND:
+        return "location_on";
+      case this.MissionCommandID.RTL:
+        return "undo";
+      default:
+        return "info";
+    }
+  }
+
+  itemDescription(item: MissionItem): string {
+    switch (item.commandID) {
+      case this.MissionCommandID.TAKEOFF:
+      case this.MissionCommandID.WAYPOINT:
+      case this.MissionCommandID.LAND:
+        return `Altitud: ${item.params["7"]} m`;
+      case this.MissionCommandID.LOITER_TIME:
+        return `Espera: ${item.params["1"]} s`;
+      case this.MissionCommandID.CHANGE_SPEED:
+        return `Velocidad: ${item.params["2"]} m/s`;
+      case this.MissionCommandID.RTL:
+        return "Regreso al punto de inicio";
+      default:
+        return "Acción de misión";
+    }
+  }
 
   openImportDialog(): void {
     this.showImportDialog.set(true);

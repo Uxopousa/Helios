@@ -1,4 +1,5 @@
-import { Component, computed, signal } from "@angular/core";
+import { Component, computed, inject, signal } from "@angular/core";
+import { Router } from "@angular/router";
 
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
 import { MissionCreationStepper } from "../mission-creation-stepper/mission-creation-stepper";
@@ -21,6 +22,13 @@ export class MissionList {
       ? DialogSize.XXL
       : DialogSize.DEFAULT,
   );
+
+  private readonly router = inject(Router);
+
+  protected editMission(): void {
+    this.closeDialog();
+    void this.router.navigateByUrl("/mission-editor");
+  }
 
   protected openDialog(): void {
     this.currentStep.set(MissionStep.TYPE);
