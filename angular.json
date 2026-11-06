@@ -118,6 +118,19 @@
                 ],
                 "default"
               ]
+            },
+            "coverage": {
+              "tsConfig": "tsconfig.spec.json",
+              "include": [
+                "src/**/*.spec.ts"
+              ],
+              "watch": false,
+              "coverage": true,
+              "coverageReporters": [
+                "text-summary",
+                "html",
+                "lcov"
+              ]
             }
           },
           "options": {

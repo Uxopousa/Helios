@@ -1,0 +1,21 @@
+server {
+  listen ${LISTEN_ADDRESS}:${LISTEN_PORT};
+  server_name _;
+  root /usr/share/nginx/html;
+  index index.html;
+
+  expires -1;
+  include /etc/nginx/default-server.conf.d/*.conf;
+
+  location / {
+    try_files $uri $uri/ /index.html;
+  }
+
+  location /assets/ {
+    try_files $uri =404;
+  }
+
+  location ~* \.(?:js|css|woff2?|ico|svg|png|jpg|webp|json)$ {
+    try_files $uri =404;
+  }
+}
