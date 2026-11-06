@@ -43,4 +43,99 @@ describe("MissionEditorState", () => {
     state.startEditing(mission, RECTANGULAR_MISSION_SEED);
     expect(state.selectedItem()).toBeUndefined();
   });
+
+  it.each([
+    { from: 2, to: 4, order: [0, 1, 3, 4, 2] },
+    { from: 4, to: 2, order: [0, 1, 4, 2, 3] },
+  ])(
+    "reorders items from $from to $to without mutating the previous mission",
+    ({ from, to, order }) => {
+      const state = TestBed.inject(MissionEditorState);
+      const mission = TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      );
+      state.startEditing(mission, RECTANGULAR_MISSION_SEED);
+      const previous = state.mission()!;
+      const params = state.params();
+      state.reorderItems(from, to);
+      const reordered = state.mission()!.items;
+      expect(reordered.slice(0, 5).map((item) => item.params)).toEqual(
+        order.map((index) => previous.items[index].params),
+      );
+      expect(reordered.map((item) => item.seq)).toEqual(
+        reordered.map((_, index) => index),
+      );
+      expect(previous).toEqual(mission);
+      expect(state.params()).toBe(params);
+      expect(state.selectedItem()).toBeUndefined();
+    },
+  );
+
+  it.each([
+    { selected: 2, expected: 4 },
+    { selected: 3, expected: 2 },
+    { selected: 4, expected: 3 },
+    { selected: 5, expected: 5 },
+  ])(
+    "keeps item $selected selected at sequence $expected after reordering",
+    ({ selected, expected }) => {
+      const state = TestBed.inject(MissionEditorState);
+      const mission = TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      );
+      state.startEditing(mission, RECTANGULAR_MISSION_SEED);
+      state.selectItem(selected);
+      const original = state.selectedItem()!;
+      state.reorderItems(2, 4);
+      expect(state.selectedItem()).toEqual({ ...original, seq: expected });
+    },
+  );
+
+  it("ignores invalid indices and drops in the same position", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.reorderItems(0, 1);
+    expect(state.mission()).toBeUndefined();
+    const mission = TestBed.inject(MissionService).createRectangularMission(
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.startEditing(mission, RECTANGULAR_MISSION_SEED);
+    const previous = state.mission();
+    for (const [from, to] of [
+      [2, 2],
+      [-1, 2],
+      [2, 999],
+      [0.5, 2],
+      [2, NaN],
+    ]) {
+      state.reorderItems(from, to);
+      expect(state.mission()).toBe(previous);
+    }
+  });
+
+  it("pins takeoff and RTL and prevents other items from crossing the endpoints", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    state.startEditing(
+      service.createRectangularMission(RECTANGULAR_MISSION_SEED),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const previous = state.mission()!;
+    const last = previous.items.length - 1;
+    expect(state.canReorderItem(0)).toBe(false);
+    expect(state.canReorderItem(last)).toBe(false);
+    expect(state.canReorderItem(2)).toBe(true);
+    for (const [from, to] of [
+      [0, 2],
+      [last, 2],
+      [2, 0],
+      [2, last],
+    ]) {
+      state.reorderItems(from, to);
+      expect(state.mission()).toBe(previous);
+    }
+    state.reorderItems(2, last - 1);
+    expect(state.mission()!.items[0]).toEqual(previous.items[0]);
+    expect(state.mission()!.items[last]).toEqual(previous.items[last]);
+    expect(service.isValidMission(state.mission()!)).toBe(true);
+  });
 });

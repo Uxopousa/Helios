@@ -1,8 +1,17 @@
-import { Component, computed, effect, inject, signal } from "@angular/core";
+import { CdkDrag, CdkDragHandle, CdkDropList } from "@angular/cdk/drag-drop";
+import {
+  Component,
+  computed,
+  effect,
+  inject,
+  signal,
+  output,
+  untracked,
+} from "@angular/core";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
-import { RouterLink } from "@angular/router";
+import { Router, RouterLink } from "@angular/router";
 
-import { Dialog } from "../../core/components/dialog/dialog";
+import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
 import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
@@ -10,6 +19,8 @@ import {
   MissionItem,
   RectangularSurveyParams,
 } from "../../services/mission-service/mission-models";
+import { MissionCreationStepper } from "../mission-creation-stepper/mission-creation-stepper";
+import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
 import { MissionMap } from "../mission-map/mission-map";
 import { MissionTable } from "../mission-table/mission-table";
@@ -21,7 +32,11 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
   selector: "app-mission-editor",
   standalone: true,
   imports: [
+    CdkDrag,
+    CdkDragHandle,
+    CdkDropList,
     FloatingPanel,
+    MissionCreationStepper,
     RouterLink,
     MissionMap,
     MissionMapToolbar,
@@ -35,6 +50,7 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
   providers: [MapService],
 })
 export class MissionEditor {
+  readonly itemActionsRequested = output<MissionItem>();
   readonly editorState = inject(MissionEditorState);
   readonly mapService = inject(MapService);
   readonly missionItems = computed(
@@ -80,6 +96,14 @@ export class MissionEditor {
   );
 
   protected readonly MissionCommandID = MissionCommandID;
+  protected readonly creationStep = signal<MissionStep>(MissionStep.TYPE);
+  protected readonly creationDialogSize = computed<DialogSize>(() =>
+    this.creationStep() === MissionStep.TYPE
+      ? DialogSize.DEFAULT
+      : DialogSize.XXL,
+  );
+
+  private readonly router = inject(Router);
 
   constructor() {
     effect(() => {
@@ -93,9 +117,9 @@ export class MissionEditor {
     });
 
     effect(() => {
-      const mission = this.editorState.mission();
       const params = this.editorState.params();
-      this.missionName.setValue(mission?.name ?? "", { emitEvent: false });
+      const name = untracked(() => this.editorState.mission()?.name) ?? "";
+      this.missionName.setValue(name, { emitEvent: false });
       if (params?.type === "rectangular") {
         this.surveyParams.set({
           width: params.width,
@@ -112,6 +136,13 @@ export class MissionEditor {
       }
     });
   }
+
+  readonly itemSortPredicate = (
+    index: number,
+    drag: CdkDrag<MissionItem>,
+  ): boolean =>
+    this.editorState.canReorderItem(drag.data.seq) &&
+    this.editorState.canReorderTo(index);
 
   commandLabel(commandID: MissionCommandID): string {
     return (
@@ -158,5 +189,8 @@ export class MissionEditor {
 
   closeImportDialog(): void {
     this.showImportDialog.set(false);
+  }
+  protected cancelCreation(): void {
+    void this.router.navigateByUrl("/mission-list");
   }
 }

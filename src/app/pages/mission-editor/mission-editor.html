@@ -1,4 +1,5 @@
 <main
+  [attr.inert]="editorState.mission() ? null : ''"
   class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
 >
   <div class="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
@@ -49,200 +50,263 @@
         </div>
       </section>
 
-      <app-floating-panel
-        id="mission-elements-panel"
-        class="mission-editor-elements"
-        [draggable]="true"
-        [minimizable]="true"
-        [(minimized)]="elementsMinimized"
-        [minimizeTarget]="mapToolbar.elementsButton()?.nativeElement"
-        cdkDragBoundary=".mission-editor-layout"
-        aria-label="Añadir elementos"
-      >
-        <div
-          class="flex min-h-0 flex-col gap-1 overflow-y-auto"
-          role="group"
-          aria-label="Tipos de elemento"
+      @if (editorState.mission()) {
+        <app-floating-panel
+          id="mission-elements-panel"
+          class="mission-editor-elements"
+          [draggable]="true"
+          [minimizable]="true"
+          [(minimized)]="elementsMinimized"
+          [minimizeTarget]="mapToolbar.elementsButton()?.nativeElement"
+          cdkDragBoundary=".mission-editor-layout"
+          aria-label="Añadir elementos"
         >
-          @for (command of availableCommands; track command.id) {
-            <button
-              type="button"
-              class="app-btn shrink-0"
-              [class.app-btn-secondary]="selectedCommand() !== command.id"
-              [attr.aria-pressed]="selectedCommand() === command.id"
-              (click)="selectedCommand.set(command.id)"
-            >
-              {{ command.label }}
-            </button>
-          }
-        </div>
-      </app-floating-panel>
-
-      <app-floating-panel
-        id="mission-configuration-panel"
-        class="mission-editor-sidebar mission-editor-adjustments"
-        [draggable]="true"
-        [minimizable]="true"
-        [(minimized)]="configurationMinimized"
-        [minimizeTarget]="mapToolbar.configurationButton()?.nativeElement"
-        cdkDragBoundary=".mission-editor-layout"
-        aria-labelledby="mission-configuration-title"
-      >
-        <h2
-          id="mission-configuration-title"
-          class="shrink-0 text-center text-base font-bold text-primary-900 dark:text-slate-100"
-        >
-          Ajustes de misión
-        </h2>
-        <div class="flex min-h-0 flex-col gap-5 overflow-y-auto">
-          <div class="flex flex-col gap-2">
-            <label
-              for="mission-name"
-              class="text-sm font-medium text-slate-700 dark:text-slate-300"
-            >
-              Nombre de la misión
-            </label>
-
-            <input
-              id="mission-name"
-              type="text"
-              [formControl]="missionName"
-              placeholder="Misión ejemplo"
-              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
+          <div
+            class="flex min-h-0 flex-col gap-1 overflow-y-auto"
+            role="group"
+            aria-label="Tipos de elemento"
+          >
+            @for (command of availableCommands; track command.id) {
+              <button
+                type="button"
+                class="app-btn shrink-0"
+                [class.app-btn-secondary]="selectedCommand() !== command.id"
+                [attr.aria-pressed]="selectedCommand() === command.id"
+                (click)="selectedCommand.set(command.id)"
+              >
+                {{ command.label }}
+              </button>
+            }
           </div>
+        </app-floating-panel>
 
-          @if (selectedTemplate() === "rectangular") {
-            <app-rectangular-mission-form
-              [initialParams]="surveyParams()"
-              (paramsChanged)="surveyParams.set($event)"
-            />
-          }
+        <app-floating-panel
+          id="mission-configuration-panel"
+          class="mission-editor-sidebar mission-editor-adjustments"
+          [draggable]="true"
+          [minimizable]="true"
+          [(minimized)]="configurationMinimized"
+          [minimizeTarget]="mapToolbar.configurationButton()?.nativeElement"
+          cdkDragBoundary=".mission-editor-layout"
+          aria-labelledby="mission-configuration-title"
+        >
+          <h2
+            id="mission-configuration-title"
+            class="shrink-0 text-center text-base font-bold text-primary-900 dark:text-slate-100"
+          >
+            Ajustes de misión
+          </h2>
+          <div class="flex min-h-0 flex-col gap-5 overflow-y-auto">
+            <div class="flex flex-col gap-2">
+              <label
+                for="mission-name"
+                class="text-sm font-medium text-slate-700 dark:text-slate-300"
+              >
+                Nombre de la misión
+              </label>
 
-          <button type="button" class="app-btn w-full justify-center">
-            <span
-              class="material-icon mr-1 align-middle text-lg"
-              style="
-                --icon-url: url(&quot;/assets/icons/material/check_circle.svg&quot;);
-              "
-            ></span>
-            Validar misión
-          </button>
+              <input
+                id="mission-name"
+                type="text"
+                [formControl]="missionName"
+                placeholder="Misión ejemplo"
+                class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+              />
+            </div>
 
-          <div class="flex flex-row gap-2">
-            <button type="button" class="app-btn flex-1 justify-center">
+            @if (selectedTemplate() === "rectangular") {
+              <app-rectangular-mission-form
+                [initialParams]="surveyParams()"
+                (paramsChanged)="surveyParams.set($event)"
+              />
+            }
+
+            <button type="button" class="app-btn w-full justify-center">
               <span
                 class="material-icon mr-1 align-middle text-lg"
                 style="
-                  --icon-url: url(&quot;/assets/icons/material/save.svg&quot;);
+                  --icon-url: url(&quot;/assets/icons/material/check_circle.svg&quot;);
                 "
               ></span>
-              Guardar misión
+              Validar misión
             </button>
 
-            <button type="button" class="app-btn flex-1 justify-center">
-              <span
-                aria-hidden="true"
-                class="material-icon mr-1 align-middle text-lg"
-                style="
-                  --icon-url: url(&quot;/assets/icons/material/download_2.svg&quot;);
-                "
-              ></span>
-              Exportar .plan
-            </button>
+            <div class="flex flex-row gap-2">
+              <button type="button" class="app-btn flex-1 justify-center">
+                <span
+                  class="material-icon mr-1 align-middle text-lg"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/save.svg&quot;);
+                  "
+                ></span>
+                Guardar misión
+              </button>
+
+              <button type="button" class="app-btn flex-1 justify-center">
+                <span
+                  aria-hidden="true"
+                  class="material-icon mr-1 align-middle text-lg"
+                  style="
+                    --icon-url: url(&quot;/assets/icons/material/download_2.svg&quot;);
+                  "
+                ></span>
+                Exportar .plan
+              </button>
+            </div>
           </div>
-        </div>
-      </app-floating-panel>
+        </app-floating-panel>
 
-      <app-floating-panel
-        id="mission-items-panel"
-        class="mission-editor-sidebar"
-        [draggable]="true"
-        [minimizable]="true"
-        [(minimized)]="itemsMinimized"
-        [minimizeTarget]="mapToolbar.itemsButton()?.nativeElement"
-        cdkDragBoundary=".mission-editor-layout"
-        aria-labelledby="mission-items-title"
-      >
-        <h2
-          id="mission-items-title"
-          class="shrink-0 text-center text-base font-bold text-primary-900 dark:text-slate-100"
+        <app-floating-panel
+          id="mission-items-panel"
+          class="mission-editor-sidebar"
+          [draggable]="true"
+          [minimizable]="true"
+          [(minimized)]="itemsMinimized"
+          [minimizeTarget]="mapToolbar.itemsButton()?.nativeElement"
+          cdkDragBoundary=".mission-editor-layout"
+          aria-labelledby="mission-items-title"
         >
-          Items
-        </h2>
-        <section class="flex min-h-0 flex-col gap-4 overflow-y-auto">
-          <div class="flex items-center justify-between gap-3">
-            <button
-              type="button"
-              class="app-btn shrink-0 justify-center"
-              aria-label="Añadir item"
-              title="Añadir item"
-            >
-              <span
-                aria-hidden="true"
-                class="material-icon text-lg"
-                style="
-                  --icon-url: url(&quot;/assets/icons/material/add.svg&quot;);
-                "
-              ></span>
-              Añadir
-            </button>
-          </div>
-
-          <ol class="flex flex-col gap-2" aria-label="Items">
-            @for (item of missionItems(); track item.seq) {
-              <li
-                class="flex items-center gap-3 rounded-xl border border-slate-200 p-3 transition dark:border-slate-700"
+          <h2
+            id="mission-items-title"
+            class="shrink-0 text-center text-base font-bold text-primary-900 dark:text-slate-100"
+          >
+            Items
+          </h2>
+          <section class="flex min-h-0 flex-col gap-4 overflow-y-auto">
+            <div class="flex items-center justify-between gap-3">
+              <button
+                type="button"
+                class="app-btn shrink-0 justify-center"
+                aria-label="Añadir item"
+                title="Añadir item"
               >
                 <span
-                  class="shrink-0 text-sm font-semibold text-primary-900 dark:text-slate-100"
-                >
-                  {{ item.seq + 1 }}
-                </span>
-                <span
                   aria-hidden="true"
-                  class="material-icon"
-                  [class.text-rose-500]="
-                    item.commandID !== MissionCommandID.TAKEOFF
-                  "
-                  [class.text-emerald-600]="
-                    item.commandID === MissionCommandID.TAKEOFF
-                  "
-                  [class.dark:text-emerald-400]="
-                    item.commandID === MissionCommandID.TAKEOFF
-                  "
-                  [style.--icon-url]="
-                    'url(/assets/icons/material/' +
-                    commandIcon(item.commandID) +
-                    '.svg)'
-                  "
-                ></span>
-                <div class="min-w-0 flex-1">
-                  <p
-                    class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
-                  >
-                    {{ commandLabel(item.commandID) }}
-                  </p>
-                  <p class="mt-1 text-xs text-slate-500 dark:text-slate-400">
-                    {{ itemDescription(item) }}
-                  </p>
-                </div>
-                <span
-                  aria-hidden="true"
-                  class="material-icon text-base text-slate-400"
+                  class="material-icon text-lg"
                   style="
-                    --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                    --icon-url: url(&quot;/assets/icons/material/add.svg&quot;);
                   "
                 ></span>
-              </li>
-            } @empty {
-              <li class="text-sm text-slate-500 dark:text-slate-400">
-                La misión no contiene items.
-              </li>
-            }
-          </ol>
-        </section>
-      </app-floating-panel>
+                Añadir
+              </button>
+            </div>
+
+            <ol
+              cdkDropList
+              [cdkDropListData]="missionItems()"
+              cdkDropListLockAxis="y"
+              [cdkDropListSortPredicate]="itemSortPredicate"
+              (cdkDropListDropped)="
+                editorState.reorderItems(
+                  $event.previousIndex,
+                  $event.currentIndex
+                )
+              "
+              class="flex flex-col gap-2"
+              aria-label="Items"
+            >
+              @for (item of missionItems(); track item.seq) {
+                <li
+                  cdkDrag
+                  [cdkDragData]="item"
+                  [cdkDragDisabled]="!editorState.canReorderItem(item.seq)"
+                  [class.border-primary-500]="
+                    editorState.selectedItem()?.seq === item.seq
+                  "
+                  [class.ring-1]="editorState.selectedItem()?.seq === item.seq"
+                  [class.ring-primary-500]="
+                    editorState.selectedItem()?.seq === item.seq
+                  "
+                  class="flex items-center gap-3 rounded-xl border border-slate-200 bg-surface-light p-3 transition-colors dark:border-slate-700 dark:bg-surface-dark"
+                >
+                  <span
+                    cdkDragHandle
+                    [cdkDragHandleDisabled]="
+                      !editorState.canReorderItem(item.seq)
+                    "
+                    [title]="
+                      editorState.canReorderItem(item.seq)
+                        ? 'Arrastrar para reordenar'
+                        : 'Posición fija'
+                    "
+                    [class.cursor-grab]="editorState.canReorderItem(item.seq)"
+                    [class.active:cursor-grabbing]="
+                      editorState.canReorderItem(item.seq)
+                    "
+                    class="shrink-0 touch-none select-none text-sm font-semibold text-primary-900 dark:text-slate-100"
+                  >
+                    {{ item.seq + 1 }}
+                  </span>
+                  <button
+                    type="button"
+                    class="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary-500"
+                    [attr.aria-label]="
+                      'Seleccionar item ' +
+                      (item.seq + 1) +
+                      ': ' +
+                      commandLabel(item.commandID)
+                    "
+                    [attr.aria-pressed]="
+                      editorState.selectedItem()?.seq === item.seq
+                    "
+                    (click)="editorState.selectItem(item.seq)"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="material-icon"
+                      [class.text-rose-500]="
+                        item.commandID !== MissionCommandID.TAKEOFF
+                      "
+                      [class.text-emerald-600]="
+                        item.commandID === MissionCommandID.TAKEOFF
+                      "
+                      [class.dark:text-emerald-400]="
+                        item.commandID === MissionCommandID.TAKEOFF
+                      "
+                      [style.--icon-url]="
+                        'url(/assets/icons/material/' +
+                        commandIcon(item.commandID) +
+                        '.svg)'
+                      "
+                    ></span>
+                    <div class="min-w-0 flex-1">
+                      <p
+                        class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
+                      >
+                        {{ commandLabel(item.commandID) }}
+                      </p>
+                      <p
+                        class="mt-1 text-xs text-slate-500 dark:text-slate-400"
+                      >
+                        {{ itemDescription(item) }}
+                      </p>
+                    </div>
+                  </button>
+                  <button
+                    type="button"
+                    class="app-icon-button"
+                    [attr.aria-label]="'Acciones del item ' + (item.seq + 1)"
+                    title="Acciones del item"
+                    (click)="itemActionsRequested.emit(item)"
+                  >
+                    <span
+                      aria-hidden="true"
+                      class="material-icon text-base text-slate-400"
+                      style="
+                        --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                      "
+                    ></span>
+                  </button>
+                </li>
+              } @empty {
+                <li class="text-sm text-slate-500 dark:text-slate-400">
+                  La misión no contiene items.
+                </li>
+              }
+            </ol>
+          </section>
+        </app-floating-panel>
+      }
     </div>
   </div>
 </main>
@@ -264,5 +328,19 @@
         </button>
       </section>
     </div>
+  </app-dialog>
+}
+
+@if (!editorState.mission()) {
+  <app-dialog
+    title="Nueva misión"
+    description="Selecciona una plantilla para comenzar"
+    [size]="creationDialogSize()"
+    (closed)="cancelCreation()"
+  >
+    <app-mission-creation-stepper
+      (stepChanged)="creationStep.set($event)"
+      (canceled)="cancelCreation()"
+    />
   </app-dialog>
 }

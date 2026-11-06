@@ -1,14 +1,17 @@
+import { CdkDrag } from "@angular/cdk/drag-drop";
 import { Component, input, output } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { By } from "@angular/platform-browser";
-import { provideRouter } from "@angular/router";
-import { beforeEach, describe, expect, it } from "vitest";
+import { provideRouter, Router } from "@angular/router";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
 import { MapMissionItem } from "../../services/map-service/map-models";
 import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
+import { MissionItem } from "../../services/mission-service/mission-models";
 import { MissionService } from "../../services/mission-service/mission-service";
+import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
 import { MissionMap } from "../mission-map/mission-map";
 import { Coordinate } from "../mission-map/mission-map.models";
 
@@ -53,6 +56,9 @@ describe("MissionEditor", () => {
 
   it("should create", () => {
     expect(component).toBeTruthy();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector("[role='dialog']"),
+    ).toBeNull();
     expect(component.itemsMinimized()).toBe(false);
     expect(component.configurationMinimized()).toBe(true);
     expect(component.elementsMinimized()).toBe(true);
@@ -280,4 +286,189 @@ describe("MissionEditor", () => {
     expect(map.selectedItemSeq()).toBe(item.seq);
     expect(map.path()).toBe(route);
   });
+
+  it("reorders the mission, list, markers and route on drop while preserving draft settings", async () => {
+    const state = TestBed.inject(MissionEditorState);
+    const element = fixture.nativeElement as HTMLElement;
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    const originalItems = [...state.mission()!.items];
+    const originalPath = [...map.path()];
+    state.selectItem(2);
+    element
+      .querySelector<HTMLButtonElement>(
+        'button[aria-controls="mission-configuration-panel"]',
+      )!
+      .click();
+    await fixture.whenStable();
+    const width = element.querySelector<HTMLInputElement>("#survey-width")!;
+    width.value = "";
+    width.dispatchEvent(new Event("input"));
+    const name = element.querySelector<HTMLInputElement>("#mission-name")!;
+    name.value = "Nombre en edición";
+    name.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+
+    fixture.debugElement
+      .query(By.css("ol[aria-label='Items']"))
+      .triggerEventHandler("cdkDropListDropped", {
+        previousIndex: 2,
+        currentIndex: 4,
+      });
+    await fixture.whenStable();
+
+    expect(
+      state
+        .mission()!
+        .items.slice(0, 5)
+        .map((item) => item.params),
+    ).toEqual([0, 1, 3, 4, 2].map((index) => originalItems[index].params));
+    const rows = element.querySelectorAll("ol[aria-label='Items'] li");
+    expect(rows[4].querySelector("span")?.textContent?.trim()).toBe("5");
+    expect(rows[4].classList.contains("cdk-drag")).toBe(true);
+    expect(map.path()).toEqual([
+      originalPath[0],
+      originalPath[2],
+      originalPath[3],
+      originalPath[1],
+      ...originalPath.slice(4),
+    ]);
+    expect(map.items()[3]).toMatchObject({
+      seq: 4,
+      number: 5,
+      latitude: originalPath[1].latitude,
+      longitude: originalPath[1].longitude,
+    });
+    expect(map.selectedItemSeq()).toBe(4);
+    expect(width.value).toBe("");
+    expect(name.value).toBe("Nombre en edición");
+    expect(fixture.componentInstance.surveyParams()).toBeUndefined();
+  });
+
+  it("separates selection, item actions and dragging while locking takeoff and RTL", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const rows = element.querySelectorAll("ol[aria-label='Items'] li");
+    const state = TestBed.inject(MissionEditorState);
+    const actions = vi.fn();
+    fixture.componentInstance.itemActionsRequested.subscribe(actions);
+    expect(rows[0].classList.contains("cdk-drag-disabled")).toBe(true);
+    expect(rows[rows.length - 1].classList.contains("cdk-drag-disabled")).toBe(
+      true,
+    );
+    expect(rows[2].classList.contains("cdk-drag-disabled")).toBe(false);
+    rows[2].querySelector<HTMLButtonElement>("button[aria-pressed]")!.click();
+    await fixture.whenStable();
+    expect(state.selectedItem()?.seq).toBe(2);
+    expect(
+      rows[2]
+        .querySelector("button[aria-pressed]")
+        ?.getAttribute("aria-pressed"),
+    ).toBe("true");
+    rows[3]
+      .querySelector<HTMLButtonElement>('button[title="Acciones del item"]')!
+      .click();
+    await fixture.whenStable();
+    expect(actions).toHaveBeenCalledWith(state.mission()!.items[3]);
+    expect(state.selectedItem()?.seq).toBe(2);
+    expect(
+      fixture.componentInstance.itemSortPredicate(0, {
+        data: state.mission()!.items[2],
+      } as CdkDrag<MissionItem>),
+    ).toBe(false);
+    expect(
+      fixture.componentInstance.itemSortPredicate(rows.length - 1, {
+        data: state.mission()!.items[2],
+      } as CdkDrag<MissionItem>),
+    ).toBe(false);
+    expect(
+      fixture.componentInstance.itemSortPredicate(3, {
+        data: state.mission()!.items[2],
+      } as CdkDrag<MissionItem>),
+    ).toBe(true);
+  });
+});
+
+describe("MissionEditor without a mission", () => {
+  let fixture: ComponentFixture<MissionEditor>;
+
+  beforeEach(async () => {
+    await TestBed.configureTestingModule({
+      imports: [MissionEditor],
+      providers: [provideRouter([])],
+    })
+      .overrideComponent(MissionEditor, {
+        remove: { imports: [MissionMap] },
+        add: { imports: [MissionMapStub] },
+      })
+      .overrideComponent(MissionValidationStep, {
+        remove: { imports: [MissionMap] },
+        add: { imports: [MissionMapStub] },
+      })
+      .compileComponents();
+    fixture = TestBed.createComponent(MissionEditor);
+    await fixture.whenStable();
+  });
+
+  it("opens creation over the inactive editor and loads the generated mission on Editar", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    expect(
+      element.querySelector<HTMLElement>("main")?.hasAttribute("inert"),
+    ).toBe(true);
+    expect(element.querySelector("app-floating-panel")).toBeNull();
+    expect(element.querySelector("[role='dialog']")?.textContent).toContain(
+      "Nueva misión",
+    );
+    const click = async (text: string): Promise<void> => {
+      const button = Array.from(
+        element.querySelectorAll<HTMLButtonElement>("[role='dialog'] button"),
+      ).find((button) => button.textContent?.trim().includes(text));
+      if (!button) throw new Error(`Missing creation button: ${text}`);
+      button.click();
+      await fixture.whenStable();
+    };
+    await click("Survey rectangular");
+    await click("Siguiente");
+    await click("Rellenar ejemplo");
+    await click("Siguiente");
+    expect(element.querySelectorAll("#mission-name")).toHaveLength(0);
+    await click("Editar");
+    expect(element.querySelector("[role='dialog']")).toBeNull();
+    expect(
+      element.querySelector<HTMLElement>("main")?.hasAttribute("inert"),
+    ).toBe(false);
+    expect(TestBed.inject(MissionEditorState).params()).toEqual(
+      RECTANGULAR_MISSION_SEED,
+    );
+    expect(
+      element.querySelector<HTMLInputElement>("#mission-name")?.value,
+    ).toBe(RECTANGULAR_MISSION_SEED.name);
+    expect(fixture.componentInstance.mapService.path().length).toBeGreaterThan(
+      0,
+    );
+    expect(element.querySelectorAll("ol[aria-label='Items'] li").length).toBe(
+      TestBed.inject(MissionEditorState).mission()?.items.length,
+    );
+  });
+
+  it.each(["Cancelar", "Cerrar"])(
+    "returns to the list with %s without creating a mission",
+    async (label) => {
+      const navigate = vi
+        .spyOn(TestBed.inject(Router), "navigateByUrl")
+        .mockResolvedValue(true);
+      const element = fixture.nativeElement as HTMLElement;
+      const button = Array.from(
+        element.querySelectorAll<HTMLButtonElement>("[role='dialog'] button"),
+      ).find(
+        (button) =>
+          button.textContent?.trim() === label ||
+          button.getAttribute("aria-label") === label,
+      );
+      expect(button).toBeDefined();
+      button!.click();
+      await fixture.whenStable();
+      expect(navigate).toHaveBeenCalledWith("/mission-list");
+      expect(TestBed.inject(MissionEditorState).mission()).toBeUndefined();
+    },
+  );
 });
