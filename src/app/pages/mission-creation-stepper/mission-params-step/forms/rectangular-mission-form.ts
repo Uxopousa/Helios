@@ -7,87 +7,167 @@ import {
   Validators,
 } from "@angular/forms";
 
+import { RectangularSurveyParams } from "../../../../services/mission-service/mission-models";
+
+const MIN_POSITIVE_VALUE = Number.MIN_VALUE;
+const MAX_FINITE_VALUE = Number.MAX_VALUE;
+const MAX_LATITUDE = 90;
+const MAX_LONGITUDE = 180;
+const MIN_ORIENTATION = 0;
+const FULL_ROTATION = 360;
+
+function numberControl(
+  min: number,
+  max: number,
+): FormControl<number | undefined> {
+  return new FormControl<number | undefined>(undefined, {
+    nonNullable: true,
+    validators: [
+      (control) => Validators.required(control),
+      Validators.min(min),
+      Validators.max(max),
+    ],
+  });
+}
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
 @Component({
   selector: "app-rectangular-mission-form",
   imports: [ReactiveFormsModule],
   template: `
-    <div [formGroup]="form" class="grid grid-cols-2 gap-4">
-      <div class="flex flex-col gap-2">
-        <label for="width">Ancho (metros)</label>
-        <input
-          id="width"
-          type="number"
-          min="1"
-          formControlName="width"
-          class="rounded-lg border px-4 py-2"
-        />
-      </div>
-
-      <div class="flex flex-col gap-2">
-        <label for="height">Alto (metros)</label>
-        <input
-          id="height"
-          type="number"
-          min="1"
-          formControlName="height"
-          class="rounded-lg border px-4 py-2"
-        />
-      </div>
+    <div [formGroup]="form" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      @for (field of fields; track field.name) {
+        <div class="flex flex-col gap-2">
+          <label [for]="'survey-' + field.name">{{ field.label }}</label>
+          <input
+            [id]="'survey-' + field.name"
+            type="number"
+            step="any"
+            [formControlName]="field.name"
+            [min]="field.min"
+            [max]="field.max"
+            class="rounded-lg border px-4 py-2"
+          />
+        </div>
+      }
     </div>
   `,
 })
 export class RectangularMissionForm implements OnInit {
-  readonly initialDimensions = input<
-    { width: number; height: number } | undefined
-  >(undefined);
-
-  readonly dimensionsChanged = output<
-    { width: number; height: number } | undefined
-  >();
+  readonly initialParams = input<RectangularSurveyParams | undefined>(
+    undefined,
+  );
+  readonly paramsChanged = output<RectangularSurveyParams | undefined>();
 
   readonly form = new FormGroup({
-    width: new FormControl<number | undefined>(undefined, {
-      nonNullable: true,
-      validators: [
-        (control) => Validators.required(control),
-        Validators.min(1),
-      ],
-    }),
-
-    height: new FormControl<number | undefined>(undefined, {
-      nonNullable: true,
-      validators: [
-        (control) => Validators.required(control),
-        Validators.min(1),
-      ],
-    }),
+    width: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
+    length: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
+    latitude: numberControl(-MAX_LATITUDE, MAX_LATITUDE),
+    longitude: numberControl(-MAX_LONGITUDE, MAX_LONGITUDE),
+    orientation: numberControl(MIN_ORIENTATION, FULL_ROTATION),
+    altitude: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
+    spacing: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
+    speed: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
   });
+
+  protected readonly fields: {
+    name: keyof RectangularSurveyParams;
+    label: string;
+    min: number;
+    max: number;
+  }[] = [
+    {
+      name: "width",
+      label: "Ancho (m)",
+      min: 0,
+      max: MAX_FINITE_VALUE,
+    },
+    {
+      name: "length",
+      label: "Largo (m)",
+      min: 0,
+      max: MAX_FINITE_VALUE,
+    },
+    {
+      name: "latitude",
+      label: "Latitud del centro (°)",
+      min: -MAX_LATITUDE,
+      max: MAX_LATITUDE,
+    },
+    {
+      name: "longitude",
+      label: "Longitud del centro (°)",
+      min: -MAX_LONGITUDE,
+      max: MAX_LONGITUDE,
+    },
+    {
+      name: "orientation",
+      label: "Orientación (°)",
+      min: MIN_ORIENTATION,
+      max: FULL_ROTATION,
+    },
+    {
+      name: "altitude",
+      label: "Altitud relativa al origen (m)",
+      min: 0,
+      max: MAX_FINITE_VALUE,
+    },
+    {
+      name: "spacing",
+      label: "Separación entre pasadas (m)",
+      min: 0,
+      max: MAX_FINITE_VALUE,
+    },
+    {
+      name: "speed",
+      label: "Velocidad (m/s)",
+      min: 0,
+      max: MAX_FINITE_VALUE,
+    },
+  ];
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
-      const { width, height } = this.form.getRawValue();
-
-      this.dimensionsChanged.emit(
+      const {
+        width,
+        length,
+        latitude,
+        longitude,
+        orientation,
+        altitude,
+        spacing,
+        speed,
+      } = this.form.getRawValue();
+      this.paramsChanged.emit(
         this.form.valid &&
-          width !== undefined &&
-          height !== undefined &&
-          Number.isFinite(width) &&
-          Number.isFinite(height)
-          ? { width, height }
+          isFiniteNumber(width) &&
+          isFiniteNumber(length) &&
+          isFiniteNumber(latitude) &&
+          isFiniteNumber(longitude) &&
+          isFiniteNumber(orientation) &&
+          isFiniteNumber(altitude) &&
+          isFiniteNumber(spacing) &&
+          isFiniteNumber(speed)
+          ? {
+              width,
+              length,
+              latitude,
+              longitude,
+              orientation,
+              altitude,
+              spacing,
+              speed,
+            }
           : undefined,
       );
     });
   }
-  ngOnInit(): void {
-    const dimensions = this.initialDimensions();
 
-    if (!dimensions) return;
-    this.form.setValue(
-      {
-        width: dimensions?.width,
-        height: dimensions?.height,
-      },
-      { emitEvent: false },
-    );
+  ngOnInit(): void {
+    const params = this.initialParams();
+    if (params) this.form.patchValue(params, { emitEvent: false });
   }
 }

@@ -1,0 +1,5 @@
+app-mission-map {
+  --mission-map-min-height: 0;
+
+  height: clamp(10rem, calc(90dvh - 24rem), 32rem);
+}

@@ -4,6 +4,11 @@
   [buttons]="buttons()"
   (buttonClicked)="onButtonClicked($event)"
 >
+  @if (creationError(); as message) {
+    <p role="alert" class="mb-4 text-center text-red-600 dark:text-red-400">
+      {{ message }}
+    </p>
+  }
   @switch (currentStep()) {
     @case (MissionStep.TYPE) {
       <app-mission-type-step

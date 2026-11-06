@@ -3,6 +3,8 @@ import {
   isIntegerInRange,
 } from "../../../core/validation/code-validation";
 import {
+  DEFAULT_SYSTEM_ID,
+  DEFAULT_COMPONENT_ID,
   MAVLINK_ID_MIN,
   MAVLINK_ID_MAX,
   MISSION_COMMAND_PARAM_COUNT,
@@ -30,8 +32,8 @@ export interface IMissionCommand extends MissionItem {
 
 export abstract class MissionCommand implements IMissionCommand {
   seq = MISSION_SEQUENCE_START;
-  systemID = MAVLINK_ID_MIN;
-  componentID = MAVLINK_ID_MIN;
+  systemID = DEFAULT_SYSTEM_ID;
+  componentID = DEFAULT_COMPONENT_ID;
   params: MissionCommandParams = {
     "1": DEFAULT_PARAM_VALUE,
     "2": DEFAULT_PARAM_VALUE,
