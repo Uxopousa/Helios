@@ -1,9 +1,18 @@
+import { Component, input } from "@angular/core";
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { beforeEach, describe, expect, it } from "vitest";
 
 import { MapService } from "../../../services/map-service/map-service";
+import { MissionMap } from "../../mission-map/mission-map";
+import { Coordinate } from "../../mission-map/mission-map.models";
 
 import { MissionValidationStep } from "./mission-validation-step";
+
+@Component({ selector: "app-mission-map", template: "" })
+class MissionMapStub {
+  readonly path = input<readonly Coordinate[]>([]);
+  readonly area = input<readonly Coordinate[]>([]);
+}
 
 describe("MissionValidationStep", () => {
   let component: MissionValidationStep;
@@ -13,7 +22,12 @@ describe("MissionValidationStep", () => {
     await TestBed.configureTestingModule({
       imports: [MissionValidationStep],
       providers: [MapService],
-    }).compileComponents();
+    })
+      .overrideComponent(MissionValidationStep, {
+        remove: { imports: [MissionMap] },
+        add: { imports: [MissionMapStub] },
+      })
+      .compileComponents();
 
     fixture = TestBed.createComponent(MissionValidationStep);
     fixture.componentRef.setInput("params", {
