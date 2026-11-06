@@ -215,3 +215,7 @@ tags
 # Vitest and Playwright
 /.vitest-attachments/
 __screenshots__/
+# Local mise overrides and generated build metadata
+/mise.local.toml
+/src/environments/app-info.generated.ts
+/junit.xml

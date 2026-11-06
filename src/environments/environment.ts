@@ -1,4 +1,5 @@
 import { isDevMode } from "@angular/core";
+
 import { appInfo } from "./app-info.generated";
 
 export const environment = {

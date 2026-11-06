@@ -15,8 +15,6 @@ export default defineConfig([
     ignores: [
       ".vscode/",
       ".editorconfig",
-      ".config/mise/",
-      ".devkit/",
       ".envrc*",
       ".git/",
       ".gitignore",
@@ -28,6 +26,7 @@ export default defineConfig([
       "tsconfig.*.json",
       ".prettierrc*",
       "coverage/",
+      "src/environments/app-info.generated.ts",
     ],
   },
 

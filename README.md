@@ -52,49 +52,49 @@ welcome section with your own content and add routes in `src/app/app.routes.ts`.
 
 ## Development
 
-This project has rules for native and containerized execution using mise:
-
-### Test
-
-Check code correctness with:
+The project uses mise directly to pin Node.js and run repository-owned tasks.
+Dependencies are available from the public npm registry.
 
 ```shell
-mise lint
+mise install
+mise run dependencies
+mise run dev
 ```
 
-Run tests with:
+Application commands are also available as npm scripts. Pass arguments through
+with `mise run dev -- --host 0.0.0.0`.
 
-```shell
-mise test
-```
+| Task                      | Purpose                                           |
+| ------------------------- | ------------------------------------------------- |
+| `mise run lint`           | Check TypeScript, templates, and styles           |
+| `mise run test`           | Run unit tests once                               |
+| `mise run coverage`       | Generate text, HTML, and LCOV coverage            |
+| `mise run build`          | Build production static files in `dist/`          |
+| `mise run container`      | Build the app and serve it in Docker on port 8080 |
+| `mise run container:lint` | Lint the Containerfile with Hadolint              |
 
-Generate code coverage report with:
+Use `PORT=9090 mise run container` to change the published port.
+Local mise overrides belong in ignored `mise.local.toml`.
 
-```shell
-mise coverage
-```
+### Build metadata
 
-### Build
+`scripts/generate-app-info.mjs` generates the name and version from
+`package.json`, and the commit from `CI_COMMIT_SHORT_SHA`, `CI_COMMIT_SHA`, or
+local Git (falling back to `dev` when Git is unavailable). Installation and the
+npm start, build, and test scripts generate this ignored TypeScript module.
+When invoking Angular directly after changing the version or commit, run
+`npm run metadata` first.
 
-Build the web static files:
+### Container deployment
 
-```shell
-mise build
-```
+The container uses the official Nginx image and repository-owned configuration
+in `release/oci/etc/nginx/`. It supports SPA routes, immutable caching for hashed
+assets, and revalidation of runtime configuration. Set `LISTEN_ADDRESS` and
+`LISTEN_PORT` to change its listener (default `0.0.0.0:8080`).
 
-### Execute
-
-Run natively using Angular dev server:
-
-```shell
-mise run
-```
-
-Run using release container image (requires to build first):
-
-```shell
-mise container
-```
+Mount deployment configuration at
+`/usr/share/nginx/html/assets/config/static.json`. The image serves this file
+directly; it does not fetch configuration from external services.
 
 ## Future integration with Helios Web
 

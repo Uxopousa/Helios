@@ -4,11 +4,8 @@
 # Editorconfig
 .editorconfig
 
-# Mise files
-.config/mise/
-
-# Devkit files
-.devkit/
+# Local environment files
+mise.local.toml
 .envrc*
 
 
