@@ -1,0 +1,27 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.floating-panel {
+  padding: 1rem;
+  border: 1px solid rgb(255 255 255 / 60%);
+  border-radius: 1rem;
+
+  background: rgb(255 255 255 / 75%);
+  backdrop-filter: blur(16px);
+  box-shadow: 0 8px 32px rgb(15 23 42 / 20%);
+}
+
+:host-context(.dark) .floating-panel {
+  border-color: rgb(148 163 184 / 25%);
+  background: rgb(15 23 42 / 75%);
+}
+
+@media (width <= 640px) {
+  .floating-panel {
+    padding: 0.75rem;
+  }
+}

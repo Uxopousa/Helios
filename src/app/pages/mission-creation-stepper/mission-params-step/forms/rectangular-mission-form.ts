@@ -40,8 +40,12 @@ function isFiniteNumber(value: unknown): value is number {
   template: `
     <div [formGroup]="form" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
       @for (field of fields; track field.name) {
-        <div class="flex flex-col gap-2">
-          <label [for]="'survey-' + field.name">{{ field.label }}</label>
+        <div class="grid min-w-0 grid-rows-[1fr_auto] gap-2">
+          <label
+            [for]="'survey-' + field.name"
+            class="text-sm font-medium text-slate-700 dark:text-slate-300"
+            >{{ field.label }}</label
+          >
           <input
             [id]="'survey-' + field.name"
             type="number"
@@ -49,7 +53,7 @@ function isFiniteNumber(value: unknown): value is number {
             [formControlName]="field.name"
             [min]="field.min"
             [max]="field.max"
-            class="rounded-lg border px-4 py-2"
+            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
           />
         </div>
       }

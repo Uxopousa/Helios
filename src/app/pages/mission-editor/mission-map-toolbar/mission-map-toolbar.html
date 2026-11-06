@@ -6,6 +6,10 @@
   <button
     type="button"
     class="map-tool-button map-tool-primary"
+    #elementsButton
+    [attr.aria-expanded]="elementsExpanded()"
+    aria-controls="mission-elements-panel"
+    (click)="elementsToggled.emit()"
     title="Añadir elemento"
     aria-label="Añadir elemento"
   >
@@ -54,6 +58,26 @@
         d="M4 7H20M10 11V17M14 11V17M6 7L7 20H17L18 7M9 7V4H15V7"
         stroke="currentColor"
         stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </button>
+  <button
+    type="button"
+    class="map-tool-button"
+    #configurationButton
+    [attr.aria-expanded]="configurationExpanded()"
+    aria-controls="mission-configuration-panel"
+    (click)="configurationToggled.emit()"
+    title="Configurar misión"
+    aria-label="Configurar misión"
+  >
+    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 7h16M4 17h16M8 4v6M16 14v6"
+        stroke="currentColor"
+        stroke-width="1.8"
         stroke-linecap="round"
         stroke-linejoin="round"
       />
