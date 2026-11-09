@@ -33,6 +33,10 @@
             [area]="mapService.area()"
             [items]="mapService.items()"
             [isEditable]="true"
+            [allowPointInsertion]="addingWaypoint()"
+            (positionSelected)="
+              addingWaypoint() && editorState.addWaypoint($event)
+            "
             [selectedItemSeq]="editorState.selectedItem()?.seq"
             (itemSelected)="editorState.selectItem($event)"
           ></app-mission-map>

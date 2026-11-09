@@ -68,6 +68,8 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   readonly items = input<readonly MapMissionItem[]>([]);
   readonly selectedItemSeq = input<number>();
   readonly itemSelected = output<number>();
+  readonly allowPointInsertion = input(false);
+  readonly positionSelected = output<Coordinate>();
 
   readonly path = input<readonly Coordinate[]>([]);
 
@@ -97,6 +99,17 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       "bottom-right",
     );
 
+    this.updateCursor();
+    this.map.on("click", (event) => {
+      if (!this.isEditable() || !this.allowPointInsertion()) return;
+      const target = event.originalEvent.target;
+      if (target instanceof Element && target.closest(".maplibregl-marker"))
+        return;
+      this.positionSelected.emit({
+        latitude: event.lngLat.lat,
+        longitude: event.lngLat.wrap().lng,
+      });
+    });
     this.renderMarkers();
 
     this.map.on("load", () => {
@@ -114,6 +127,8 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   ngOnChanges(changes: SimpleChanges): void {
+    if (changes["allowPointInsertion"] || changes["isEditable"])
+      this.updateCursor();
     if (changes["path"] || changes["area"]) {
       this.map
         ?.getSource<GeoJSONSource>("mission")
@@ -134,6 +149,12 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
     this.resizeObserver = undefined;
     this.map = undefined;
+  }
+
+  private updateCursor(): void {
+    if (this.map)
+      this.map.getCanvas().style.cursor =
+        this.isEditable() && this.allowPointInsertion() ? "crosshair" : "";
   }
 
   private clearMarkers(): void {
@@ -305,7 +326,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   }
   private fitToPath(): void {
     const path = this.path();
-    if (!this.map || path.length === 0) return;
+    if (!this.map || path.length === 0 || this.allowPointInsertion()) return;
 
     const bounds = new LngLatBounds();
 

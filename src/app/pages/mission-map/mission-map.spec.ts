@@ -9,12 +9,15 @@ const mapCalls = vi.hoisted(() => ({
   fitBounds: vi.fn(),
   remove: vi.fn(),
   positions: [] as number[][],
+  on: vi.fn(),
+  canvas: { style: { cursor: "" } },
 }));
 
 vi.mock("maplibre-gl", () => ({
   Map: class {
     addControl = vi.fn();
-    on = vi.fn();
+    on = mapCalls.on;
+    getCanvas = vi.fn(() => mapCalls.canvas);
     getSource = vi.fn(() => undefined);
     fitBounds = mapCalls.fitBounds;
     remove = mapCalls.remove;
@@ -98,6 +101,39 @@ describe("MissionMap markers", () => {
   afterEach(() => {
     fixture.destroy();
     vi.unstubAllGlobals();
+  });
+
+  it("emits map positions only while adding and ignores marker clicks", async () => {
+    fixture.componentRef.setInput("isEditable", true);
+    const selected = vi.fn();
+    fixture.componentInstance.positionSelected.subscribe(selected);
+    await fixture.whenStable();
+    const click = mapCalls.on.mock.calls.find(
+      ([name]) => name === "click",
+    )![1] as (event: unknown) => void;
+    const event = {
+      originalEvent: { target: fixture.nativeElement as HTMLElement },
+      lngLat: { lat: 42.5, wrap: () => ({ lng: -1.5 }) },
+    };
+    click(event);
+    expect(selected).not.toHaveBeenCalled();
+    fixture.componentRef.setInput("allowPointInsertion", true);
+    await fixture.whenStable();
+    expect(mapCalls.canvas.style.cursor).toBe("crosshair");
+    click(event);
+    expect(selected).toHaveBeenCalledExactlyOnceWith({
+      latitude: 42.5,
+      longitude: -1.5,
+    });
+    const marker = document.createElement("div");
+    marker.className = "maplibregl-marker";
+    click({ ...event, originalEvent: { target: marker } });
+    expect(selected).toHaveBeenCalledTimes(1);
+    fixture.componentRef.setInput("isEditable", false);
+    await fixture.whenStable();
+    click(event);
+    expect(selected).toHaveBeenCalledTimes(1);
+    expect(mapCalls.canvas.style.cursor).toBe("");
   });
 
   it("keeps coincident items individually selectable at their actual coordinates", async () => {

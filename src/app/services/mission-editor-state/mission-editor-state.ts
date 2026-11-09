@@ -1,10 +1,13 @@
-import { computed, Injectable, signal } from "@angular/core";
+import { computed, inject, Injectable, signal } from "@angular/core";
 
 import {
+  GeoCoordinate,
   Mission,
   MissionCommandID,
+  MISSION_SEQUENCE_MAX,
   MissionParams,
 } from "../mission-service/mission-models";
+import { MissionService } from "../mission-service/mission-service";
 
 interface EditingSession {
   mission: Mission;
@@ -23,6 +26,7 @@ export class MissionEditorState {
     );
   });
 
+  private readonly missionService = inject(MissionService);
   private readonly session = signal<EditingSession | undefined>(undefined);
 
   startEditing(mission: Mission, params: MissionParams): void {
@@ -38,6 +42,55 @@ export class MissionEditorState {
         ? seq
         : undefined;
       return { ...session, selectedItemSeq };
+    });
+  }
+
+  addWaypoint(position: Pick<GeoCoordinate, "latitude" | "longitude">): void {
+    this.session.update((session) => {
+      if (!session) return session;
+      const original = session.mission.items;
+      const rtlIndex = original.findIndex(
+        (item) => item.commandID === MissionCommandID.RTL,
+      );
+      if (
+        rtlIndex < 1 ||
+        original.length > MISSION_SEQUENCE_MAX ||
+        original[0].commandID !== MissionCommandID.TAKEOFF
+      )
+        return session;
+
+      const altitude =
+        session.params.type === "rectangular"
+          ? session.params.altitude
+          : original[rtlIndex - 1].params["7"];
+      const waypoint = {
+        seq: rtlIndex,
+        systemID: original[0].systemID,
+        componentID: original[0].componentID,
+        commandID: MissionCommandID.WAYPOINT,
+        params: {
+          "1": 0,
+          "2": 0,
+          "3": 0,
+          "4": 0,
+          "5": position.latitude,
+          "6": position.longitude,
+          "7": altitude,
+        },
+      };
+      if (!this.missionService.buildMissionItem(waypoint)) return session;
+      const items = [...original];
+      items.splice(rtlIndex, 0, waypoint);
+      return {
+        ...session,
+        mission: {
+          ...session.mission,
+          items: items.map((item, seq) =>
+            item.seq === seq ? item : { ...item, seq },
+          ),
+        },
+        selectedItemSeq: rtlIndex,
+      };
     });
   }
 

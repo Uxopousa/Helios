@@ -48,6 +48,7 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
   templateUrl: "./mission-editor.html",
   styleUrl: "./mission-editor.scss",
   providers: [MapService],
+  host: { "(document:keydown.escape)": "elementsMinimized.set(true)" },
 })
 export class MissionEditor {
   readonly itemActionsRequested = output<MissionItem>();
@@ -61,6 +62,12 @@ export class MissionEditor {
   readonly elementsMinimized = signal(true);
   readonly selectedCommand = signal<MissionCommandID>(
     MissionCommandID.WAYPOINT,
+  );
+  readonly addingWaypoint = computed(
+    () =>
+      !!this.editorState.mission() &&
+      !this.elementsMinimized() &&
+      this.selectedCommand() === MissionCommandID.WAYPOINT,
   );
   readonly availableCommands = [
     { id: MissionCommandID.WAYPOINT, label: "Waypoint" },

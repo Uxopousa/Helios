@@ -9,7 +9,10 @@ import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
 import { MapMissionItem } from "../../services/map-service/map-models";
 import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
-import { MissionItem } from "../../services/mission-service/mission-models";
+import {
+  MissionCommandID,
+  MissionItem,
+} from "../../services/mission-service/mission-models";
 import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
 import { MissionMap } from "../mission-map/mission-map";
@@ -22,6 +25,8 @@ class MissionMapStub {
   readonly items = input<readonly MapMissionItem[]>([]);
   readonly selectedItemSeq = input<number>();
   readonly isEditable = input(false);
+  readonly allowPointInsertion = input(false);
+  readonly positionSelected = output<Coordinate>();
   readonly itemSelected = output<number>();
   readonly path = input<readonly Coordinate[]>([]);
   readonly area = input<readonly Coordinate[]>([]);
@@ -52,6 +57,41 @@ describe("MissionEditor", () => {
     fixture = TestBed.createComponent(MissionEditor);
     component = fixture.componentInstance;
     await fixture.whenStable();
+  });
+
+  it("adds waypoints only in insertion mode and updates the list and map", async () => {
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    const state = component.editorState;
+    const initial = state.mission()!;
+    const position = { latitude: 42.5, longitude: -1.5 };
+    map.positionSelected.emit(position);
+    expect(state.mission()).toBe(initial);
+    component.elementsMinimized.set(false);
+    await fixture.whenStable();
+    expect(map.allowPointInsertion()).toBe(true);
+    map.positionSelected.emit(position);
+    await fixture.whenStable();
+    const item = state.selectedItem()!;
+    expect(item.commandID).toBe(MissionCommandID.WAYPOINT);
+    expect(map.items().find((marker) => marker.seq === item.seq)).toMatchObject(
+      position,
+    );
+    expect(map.path()).toContainEqual(expect.objectContaining(position));
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelectorAll(
+        "ol[aria-label='Items'] li",
+      ),
+    ).toHaveLength(initial.items.length + 1);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await fixture.whenStable();
+    expect(map.allowPointInsertion()).toBe(false);
+    map.positionSelected.emit(position);
+    expect(state.mission()!.items).toHaveLength(initial.items.length + 1);
+    component.elementsMinimized.set(false);
+    component.selectedCommand.set(MissionCommandID.LAND);
+    await fixture.whenStable();
+    expect(map.allowPointInsertion()).toBe(false);
   });
 
   it("should create", () => {

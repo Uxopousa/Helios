@@ -2,11 +2,43 @@ import { TestBed } from "@angular/core/testing";
 import { describe, expect, it } from "vitest";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
+import { MissionCommandID } from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
 import { MissionEditorState } from "./mission-editor-state";
 
 describe("MissionEditorState", () => {
+  it("inserts validated waypoints before RTL without changing the previous mission", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const position = { latitude: 42.5, longitude: -1.5 };
+    state.addWaypoint(position);
+    expect(state.mission()).toBeUndefined();
+    const mission = TestBed.inject(MissionService).createRectangularMission(
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.startEditing(mission, RECTANGULAR_MISSION_SEED);
+    const previous = state.mission()!;
+    state.addWaypoint(position);
+    state.addWaypoint({ latitude: 42.6, longitude: -1.6 });
+    const items = state.mission()!.items;
+    expect(previous).toEqual(mission);
+    expect(items).toHaveLength(previous.items.length + 2);
+    expect(items[0]).toEqual(previous.items[0]);
+    expect(items.at(-1)!.commandID).toBe(MissionCommandID.RTL);
+    expect(items.at(-3)).toMatchObject({
+      commandID: MissionCommandID.WAYPOINT,
+      systemID: previous.items[0].systemID,
+      componentID: previous.items[0].componentID,
+      params: { "5": 42.5, "6": -1.5, "7": RECTANGULAR_MISSION_SEED.altitude },
+    });
+    expect(items.map((item) => item.seq)).toEqual(items.map((_, seq) => seq));
+    expect(state.selectedItem()).toBe(items.at(-2));
+    const valid = state.mission();
+    state.addWaypoint({ latitude: NaN, longitude: 0 });
+    state.addWaypoint({ latitude: 91, longitude: 0 });
+    expect(state.mission()).toBe(valid);
+  });
+
   it("starts empty and shares the editing session across consumers", () => {
     const state = TestBed.inject(MissionEditorState);
     expect(state.mission()).toBeUndefined();
