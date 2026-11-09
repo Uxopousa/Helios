@@ -64,7 +64,7 @@ describe("Waypoint form through the command factory", () => {
           unit: "°",
           min: -90,
           max: 90,
-          step: "any",
+          step: 0.00001,
         },
         {
           parameter: "6",
@@ -73,7 +73,7 @@ describe("Waypoint form through the command factory", () => {
           unit: "°",
           min: -180,
           max: 180,
-          step: "any",
+          step: 0.00001,
         },
         {
           parameter: "7",

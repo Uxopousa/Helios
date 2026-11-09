@@ -22,7 +22,7 @@ import {
 
 import { MapMissionItem } from "../../services/map-service/map-models";
 
-import { Coordinate } from "./mission-map.models";
+import { Coordinate, MissionItemPosition } from "./mission-map.models";
 
 const MAX_MAP_ZOOM = 18;
 
@@ -70,6 +70,8 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   readonly itemSelected = output<number>();
   readonly allowPointInsertion = input(false);
   readonly positionSelected = output<Coordinate>();
+  readonly allowItemDragging = input(false);
+  readonly itemMoved = output<MissionItemPosition>();
 
   readonly path = input<readonly Coordinate[]>([]);
 
@@ -79,6 +81,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   showItemsDetail = input<boolean>(false);
 
   private map?: MapLibreMap;
+  private preserveViewportOnUpdate = false;
   private readonly markers: Marker[] = [];
   private readonly markerElements = new Map<number, HTMLElement>();
   private resizeObserver?: ResizeObserver;
@@ -133,9 +136,14 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       this.map
         ?.getSource<GeoJSONSource>("mission")
         ?.setData(this.createMissionData());
-      this.fitToPath();
+      if (!this.preserveViewportOnUpdate) this.fitToPath();
+      this.preserveViewportOnUpdate = false;
     }
-    if (changes["items"] || changes["isEditable"]) {
+    if (
+      changes["items"] ||
+      changes["isEditable"] ||
+      changes["allowItemDragging"]
+    ) {
       this.renderMarkers();
     } else if (changes["selectedItemSeq"]) {
       this.updateMarkerSelection();
@@ -174,15 +182,22 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       groups.set(key, group);
     }
     for (const group of groups.values()) {
-      const element = document.createElement("div");
-      element.className = "flex items-center gap-1";
-      for (const item of group) {
+      for (const [index, item] of group.entries()) {
+        const element = document.createElement("div");
+        const draggable =
+          this.isEditable() &&
+          this.allowItemDragging() &&
+          item.kind === "waypoint";
         const control = document.createElement(
           this.isEditable() ? "button" : "span",
         );
         control.className =
           "app-btn app-btn-secondary gap-1 border-2 px-2 py-1 text-xs";
-        control.style.cursor = this.isEditable() ? "pointer" : "default";
+        control.style.cursor = draggable
+          ? "grab"
+          : this.isEditable()
+            ? "pointer"
+            : "default";
         const label = `${item.number}. ${item.label} · Altitud: ${item.altitude} m`;
         control.title = label;
         control.setAttribute("aria-label", label);
@@ -207,12 +222,33 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
         }
         element.append(control);
         this.markerElements.set(item.seq, control);
+        const marker = new Marker({
+          element,
+          anchor: "center",
+          offset: [(index - (group.length - 1) / 2) * 42, 0],
+          draggable,
+        })
+          .setLngLat([item.longitude, item.latitude])
+          .addTo(this.map);
+        if (draggable) {
+          marker.on("dragstart", () => {
+            control.style.cursor = "grabbing";
+            this.itemSelected.emit(item.seq);
+          });
+          marker.on("dragend", () => {
+            control.style.cursor = "grab";
+            const position = marker.getLngLat().wrap();
+            this.preserveViewportOnUpdate =
+              position.lat !== item.latitude || position.lng !== item.longitude;
+            this.itemMoved.emit({
+              seq: item.seq,
+              latitude: position.lat,
+              longitude: position.lng,
+            });
+          });
+        }
+        this.markers.push(marker);
       }
-      this.markers.push(
-        new Marker({ element, anchor: "center" })
-          .setLngLat([group[0].longitude, group[0].latitude])
-          .addTo(this.map),
-      );
     }
     this.updateMarkerSelection();
   }
@@ -276,7 +312,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       filter: ["==", ["geometry-type"], "Polygon"],
       paint: {
         "fill-color": "#198EC8",
-        "fill-opacity": 0.15,
+        "fill-opacity": 0.35,
       },
     });
 

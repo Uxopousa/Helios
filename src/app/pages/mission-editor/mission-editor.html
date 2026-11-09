@@ -1,5 +1,5 @@
 <main
-  [attr.inert]="editorState.mission() ? null : ''"
+  [attr.inert]="editorState.mission() && !pendingDeletion() ? null : ''"
   class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
 >
   <div class="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
@@ -38,12 +38,23 @@
               addingWaypoint() && editorState.addWaypoint($event)
             "
             [selectedItemSeq]="editorState.selectedItem()?.seq"
-            (itemSelected)="editorState.selectItem($event)"
+            (itemSelected)="mapItemClicked($event)"
+            [allowItemDragging]="!deletingItems() && !addingWaypoint()"
+            (itemMoved)="
+              editorState.updateItemParams($event.seq, {
+                '5': $event.latitude,
+                '6': $event.longitude,
+              })
+            "
           ></app-mission-map>
           <app-mission-map-toolbar
             #mapToolbar
+            [canUndo]="editorState.canUndo()"
+            (undoRequested)="editorState.undo()"
             [elementsExpanded]="!elementsMinimized()"
-            (elementsToggled)="elementsMinimized.set(!elementsMinimized())"
+            (elementsToggled)="toggleElements()"
+            [deletionActive]="deletingItems()"
+            (deletionToggled)="toggleDeletion()"
             [itemsExpanded]="!itemsMinimized()"
             (itemsToggled)="itemsMinimized.set(!itemsMinimized())"
             [configurationExpanded]="!configurationMinimized()"
@@ -66,7 +77,7 @@
           aria-label="Añadir elementos"
         >
           <div
-            class="flex min-h-0 flex-col gap-1 overflow-y-auto"
+            class="app-scroll flex flex-col gap-1 p-1"
             role="group"
             aria-label="Tipos de elemento"
           >
@@ -100,7 +111,7 @@
           >
             Ajustes de misión
           </h2>
-          <div class="flex min-h-0 flex-col gap-5 overflow-y-auto">
+          <div class="app-scroll flex flex-col gap-5 p-1">
             <div class="flex flex-col gap-2">
               <label
                 for="mission-name"
@@ -121,42 +132,15 @@
             @if (selectedTemplate() === "rectangular") {
               <app-rectangular-mission-form
                 [initialParams]="surveyParams()"
-                (paramsChanged)="surveyParams.set($event)"
+                (paramsChanged)="updateSurveyParams($event)"
               />
             }
 
-            <button type="button" class="app-btn w-full justify-center">
-              <span
-                class="material-icon mr-1 align-middle text-lg"
-                style="
-                  --icon-url: url(&quot;/assets/icons/material/check_circle.svg&quot;);
-                "
-              ></span>
-              Validar misión
-            </button>
-
-            <div class="flex flex-row gap-2">
-              <button type="button" class="app-btn flex-1 justify-center">
-                <span
-                  class="material-icon mr-1 align-middle text-lg"
-                  style="
-                    --icon-url: url(&quot;/assets/icons/material/save.svg&quot;);
-                  "
-                ></span>
-                Guardar misión
-              </button>
-
-              <button type="button" class="app-btn flex-1 justify-center">
-                <span
-                  aria-hidden="true"
-                  class="material-icon mr-1 align-middle text-lg"
-                  style="
-                    --icon-url: url(&quot;/assets/icons/material/download_2.svg&quot;);
-                  "
-                ></span>
-                Exportar .plan
-              </button>
-            </div>
+            @if (settingsError(); as error) {
+              <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+                {{ error }}
+              </p>
+            }
           </div>
         </app-floating-panel>
 
@@ -176,25 +160,7 @@
           >
             Items
           </h2>
-          <section class="flex min-h-0 flex-col gap-4 overflow-y-auto">
-            <div class="flex items-center justify-between gap-3">
-              <button
-                type="button"
-                class="app-btn shrink-0 justify-center"
-                aria-label="Añadir item"
-                title="Añadir item"
-              >
-                <span
-                  aria-hidden="true"
-                  class="material-icon text-lg"
-                  style="
-                    --icon-url: url(&quot;/assets/icons/material/add.svg&quot;);
-                  "
-                ></span>
-                Añadir
-              </button>
-            </div>
-
+          <section class="app-scroll flex flex-col gap-4 p-1">
             <ol
               cdkDropList
               [cdkDropListData]="missionItems()"
@@ -213,6 +179,7 @@
                 <li
                   cdkDrag
                   [cdkDragData]="item"
+                  [attr.data-item-seq]="item.seq"
                   [cdkDragPreviewClass]="[
                     'shadow-xl',
                     'ring-2',
@@ -226,94 +193,124 @@
                   [class.ring-primary-500]="
                     editorState.selectedItem()?.seq === item.seq
                   "
-                  class="mission-item flex items-center gap-3 rounded-xl border border-slate-200 bg-surface-light p-3 transition-colors dark:border-slate-700 dark:bg-surface-dark"
+                  class="mission-item flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface-light p-3 transition-colors dark:border-slate-700 dark:bg-surface-dark"
                 >
-                  <span
-                    cdkDragHandle
-                    [cdkDragHandleDisabled]="
-                      !editorState.canReorderItem(item.seq)
-                    "
-                    [title]="
-                      editorState.canReorderItem(item.seq)
-                        ? 'Arrastrar para reordenar'
-                        : 'Posición fija'
-                    "
-                    [class.cursor-grab]="editorState.canReorderItem(item.seq)"
-                    [class.active:cursor-grabbing]="
-                      editorState.canReorderItem(item.seq)
-                    "
-                    class="shrink-0 touch-none select-none text-sm font-semibold text-primary-900 dark:text-slate-100"
-                  >
-                    {{ item.seq + 1 }}
-                  </span>
-                  <button
-                    type="button"
-                    cdkDragHandle
-                    [cdkDragHandleDisabled]="
-                      !editorState.canReorderItem(item.seq)
-                    "
-                    [class.cursor-grab]="editorState.canReorderItem(item.seq)"
-                    [class.active:cursor-grabbing]="
-                      editorState.canReorderItem(item.seq)
-                    "
-                    class="flex min-w-0 flex-1 touch-none select-none items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary-500"
-                    [attr.aria-label]="
-                      'Seleccionar item ' +
-                      (item.seq + 1) +
-                      ': ' +
-                      commandLabel(item.commandID)
-                    "
-                    [attr.aria-pressed]="
-                      editorState.selectedItem()?.seq === item.seq
-                    "
-                    (click)="editorState.selectItem(item.seq)"
-                  >
+                  <div class="flex min-w-0 items-center gap-3">
                     <span
-                      aria-hidden="true"
-                      class="material-icon"
-                      [class.text-rose-500]="
-                        item.commandID !== MissionCommandID.TAKEOFF
+                      cdkDragHandle
+                      [cdkDragHandleDisabled]="
+                        !editorState.canReorderItem(item.seq)
                       "
-                      [class.text-emerald-600]="
-                        item.commandID === MissionCommandID.TAKEOFF
+                      [title]="
+                        editorState.canReorderItem(item.seq)
+                          ? 'Arrastrar para reordenar'
+                          : 'Posición fija'
                       "
-                      [class.dark:text-emerald-400]="
-                        item.commandID === MissionCommandID.TAKEOFF
+                      [class.cursor-grab]="editorState.canReorderItem(item.seq)"
+                      [class.active:cursor-grabbing]="
+                        editorState.canReorderItem(item.seq)
                       "
-                      [style.--icon-url]="
-                        'url(/assets/icons/material/' +
-                        commandIcon(item.commandID) +
-                        '.svg)'
+                      class="shrink-0 touch-none select-none text-sm font-semibold text-primary-900 dark:text-slate-100"
+                    >
+                      {{ item.seq + 1 }}
+                    </span>
+                    <button
+                      type="button"
+                      cdkDragHandle
+                      [cdkDragHandleDisabled]="
+                        !editorState.canReorderItem(item.seq)
                       "
-                    ></span>
-                    <div class="min-w-0 flex-1">
-                      <p
-                        class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
-                      >
-                        {{ commandLabel(item.commandID) }}
-                      </p>
-                      <p
-                        class="mt-1 text-xs text-slate-500 dark:text-slate-400"
-                      >
-                        {{ itemDescription(item) }}
-                      </p>
-                    </div>
-                  </button>
-                  <button
-                    type="button"
-                    class="app-icon-button"
-                    [attr.aria-label]="'Acciones del item ' + (item.seq + 1)"
-                    title="Acciones del item"
-                    (click)="itemActionsRequested.emit(item)"
-                  >
-                    <span
-                      aria-hidden="true"
-                      class="material-icon text-base text-slate-400"
-                      style="
-                        --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                      [class.cursor-grab]="editorState.canReorderItem(item.seq)"
+                      [class.active:cursor-grabbing]="
+                        editorState.canReorderItem(item.seq)
                       "
-                    ></span>
-                  </button>
+                      class="flex min-w-0 flex-1 touch-none select-none items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary-500"
+                      [attr.aria-label]="
+                        'Seleccionar item ' +
+                        (item.seq + 1) +
+                        ': ' +
+                        commandLabel(item.commandID)
+                      "
+                      [attr.aria-pressed]="
+                        editorState.selectedItem()?.seq === item.seq
+                      "
+                      (click)="itemClicked(item.seq)"
+                    >
+                      <span
+                        aria-hidden="true"
+                        class="material-icon"
+                        [class.text-rose-500]="
+                          item.commandID !== MissionCommandID.TAKEOFF
+                        "
+                        [class.text-emerald-600]="
+                          item.commandID === MissionCommandID.TAKEOFF
+                        "
+                        [class.dark:text-emerald-400]="
+                          item.commandID === MissionCommandID.TAKEOFF
+                        "
+                        [style.--icon-url]="
+                          'url(/assets/icons/material/' +
+                          commandIcon(item.commandID) +
+                          '.svg)'
+                        "
+                      ></span>
+                      <div class="min-w-0 flex-1">
+                        <p
+                          class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
+                        >
+                          {{ commandLabel(item.commandID) }}
+                        </p>
+                        <p
+                          class="mt-1 text-xs text-slate-500 dark:text-slate-400"
+                        >
+                          {{ itemDescription(item) }}
+                        </p>
+                      </div>
+                    </button>
+                    <button
+                      type="button"
+                      class="app-icon-button"
+                      [attr.aria-label]="'Acciones del item ' + (item.seq + 1)"
+                      title="Acciones del item"
+                      (click)="itemActionsRequested.emit(item)"
+                    >
+                      <span
+                        aria-hidden="true"
+                        class="material-icon text-base text-slate-400"
+                        style="
+                          --icon-url: url(&quot;/assets/icons/material/more_vert.svg&quot;);
+                        "
+                      ></span>
+                    </button>
+                  </div>
+                  @if (editorState.selectedItem()?.seq === item.seq) {
+                    @if (selectedItemForm(); as itemForm) {
+                      <app-map-command-form
+                        [definition]="itemForm"
+                        [idPrefix]="'mission-item-' + item.seq"
+                        (paramsChanged)="
+                          editorState.updateItemParams(item.seq, $event)
+                        "
+                      />
+                      <div class="flex justify-end">
+                        <button
+                          type="button"
+                          class="app-icon-button"
+                          [disabled]="!editorState.canDeleteItem(item.seq)"
+                          [attr.aria-label]="'Eliminar item ' + (item.seq + 1)"
+                          (click)="requestDeletion(item.seq)"
+                        >
+                          <span
+                            aria-hidden="true"
+                            class="material-icon text-lg text-red-500"
+                            style="
+                              --icon-url: url(&quot;/assets/icons/material/delete_outline.svg&quot;);
+                            "
+                          ></span>
+                        </button>
+                      </div>
+                    }
+                  }
                 </li>
               } @empty {
                 <li class="text-sm text-slate-500 dark:text-slate-400">
@@ -359,5 +356,36 @@
       (stepChanged)="creationStep.set($event)"
       (canceled)="cancelCreation()"
     />
+  </app-dialog>
+}
+
+@if (pendingDeletion(); as item) {
+  <app-dialog
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+    title="Eliminar item"
+    [description]="
+      '¿Quieres eliminar el item ' +
+      (item.seq + 1) +
+      ' (' +
+      commandLabel(item.commandID) +
+      ')?'
+    "
+    [size]="DialogSize.SM"
+    (closed)="pendingDeletion.set(undefined)"
+  >
+    <div class="flex justify-end gap-2">
+      <button
+        type="button"
+        cdkFocusInitial
+        class="app-btn app-btn-secondary"
+        (click)="pendingDeletion.set(undefined)"
+      >
+        Cancelar
+      </button>
+      <button type="button" class="app-btn" (click)="confirmDeletion()">
+        Eliminar
+      </button>
+    </div>
   </app-dialog>
 }

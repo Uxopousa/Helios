@@ -11,6 +11,7 @@ const mapCalls = vi.hoisted(() => ({
   positions: [] as number[][],
   on: vi.fn(),
   canvas: { style: { cursor: "" } },
+  markers: [] as { draggable: boolean; handlers: Map<string, () => void> }[],
 }));
 
 vi.mock("maplibre-gl", () => ({
@@ -29,7 +30,17 @@ vi.mock("maplibre-gl", () => ({
     extend = vi.fn();
   },
   Marker: class {
-    constructor(readonly options: { element: HTMLElement }) {}
+    readonly handlers = new Map<string, () => void>();
+    getLngLat = vi.fn(() => ({ wrap: () => ({ lat: 44, lng: -3 }) }));
+
+    constructor(
+      readonly options: { element: HTMLElement; draggable?: boolean },
+    ) {
+      mapCalls.markers.push({
+        draggable: !!options.draggable,
+        handlers: this.handlers,
+      });
+    }
     setLngLat(position: number[]): this {
       mapCalls.positions.push(position);
       return this;
@@ -40,6 +51,10 @@ vi.mock("maplibre-gl", () => ({
     }
     remove(): void {
       this.options.element.remove();
+    }
+    on(name: string, handler: () => void): this {
+      this.handlers.set(name, handler);
+      return this;
     }
   },
 }));
@@ -83,6 +98,7 @@ describe("MissionMap markers", () => {
   beforeEach(async () => {
     vi.clearAllMocks();
     mapCalls.positions.length = 0;
+    mapCalls.markers.length = 0;
     vi.stubGlobal(
       "ResizeObserver",
       class {
@@ -101,6 +117,37 @@ describe("MissionMap markers", () => {
   afterEach(() => {
     fixture.destroy();
     vi.unstubAllGlobals();
+  });
+
+  it("drags only the chosen waypoint, including when coordinates coincide", async () => {
+    fixture.componentRef.setInput("isEditable", true);
+    fixture.componentRef.setInput("allowItemDragging", true);
+    const moved = vi.fn();
+    const selected = vi.fn();
+    fixture.componentInstance.itemMoved.subscribe(moved);
+    fixture.componentInstance.itemSelected.subscribe(selected);
+    await fixture.whenStable();
+    expect(mapCalls.markers.map((marker) => marker.draggable)).toEqual([
+      false,
+      true,
+      false,
+    ]);
+    mapCalls.markers[1].handlers.get("dragstart")!();
+    expect(selected).toHaveBeenCalledWith(2);
+    mapCalls.markers[1].handlers.get("dragend")!();
+    expect(moved).toHaveBeenCalledExactlyOnceWith({
+      seq: 2,
+      latitude: 44,
+      longitude: -3,
+    });
+    fixture.componentRef.setInput("path", [{ latitude: 44, longitude: -3 }]);
+    await fixture.whenStable();
+    expect(mapCalls.fitBounds).not.toHaveBeenCalled();
+    fixture.componentRef.setInput("allowItemDragging", false);
+    await fixture.whenStable();
+    expect(
+      mapCalls.markers.slice(-3).every((marker) => !marker.draggable),
+    ).toBe(true);
   });
 
   it("emits map positions only while adding and ignores marker clicks", async () => {
@@ -149,8 +196,9 @@ describe("MissionMap markers", () => {
       "3",
       "4",
     ]);
-    expect(buttons[0].parentElement).toBe(buttons[1].parentElement);
+    expect(buttons[0].parentElement).not.toBe(buttons[1].parentElement);
     expect(mapCalls.positions).toEqual([
+      [-1, 42],
       [-1, 42],
       [-2, 43],
     ]);

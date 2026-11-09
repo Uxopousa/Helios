@@ -47,6 +47,23 @@ describe("MapService: rectangular area", () => {
     },
   );
 
+  it("uses the edited boundary when supplied instead of rebuilding the original rectangle", () => {
+    const map = TestBed.inject(MapService);
+    const mission = TestBed.inject(MissionService).createRectangularMission(
+      RECTANGULAR_MISSION_SEED,
+    );
+    map.setMission(mission, RECTANGULAR_MISSION_SEED);
+    const original = map.area();
+    const edited = original.map((point, index) =>
+      index === 0 || index === original.length - 1
+        ? { ...point, latitude: point.latitude + 0.0001 }
+        : point,
+    );
+    map.setMission(mission, RECTANGULAR_MISSION_SEED, edited);
+    expect(map.area()).toBe(edited);
+    expect(map.area()).not.toEqual(original);
+  });
+
   it("keeps mission numbering, excludes non-spatial commands and rejects invalid positions", () => {
     const map = TestBed.inject(MapService);
     const mission = TestBed.inject(MissionService).createRectangularMission(

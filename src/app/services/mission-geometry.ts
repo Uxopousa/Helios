@@ -1,6 +1,7 @@
 import type {
   GeoCoordinate,
   LocalPoint,
+  RectangularSurveyParams,
 } from "./mission-service/mission-models";
 
 const EARTH_RADIUS_METERS = 6_371_008.8;
@@ -55,4 +56,22 @@ export function toGeoCoordinates(
       altitude: center.altitude,
     };
   });
+}
+
+export function rectangularMissionArea(
+  params: RectangularSurveyParams,
+): GeoCoordinate[] {
+  const halfWidth = params.width / 2;
+  const halfLength = params.length / 2;
+  const corners: LocalPoint[] = [
+    { x: -halfWidth, y: halfLength },
+    { x: halfWidth, y: halfLength },
+    { x: halfWidth, y: -halfLength },
+    { x: -halfWidth, y: -halfLength },
+  ];
+  const coordinates = toGeoCoordinates(
+    rotatePoints(corners, params.orientation),
+    params,
+  );
+  return [...coordinates, coordinates[0]];
 }

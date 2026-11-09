@@ -6,7 +6,7 @@ import {
   type Signal,
 } from "@angular/core";
 
-import { rotatePoints, toGeoCoordinates } from "../mission-geometry";
+import { rectangularMissionArea } from "../mission-geometry";
 import * as MissionModels from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
@@ -36,29 +36,15 @@ export class MapService {
     this.area = this.areaState.asReadonly();
   }
 
-  private static calculateRectangularArea(
-    params: MissionModels.RectangularMissionParams,
-  ): MissionModels.GeoCoordinate[] {
-    const halfWidth = params.width / 2;
-    const halfLength = params.length / 2;
-
-    const corners: MissionModels.LocalPoint[] = [
-      { x: -halfWidth, y: halfLength },
-      { x: halfWidth, y: halfLength },
-      { x: halfWidth, y: -halfLength },
-      { x: -halfWidth, y: -halfLength },
-    ];
-    const rotatedCorners = rotatePoints(corners, params.orientation);
-    const coordinates = toGeoCoordinates(rotatedCorners, params);
-    return [...coordinates, coordinates[0]];
-  }
-
   setMission(
     mission: MissionModels.Mission,
     params?: MissionModels.MissionParams,
+    area?: readonly MissionModels.GeoCoordinate[],
   ): void {
     this.itemsState.set(this.toMapItems(mission));
-    if (params?.type === "rectangular") {
+    if (area !== undefined) {
+      this.areaState.set(area);
+    } else if (params?.type === "rectangular") {
       this.setRectangularArea(params);
     } else {
       this.areaState.set([]);
@@ -66,7 +52,7 @@ export class MapService {
   }
 
   setRectangularArea(params: MissionModels.RectangularMissionParams): void {
-    this.areaState.set(MapService.calculateRectangularArea(params));
+    this.areaState.set(rectangularMissionArea(params));
   }
 
   clearPath(): void {

@@ -16,7 +16,10 @@ import {
 import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
 import { MissionMap } from "../mission-map/mission-map";
-import { Coordinate } from "../mission-map/mission-map.models";
+import {
+  Coordinate,
+  MissionItemPosition,
+} from "../mission-map/mission-map.models";
 
 import { MissionEditor } from "./mission-editor";
 
@@ -26,6 +29,8 @@ class MissionMapStub {
   readonly selectedItemSeq = input<number>();
   readonly isEditable = input(false);
   readonly allowPointInsertion = input(false);
+  readonly allowItemDragging = input(false);
+  readonly itemMoved = output<MissionItemPosition>();
   readonly positionSelected = output<Coordinate>();
   readonly itemSelected = output<number>();
   readonly path = input<readonly Coordinate[]>([]);
@@ -57,6 +62,289 @@ describe("MissionEditor", () => {
     fixture = TestBed.createComponent(MissionEditor);
     component = fixture.componentInstance;
     await fixture.whenStable();
+  });
+
+  it("undoes edits through the toolbar and restores the mission and map", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const undo = element.querySelector<HTMLButtonElement>(
+      'button[aria-label="Deshacer"]',
+    )!;
+    const previous = component.editorState.mission();
+    const path = component.mapService.path();
+    expect(undo.disabled).toBe(true);
+    component.editorState.selectItem(2);
+    await fixture.whenStable();
+    expect(undo.disabled).toBe(true);
+    component.editorState.updateItemParams(2, { "5": 42.5, "7": 75 });
+    await fixture.whenStable();
+    expect(undo.disabled).toBe(false);
+    undo.click();
+    await fixture.whenStable();
+    expect(component.editorState.mission()).toBe(previous);
+    expect(component.mapService.path()).toEqual(path);
+    expect(undo.disabled).toBe(true);
+  });
+
+  it("updates mission settings and the map while preserving manual waypoints and invalid drafts", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    component.editorState.addWaypoint({ latitude: 42.5, longitude: -1.5 });
+    const oldArea = component.mapService.area();
+    element
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Ajustes de misión"]',
+      )!
+      .click();
+    await fixture.whenStable();
+    const name = element.querySelector<HTMLInputElement>("#mission-name")!;
+    name.value = "Misión ajustada";
+    name.dispatchEvent(new Event("input"));
+    const width = element.querySelector<HTMLInputElement>("#survey-width")!;
+    width.value = String(RECTANGULAR_MISSION_SEED.width + 20);
+    width.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(component.editorState.mission()!.name).toBe("Misión ajustada");
+    expect(component.editorState.params()).toMatchObject({
+      width: RECTANGULAR_MISSION_SEED.width + 20,
+    });
+    expect(component.mapService.area()).not.toEqual(oldArea);
+    expect(component.editorState.mission()!.items.at(-2)).toMatchObject({
+      params: { "5": 42.5, "6": -1.5 },
+    });
+    const altitude =
+      element.querySelector<HTMLInputElement>("#survey-altitude")!;
+    altitude.value = "75";
+    altitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(
+      component.mapService.items().every((item) => item.altitude === 75),
+    ).toBe(true);
+    expect(element.querySelector("#survey-altitude")).toBe(altitude);
+    width.value = "";
+    width.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    name.value = "Otro nombre";
+    name.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(width.value).toBe("");
+    expect(component.surveyParams()).toBeUndefined();
+    expect(component.editorState.params()).toMatchObject({
+      width: RECTANGULAR_MISSION_SEED.width + 20,
+      name: "Otro nombre",
+    });
+  });
+
+  it("opens the items panel and focuses the form when selecting a waypoint on the map", async () => {
+    component.itemsMinimized.set(true);
+    await fixture.whenStable();
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    map.itemSelected.emit(2);
+    await fixture.whenStable();
+    expect(component.itemsMinimized()).toBe(false);
+    expect(component.editorState.selectedItem()?.seq).toBe(2);
+    expect(document.activeElement?.id).toBe("mission-item-2-1");
+  });
+
+  it("closes the form outside its item while keeping interactions inside open", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    component.editorState.selectItem(2);
+    await fixture.whenStable();
+    element.querySelector<HTMLInputElement>("#mission-item-2-5")!.click();
+    await fixture.whenStable();
+    expect(element.querySelector("app-map-command-form")).not.toBeNull();
+    document.body.click();
+    await fixture.whenStable();
+    expect(element.querySelector("app-map-command-form")).toBeNull();
+  });
+
+  it("confirms form deletion and allows cancelling without changing the mission", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const mission = component.editorState.mission()!;
+    component.editorState.selectItem(2);
+    await fixture.whenStable();
+    const request = (): void =>
+      element
+        .querySelector<HTMLButtonElement>(
+          'button[aria-label="Eliminar item 3"]',
+        )!
+        .click();
+    request();
+    await fixture.whenStable();
+    expect(element.querySelector('[role="dialog"]')).not.toBeNull();
+    expect(element.querySelector("main")!.hasAttribute("inert")).toBe(true);
+    expect(component.editorState.mission()).toBe(mission);
+    const cancel = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+    ).find((button) => button.textContent?.trim() === "Cancelar")!;
+    cancel.click();
+    await fixture.whenStable();
+    expect(component.editorState.mission()).toBe(mission);
+    request();
+    await fixture.whenStable();
+    const confirm = Array.from(
+      element.querySelectorAll<HTMLButtonElement>('[role="dialog"] button'),
+    ).find((button) => button.textContent?.trim() === "Eliminar")!;
+    confirm.click();
+    await fixture.whenStable();
+    expect(component.editorState.mission()!.items).toHaveLength(
+      mission.items.length - 1,
+    );
+    expect(component.editorState.selectedItem()).toBeUndefined();
+    expect(element.querySelector('[role="dialog"]')).toBeNull();
+    expect(component.mapService.items()).toHaveLength(
+      mission.items.filter((item) =>
+        [MissionCommandID.WAYPOINT, MissionCommandID.TAKEOFF].includes(
+          item.commandID,
+        ),
+      ).length - 1,
+    );
+  });
+
+  it("uses deletion mode for map and list items, protecting the endpoints", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Añadir elemento"]')!
+      .click();
+    await fixture.whenStable();
+    expect(component.addingWaypoint()).toBe(true);
+    element
+      .querySelector<HTMLButtonElement>(
+        'button[aria-label="Eliminar elemento"]',
+      )!
+      .click();
+    await fixture.whenStable();
+    expect(component.addingWaypoint()).toBe(false);
+    expect(component.deletingItems()).toBe(true);
+    expect(map.allowItemDragging()).toBe(false);
+    map.itemSelected.emit(0);
+    expect(component.pendingDeletion()).toBeUndefined();
+    map.itemSelected.emit(2);
+    await fixture.whenStable();
+    expect(component.pendingDeletion()?.seq).toBe(2);
+    component.pendingDeletion.set(undefined);
+    await fixture.whenStable();
+    element
+      .querySelectorAll("ol[aria-label='Items'] li")[3]
+      .querySelector<HTMLButtonElement>("button[aria-pressed]")!
+      .click();
+    await fixture.whenStable();
+    expect(component.pendingDeletion()?.seq).toBe(3);
+    document.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape" }));
+    await fixture.whenStable();
+    expect(component.pendingDeletion()).toBeUndefined();
+    expect(component.deletingItems()).toBe(false);
+  });
+
+  it("updates the map polygon when a corner waypoint moves and restores it on undo", async () => {
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    const original = map.area();
+    const corner = component.mapService.area()[0];
+    const waypoint = component.editorState
+      .mission()!
+      .items.find(
+        (item) =>
+          item.commandID === MissionCommandID.WAYPOINT &&
+          Math.abs(item.params["5"] - corner.latitude) < 1e-9 &&
+          Math.abs(item.params["6"] - corner.longitude) < 1e-9,
+      )!;
+    map.itemMoved.emit({
+      seq: waypoint.seq,
+      latitude: corner.latitude + 0.0001,
+      longitude: corner.longitude + 0.0001,
+    });
+    await fixture.whenStable();
+    expect(map.area()[0]).toEqual({
+      latitude: corner.latitude + 0.0001,
+      longitude: corner.longitude + 0.0001,
+      altitude: corner.altitude,
+    });
+    expect(map.area().at(-1)).toEqual(map.area()[0]);
+    component.editorState.undo();
+    await fixture.whenStable();
+    expect(map.area()).toEqual(original);
+  });
+
+  it("updates coordinates after a marker drag without changing order or altitude", async () => {
+    const map = fixture.debugElement.query(By.directive(MissionMapStub))
+      .componentInstance as MissionMapStub;
+    const before = component.editorState.mission()!;
+    map.itemSelected.emit(2);
+    map.itemMoved.emit({ seq: 2, latitude: 42.5, longitude: -1.5 });
+    await fixture.whenStable();
+    expect(component.editorState.selectedItem()).toMatchObject({
+      seq: 2,
+      params: { "5": 42.5, "6": -1.5, "7": before.items[2].params["7"] },
+    });
+    expect(map.items().find((item) => item.seq === 2)).toMatchObject({
+      latitude: 42.5,
+      longitude: -1.5,
+    });
+  });
+
+  it("applies valid waypoint edits to the mission and map without replacing inputs", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const mission = component.editorState.mission()!;
+    const rows = element.querySelectorAll("ol[aria-label='Items'] li");
+    expect(element.querySelector("app-map-command-form")).toBeNull();
+    rows[2].querySelector<HTMLButtonElement>("button[aria-pressed]")!.click();
+    await fixture.whenStable();
+    const form = rows[2].querySelector("app-map-command-form")!;
+    expect(form.querySelectorAll("input")).toHaveLength(7);
+    expect(form.closest(".cdk-drag-handle")).toBeNull();
+    expect(form.querySelector(".cdk-drag-handle")).toBeNull();
+    const latitude = form.querySelector<HTMLInputElement>("#mission-item-2-5")!;
+    expect(latitude.valueAsNumber).toBe(mission.items[2].params["5"]);
+    latitude.value = "40";
+    latitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(component.editorState.selectedItem()!.params["5"]).toBe(40);
+    expect(component.mapService.path()[1].latitude).toBe(40);
+    expect(
+      component.mapService.items().find((item) => item.seq === 2)!.latitude,
+    ).toBe(40);
+    expect(form.querySelector("#mission-item-2-5")).toBe(latitude);
+    expect(latitude.classList.contains("ng-dirty")).toBe(true);
+    const validMission = component.editorState.mission();
+    const validPath = component.mapService.path();
+    latitude.value = "91";
+    latitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(component.editorState.mission()).toBe(validMission);
+    expect(component.mapService.path()).toBe(validPath);
+    expect(latitude.valueAsNumber).toBe(91);
+    expect(latitude.getAttribute("aria-invalid")).toBe("true");
+    latitude.value = "41";
+    latitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(component.editorState.selectedItem()!.params["5"]).toBe(41);
+    const altitude = form.querySelector<HTMLInputElement>("#mission-item-2-7")!;
+    altitude.value = "75";
+    altitude.dispatchEvent(new Event("input"));
+    const yaw = form.querySelector<HTMLInputElement>("#mission-item-2-4")!;
+    yaw.value = "";
+    yaw.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(component.editorState.selectedItem()!.params["4"]).toBeNaN();
+    expect(yaw.value).toBe("");
+    expect(component.editorState.selectedItem()!.params["7"]).toBe(75);
+    expect(
+      component.mapService.items().find((item) => item.seq === 2)!.altitude,
+    ).toBe(75);
+    expect(rows[2].textContent).toContain("Altitud: 75 m");
+    expect(mission.items[2].params["5"]).not.toBe(41);
+    rows[3].querySelector<HTMLButtonElement>("button[aria-pressed]")!.click();
+    await fixture.whenStable();
+    expect(rows[2].querySelector("app-map-command-form")).toBeNull();
+    expect(
+      rows[3].querySelector<HTMLInputElement>("#mission-item-3-5")!
+        .valueAsNumber,
+    ).toBe(mission.items[3].params["5"]);
+    rows[0].querySelector<HTMLButtonElement>("button[aria-pressed]")!.click();
+    await fixture.whenStable();
+    expect(element.querySelector("app-map-command-form")).toBeNull();
   });
 
   it("adds waypoints only in insertion mode and updates the list and map", async () => {
@@ -348,6 +636,8 @@ describe("MissionEditor", () => {
     name.value = "Nombre en edición";
     name.dispatchEvent(new Event("input"));
     await fixture.whenStable();
+    state.selectItem(2);
+    await fixture.whenStable();
 
     fixture.debugElement
       .query(By.css("ol[aria-label='Items']"))
@@ -409,7 +699,7 @@ describe("MissionEditor", () => {
       .click();
     await fixture.whenStable();
     expect(actions).toHaveBeenCalledWith(state.mission()!.items[3]);
-    expect(state.selectedItem()?.seq).toBe(2);
+    expect(state.selectedItem()).toBeUndefined();
     expect(
       fixture.componentInstance.itemSortPredicate(0, {
         data: state.mission()!.items[2],

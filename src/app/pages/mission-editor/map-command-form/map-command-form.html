@@ -1,0 +1,54 @@
+<div
+  [formGroup]="form"
+  class="app-form-grid"
+  role="group"
+  aria-label="Parámetros del item"
+>
+  @for (field of definition().fields; track field.parameter) {
+    @let control = form.controls[field.parameter];
+    @let invalid = control.invalid && (control.dirty || control.touched);
+    <div class="flex min-w-0 flex-col gap-1">
+      <label
+        [for]="idPrefix() + '-' + field.parameter"
+        class="text-xs font-medium text-slate-700 dark:text-slate-300"
+      >
+        {{ field.label }}
+        @if (field.unit) {
+          ({{ field.unit }})
+        }
+      </label>
+      <input
+        [id]="idPrefix() + '-' + field.parameter"
+        type="number"
+        [formControlName]="field.parameter"
+        [attr.min]="field.min"
+        [attr.max]="field.max"
+        [attr.step]="field.step ?? 'any'"
+        [required]="!field.allowUnset"
+        [placeholder]="field.allowUnset ? 'Sin especificar' : ''"
+        [attr.aria-invalid]="invalid"
+        [attr.aria-describedby]="
+          invalid ? idPrefix() + '-' + field.parameter + '-error' : null
+        "
+        class="map-overlay-input w-full min-w-0"
+      />
+      @if (invalid) {
+        <p
+          [id]="idPrefix() + '-' + field.parameter + '-error'"
+          class="text-xs text-red-600 dark:text-red-400"
+          role="alert"
+        >
+          @if (control.hasError("required")) {
+            Este campo es obligatorio.
+          } @else if (control.hasError("min")) {
+            El valor mínimo es {{ field.min }}.
+          } @else if (control.hasError("max")) {
+            El valor máximo es {{ field.max }}.
+          } @else {
+            Introduce un número válido.
+          }
+        </p>
+      }
+    </div>
+  }
+</div>

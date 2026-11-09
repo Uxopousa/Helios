@@ -1,6 +1,10 @@
+import { CdkTrapFocus } from "@angular/cdk/a11y";
 import { CdkDrag, CdkDragHandle, CdkDropList } from "@angular/cdk/drag-drop";
 import {
+  afterNextRender,
   Component,
+  ElementRef,
+  Injector,
   computed,
   effect,
   inject,
@@ -8,6 +12,7 @@ import {
   output,
   untracked,
 } from "@angular/core";
+import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
 
@@ -19,6 +24,7 @@ import {
   MissionItem,
   RectangularSurveyParams,
 } from "../../services/mission-service/mission-models";
+import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionCreationStepper } from "../mission-creation-stepper/mission-creation-stepper";
 import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
@@ -26,16 +32,19 @@ import { MissionMap } from "../mission-map/mission-map";
 import { MissionTable } from "../mission-table/mission-table";
 
 import { FloatingPanel } from "./floating-panel/floating-panel";
+import { MapCommandForm } from "./map-command-form/map-command-form";
 import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
 
 @Component({
   selector: "app-mission-editor",
   standalone: true,
   imports: [
+    CdkTrapFocus,
     CdkDrag,
     CdkDragHandle,
     CdkDropList,
     FloatingPanel,
+    MapCommandForm,
     MissionCreationStepper,
     RouterLink,
     MissionMap,
@@ -48,7 +57,11 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
   templateUrl: "./mission-editor.html",
   styleUrl: "./mission-editor.scss",
   providers: [MapService],
-  host: { "(document:keydown.escape)": "elementsMinimized.set(true)" },
+  host: {
+    "(document:pointerdown)": "closeItemFormOutside($event)",
+    "(document:click)": "closeItemFormOnKeyboardClick($event)",
+    "(document:keydown.escape)": "escapePressed()",
+  },
 })
 export class MissionEditor {
   readonly itemActionsRequested = output<MissionItem>();
@@ -57,6 +70,16 @@ export class MissionEditor {
   readonly missionItems = computed(
     () => this.editorState.mission()?.items ?? [],
   );
+  readonly selectedItemForm = computed(() => {
+    const item = this.editorState.selectedItem();
+    const form = item
+      ? this.missionService.buildMissionItem(item)?.getFormValues()
+      : undefined;
+    return form?.fields.length ? form : undefined;
+  });
+  readonly deletingItems = signal(false);
+  readonly pendingDeletion = signal<MissionItem | undefined>(undefined);
+  readonly settingsError = signal<string | undefined>(undefined);
   readonly configurationMinimized = signal(true);
   readonly itemsMinimized = signal(false);
   readonly elementsMinimized = signal(true);
@@ -102,6 +125,7 @@ export class MissionEditor {
     undefined,
   );
 
+  protected readonly DialogSize = DialogSize;
   protected readonly MissionCommandID = MissionCommandID;
   protected readonly creationStep = signal<MissionStep>(MissionStep.TYPE);
   protected readonly creationDialogSize = computed<DialogSize>(() =>
@@ -110,38 +134,66 @@ export class MissionEditor {
       : DialogSize.XXL,
   );
 
+  private readonly element = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
+  private readonly missionService = inject(MissionService);
   private readonly router = inject(Router);
+
+  private readonly initialSurveyParams = computed(
+    () => {
+      const params = this.editorState.params();
+      return params?.type === "rectangular"
+        ? {
+            width: params.width,
+            length: params.length,
+            latitude: params.latitude,
+            longitude: params.longitude,
+            orientation: params.orientation,
+            altitude: params.altitude,
+            spacing: params.spacing,
+            speed: params.speed,
+          }
+        : undefined;
+    },
+    {
+      equal: (previous, next) =>
+        previous === next ||
+        (!!previous &&
+          !!next &&
+          (Object.keys(previous) as (keyof RectangularSurveyParams)[]).every(
+            (key) => previous[key] === next[key],
+          )),
+    },
+  );
+
+  private readonly currentMissionName = computed(
+    () => this.editorState.mission()?.name ?? "",
+  );
 
   constructor() {
     effect(() => {
       const mission = this.editorState.mission();
       const params = this.editorState.params();
       if (mission) {
-        this.mapService.setMission(mission, params);
+        this.mapService.setMission(
+          mission,
+          params,
+          this.editorState.surveyArea(),
+        );
       } else {
         this.mapService.clearPath();
       }
     });
 
+    this.missionName.valueChanges
+      .pipe(takeUntilDestroyed())
+      .subscribe((name) => this.editorState.renameMission(name));
     effect(() => {
-      const params = this.editorState.params();
-      const name = untracked(() => this.editorState.mission()?.name) ?? "";
-      this.missionName.setValue(name, { emitEvent: false });
-      if (params?.type === "rectangular") {
-        this.surveyParams.set({
-          width: params.width,
-          length: params.length,
-          latitude: params.latitude,
-          longitude: params.longitude,
-          orientation: params.orientation,
-          altitude: params.altitude,
-          spacing: params.spacing,
-          speed: params.speed,
-        });
-      } else {
-        this.surveyParams.set(undefined);
-      }
+      const name = this.currentMissionName();
+      if (untracked(() => this.missionName.value) !== name)
+        this.missionName.setValue(name, { emitEvent: false });
     });
+    effect(() => this.surveyParams.set(this.initialSurveyParams()));
   }
 
   readonly itemSortPredicate = (
@@ -150,6 +202,90 @@ export class MissionEditor {
   ): boolean =>
     this.editorState.canReorderItem(drag.data.seq) &&
     this.editorState.canReorderTo(index);
+
+  updateSurveyParams(params: RectangularSurveyParams | undefined): void {
+    this.surveyParams.set(params);
+    const applied = params && this.editorState.updateRectangularParams(params);
+    this.settingsError.set(
+      params && !applied
+        ? "No se puede generar la misión con estos ajustes."
+        : undefined,
+    );
+  }
+
+  toggleElements(): void {
+    this.elementsMinimized.update((minimized) => !minimized);
+    this.deletingItems.set(false);
+  }
+
+  toggleDeletion(): void {
+    this.deletingItems.update((active) => !active);
+    this.elementsMinimized.set(true);
+  }
+
+  itemClicked(seq: number): void {
+    if (this.deletingItems()) this.requestDeletion(seq);
+    else this.editorState.selectItem(seq);
+  }
+
+  mapItemClicked(seq: number): void {
+    this.itemClicked(seq);
+    if (this.deletingItems()) return;
+    this.itemsMinimized.set(false);
+    afterNextRender(
+      () => {
+        if (this.editorState.selectedItem()?.seq !== seq) return;
+        const row = this.element.nativeElement.querySelector<HTMLElement>(
+          `[data-item-seq="${seq}"]`,
+        );
+        row?.scrollIntoView?.({ block: "nearest" });
+        const control =
+          row?.querySelector<HTMLElement>("app-map-command-form input") ??
+          row?.querySelector<HTMLElement>("button[aria-pressed]");
+        control?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
+  }
+
+  requestDeletion(seq: number): void {
+    if (!this.editorState.canDeleteItem(seq)) return;
+    this.pendingDeletion.set(
+      this.missionItems().find((item) => item.seq === seq),
+    );
+  }
+
+  confirmDeletion(): void {
+    const item = this.pendingDeletion();
+    if (item && this.missionItems().includes(item))
+      this.editorState.deleteItem(item.seq);
+    this.pendingDeletion.set(undefined);
+  }
+
+  closeItemFormOnKeyboardClick(event: MouseEvent): void {
+    if (event.detail === 0) this.closeItemFormOutside(event);
+  }
+
+  closeItemFormOutside(event: Event): void {
+    const target = event.target;
+    if (!(target instanceof Element)) return;
+    if (target.closest("app-dialog, .maplibregl-marker")) return;
+    if (this.addingWaypoint() && target.closest("app-mission-map")) return;
+    const row = target.closest("[data-item-seq]");
+    if (
+      row?.getAttribute("data-item-seq") ===
+      String(this.editorState.selectedItem()?.seq)
+    )
+      return;
+    this.editorState.selectItem(undefined);
+  }
+
+  escapePressed(): void {
+    this.elementsMinimized.set(true);
+    this.deletingItems.set(false);
+    this.pendingDeletion.set(undefined);
+    this.editorState.selectItem(undefined);
+  }
 
   commandLabel(commandID: MissionCommandID): string {
     return (

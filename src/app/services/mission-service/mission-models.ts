@@ -1,3 +1,4 @@
+export const COORDINATE_INPUT_STEP = 0.00001;
 export const MISSION_COMMAND_PARAM_COUNT = 7;
 export const MAVLINK_ID_MIN = 0;
 export const MAVLINK_ID_MAX = 255;

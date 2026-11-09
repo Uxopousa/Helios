@@ -2,7 +2,11 @@ import {
   isFiniteOrUnset,
   isNonNegative,
 } from "../../../core/validation/code-validation";
-import { MissionCommandID, MissionItemForm } from "../mission-models";
+import {
+  COORDINATE_INPUT_STEP,
+  MissionCommandID,
+  MissionItemForm,
+} from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
 
@@ -50,7 +54,7 @@ export class MissionCommandWaypoint extends MissionCommand {
           unit: "°",
           min: -90,
           max: 90,
-          step: "any",
+          step: COORDINATE_INPUT_STEP,
         },
         {
           parameter: "6",
@@ -59,7 +63,7 @@ export class MissionCommandWaypoint extends MissionCommand {
           unit: "°",
           min: -180,
           max: 180,
-          step: "any",
+          step: COORDINATE_INPUT_STEP,
         },
         {
           parameter: "7",

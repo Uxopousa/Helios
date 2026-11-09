@@ -5,7 +5,8 @@
 >
   <button
     type="button"
-    class="map-tool-button map-tool-primary"
+    class="map-tool-button"
+    [class.map-tool-primary]="elementsExpanded()"
     #elementsButton
     [attr.aria-expanded]="elementsExpanded()"
     aria-controls="mission-elements-panel"
@@ -26,6 +27,8 @@
   <button
     type="button"
     class="map-tool-button"
+    [disabled]="!canUndo()"
+    (click)="undoRequested.emit()"
     title="Deshacer"
     aria-label="Deshacer"
   >
@@ -49,7 +52,10 @@
 
   <button
     type="button"
-    class="map-tool-button map-tool-danger"
+    class="map-tool-button"
+    [class.map-tool-primary]="deletionActive()"
+    [attr.aria-pressed]="deletionActive()"
+    (click)="deletionToggled.emit()"
     title="Eliminar elemento"
     aria-label="Eliminar elemento"
   >
@@ -66,6 +72,7 @@
   <button
     type="button"
     class="map-tool-button"
+    [class.map-tool-primary]="itemsExpanded()"
     #itemsButton
     [attr.aria-expanded]="itemsExpanded()"
     aria-controls="mission-items-panel"
@@ -85,6 +92,31 @@
   <button
     type="button"
     class="map-tool-button"
+    title="Validar misión"
+    aria-label="Validar misión"
+  >
+    <span
+      aria-hidden="true"
+      class="material-icon text-xl"
+      style="--icon-url: url('/assets/icons/material/check_circle.svg');"
+    ></span>
+  </button>
+  <button
+    type="button"
+    class="map-tool-button"
+    title="Exportar .plan"
+    aria-label="Exportar .plan"
+  >
+    <span
+      aria-hidden="true"
+      class="material-icon text-xl"
+      style="--icon-url: url('/assets/icons/material/download_2.svg');"
+    ></span>
+  </button>
+  <button
+    type="button"
+    class="map-tool-button"
+    [class.map-tool-primary]="configurationExpanded()"
     #configurationButton
     [attr.aria-expanded]="configurationExpanded()"
     aria-controls="mission-configuration-panel"

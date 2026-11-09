@@ -1,11 +1,15 @@
 import { computed, inject, Injectable, signal } from "@angular/core";
 
+import { hasText } from "../../core/validation/code-validation";
+import { rectangularMissionArea } from "../mission-geometry";
 import {
   GeoCoordinate,
   Mission,
   MissionCommandID,
+  MissionCommandParams,
   MISSION_SEQUENCE_MAX,
   MissionParams,
+  RectangularSurveyParams,
 } from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
@@ -13,10 +17,14 @@ interface EditingSession {
   mission: Mission;
   params: MissionParams;
   selectedItemSeq?: number;
+  manualItemSeqs: readonly number[];
+  surveyArea: readonly GeoCoordinate[];
 }
 
 @Injectable({ providedIn: "root" })
 export class MissionEditorState {
+  readonly surveyArea = computed(() => this.session()?.surveyArea);
+  readonly canUndo = computed(() => this.history().length > 0);
   readonly mission = computed(() => this.session()?.mission);
   readonly params = computed(() => this.session()?.params);
   readonly selectedItem = computed(() => {
@@ -27,10 +35,25 @@ export class MissionEditorState {
   });
 
   private readonly missionService = inject(MissionService);
+  private readonly history = signal<readonly EditingSession[]>([]);
   private readonly session = signal<EditingSession | undefined>(undefined);
 
   startEditing(mission: Mission, params: MissionParams): void {
-    this.session.set(structuredClone({ mission, params }));
+    this.history.set([]);
+    this.session.set({
+      ...structuredClone({ mission, params }),
+      manualItemSeqs: [],
+      surveyArea:
+        params.type === "rectangular" ? rectangularMissionArea(params) : [],
+    });
+  }
+
+  undo(): void {
+    const history = this.history();
+    const previous = history.at(-1);
+    if (!previous) return;
+    this.history.set(history.slice(0, -1));
+    this.session.set(previous);
   }
 
   selectItem(seq: number | undefined): void {
@@ -45,8 +68,183 @@ export class MissionEditorState {
     });
   }
 
+  renameMission(name: string): void {
+    if (!hasText(name)) return;
+    this.updateMission((session) =>
+      !session || session.mission.name === name
+        ? session
+        : {
+            ...session,
+            mission: { ...session.mission, name },
+            params: { ...session.params, name },
+          },
+    );
+  }
+
+  updateRectangularParams(changes: RectangularSurveyParams): boolean {
+    let applied = false;
+    this.updateMission((session) => {
+      if (!session || session.params.type !== "rectangular") return session;
+      const previous = session.params;
+      const params = { ...previous, ...changes };
+      let generated: Mission;
+      try {
+        generated = this.missionService.createRectangularMission(params);
+      } catch {
+        return session;
+      }
+      applied = true;
+      if (
+        Object.entries(changes).every(
+          ([key, value]) =>
+            previous[key as keyof RectangularSurveyParams] === value,
+        )
+      )
+        return session;
+      const geometryFields: (keyof RectangularSurveyParams)[] = [
+        "width",
+        "length",
+        "spacing",
+        "latitude",
+        "longitude",
+        "orientation",
+      ];
+      const regenerate = geometryFields.some(
+        (key) => previous[key] !== params[key],
+      );
+      let manualItemSeqs = session.manualItemSeqs;
+      let selectedItemSeq = session.selectedItemSeq;
+      let items = session.mission.items;
+      let surveyArea = session.surveyArea;
+      if (regenerate) {
+        surveyArea = rectangularMissionArea(params);
+        const manual = items.filter((item) =>
+          manualItemSeqs.includes(item.seq),
+        );
+        const insertionIndex = generated.items.length - 1;
+        selectedItemSeq = manual.findIndex(
+          (item) => item.seq === selectedItemSeq,
+        );
+        selectedItemSeq =
+          selectedItemSeq >= 0 ? insertionIndex + selectedItemSeq : undefined;
+        items = [
+          ...generated.items.slice(0, -1),
+          ...manual,
+          generated.items[generated.items.length - 1],
+        ];
+        manualItemSeqs = manual.map((_, index) => insertionIndex + index);
+        if (items.length - 1 > MISSION_SEQUENCE_MAX) {
+          applied = false;
+          return session;
+        }
+      }
+      items = items.map((item, seq) => {
+        const itemParams = { ...item.params };
+        if (
+          previous.altitude !== params.altitude &&
+          [
+            MissionCommandID.TAKEOFF,
+            MissionCommandID.WAYPOINT,
+            MissionCommandID.LOITER_TIME,
+          ].includes(item.commandID)
+        )
+          itemParams["7"] = params.altitude;
+        if (
+          previous.speed !== params.speed &&
+          item.commandID === MissionCommandID.CHANGE_SPEED
+        )
+          itemParams["2"] = params.speed;
+        return { ...item, seq, params: itemParams };
+      });
+      return {
+        ...session,
+        params,
+        mission: { ...session.mission, items },
+        manualItemSeqs,
+        selectedItemSeq,
+        surveyArea:
+          previous.altitude !== params.altitude
+            ? surveyArea.map((point) => ({
+                ...point,
+                altitude: params.altitude,
+              }))
+            : surveyArea,
+      };
+    });
+    return applied;
+  }
+
+  canDeleteItem(seq: number): boolean {
+    return this.canReorderItem(seq);
+  }
+
+  deleteItem(seq: number): void {
+    this.updateMission((session) => {
+      if (!session || !this.canDeleteItem(seq)) return session;
+      const selected = session.mission.items.find(
+        (item) => item.seq === session.selectedItemSeq,
+      );
+      const remaining = session.mission.items.filter(
+        (item) => item.seq !== seq,
+      );
+      const selectedIndex = selected ? remaining.indexOf(selected) : -1;
+      return {
+        ...session,
+        mission: {
+          ...session.mission,
+          items: remaining.map((item, seq) =>
+            item.seq === seq ? item : { ...item, seq },
+          ),
+        },
+        selectedItemSeq: selectedIndex >= 0 ? selectedIndex : undefined,
+        manualItemSeqs: session.manualItemSeqs
+          .filter((itemSeq) => itemSeq !== seq)
+          .map((itemSeq) => (itemSeq > seq ? itemSeq - 1 : itemSeq)),
+      };
+    });
+  }
+
+  updateItemParams(seq: number, changes: Partial<MissionCommandParams>): void {
+    this.updateMission((session) => {
+      if (!session) return session;
+      const index = session.mission.items.findIndex((item) => item.seq === seq);
+      if (index < 0) return session;
+      const item = session.mission.items[index];
+      const params = { ...item.params, ...changes };
+      if (!this.missionService.buildMissionItem({ ...item, params }))
+        return session;
+      if (
+        Object.entries(changes).every(([parameter, value]) =>
+          Object.is(
+            item.params[parameter as keyof MissionCommandParams],
+            value,
+          ),
+        )
+      )
+        return session;
+      const items = [...session.mission.items];
+      items[index] = { ...item, params };
+      const tolerance = 1e-9;
+      const surveyArea =
+        item.commandID === MissionCommandID.WAYPOINT &&
+        !session.manualItemSeqs.includes(seq)
+          ? session.surveyArea.map((point) =>
+              Math.abs(point.latitude - item.params["5"]) < tolerance &&
+              Math.abs(point.longitude - item.params["6"]) < tolerance
+                ? {
+                    latitude: params["5"],
+                    longitude: params["6"],
+                    altitude: params["7"],
+                  }
+                : point,
+            )
+          : session.surveyArea;
+      return { ...session, mission: { ...session.mission, items }, surveyArea };
+    });
+  }
+
   addWaypoint(position: Pick<GeoCoordinate, "latitude" | "longitude">): void {
-    this.session.update((session) => {
+    this.updateMission((session) => {
       if (!session) return session;
       const original = session.mission.items;
       const rtlIndex = original.findIndex(
@@ -90,6 +288,7 @@ export class MissionEditorState {
           ),
         },
         selectedItemSeq: rtlIndex,
+        manualItemSeqs: [...session.manualItemSeqs, rtlIndex],
       };
     });
   }
@@ -115,7 +314,7 @@ export class MissionEditorState {
   }
 
   reorderItems(previousIndex: number, currentIndex: number): void {
-    this.session.update((session) => {
+    this.updateMission((session) => {
       if (!session || previousIndex === currentIndex) return session;
       const original = session.mission.items;
       if (
@@ -149,7 +348,23 @@ export class MissionEditorState {
         selectedItemSeq: selectedItem
           ? reordered.indexOf(selectedItem)
           : undefined,
+        manualItemSeqs: reordered.flatMap((item, seq) =>
+          session.manualItemSeqs.includes(item.seq) ? [seq] : [],
+        ),
       };
     });
+  }
+  private updateMission(
+    update: (session: EditingSession | undefined) => EditingSession | undefined,
+  ): void {
+    const previous = this.session();
+    const next = update(previous);
+    if (
+      previous &&
+      next &&
+      (previous.mission !== next.mission || previous.params !== next.params)
+    )
+      this.history.update((history) => [...history, previous]);
+    this.session.set(next);
   }
 }

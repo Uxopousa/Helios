@@ -7,7 +7,10 @@ import {
   Validators,
 } from "@angular/forms";
 
-import { RectangularSurveyParams } from "../../../../services/mission-service/mission-models";
+import {
+  COORDINATE_INPUT_STEP,
+  RectangularSurveyParams,
+} from "../../../../services/mission-service/mission-models";
 
 const MIN_POSITIVE_VALUE = Number.MIN_VALUE;
 const MAX_FINITE_VALUE = Number.MAX_VALUE;
@@ -49,7 +52,7 @@ function isFiniteNumber(value: unknown): value is number {
           <input
             [id]="'survey-' + field.name"
             type="number"
-            step="any"
+            [step]="field.step ?? 'any'"
             [formControlName]="field.name"
             [min]="field.min"
             [max]="field.max"
@@ -82,6 +85,7 @@ export class RectangularMissionForm implements OnChanges {
     label: string;
     min: number;
     max: number;
+    step?: number;
   }[] = [
     {
       name: "width",
@@ -100,12 +104,14 @@ export class RectangularMissionForm implements OnChanges {
       label: "Latitud del centro (°)",
       min: -MAX_LATITUDE,
       max: MAX_LATITUDE,
+      step: COORDINATE_INPUT_STEP,
     },
     {
       name: "longitude",
       label: "Longitud del centro (°)",
       min: -MAX_LONGITUDE,
       max: MAX_LONGITUDE,
+      step: COORDINATE_INPUT_STEP,
     },
     {
       name: "orientation",
@@ -172,6 +178,13 @@ export class RectangularMissionForm implements OnChanges {
 
   ngOnChanges(): void {
     const params = this.initialParams();
-    if (params) this.form.patchValue(params, { emitEvent: false });
+    if (params) {
+      for (const key of Object.keys(
+        this.form.controls,
+      ) as (keyof RectangularSurveyParams)[]) {
+        if (!Object.is(this.form.controls[key].value, params[key]))
+          this.form.controls[key].setValue(params[key], { emitEvent: false });
+      }
+    }
   }
 }
