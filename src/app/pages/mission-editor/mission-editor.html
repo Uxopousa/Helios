@@ -202,13 +202,18 @@
                   $event.currentIndex
                 )
               "
-              class="flex flex-col gap-2"
+              class="mission-items-list flex flex-col gap-2"
               aria-label="Items"
             >
               @for (item of missionItems(); track item.seq) {
                 <li
                   cdkDrag
                   [cdkDragData]="item"
+                  [cdkDragPreviewClass]="[
+                    'shadow-xl',
+                    'ring-2',
+                    'ring-primary-500',
+                  ]"
                   [cdkDragDisabled]="!editorState.canReorderItem(item.seq)"
                   [class.border-primary-500]="
                     editorState.selectedItem()?.seq === item.seq
@@ -217,7 +222,7 @@
                   [class.ring-primary-500]="
                     editorState.selectedItem()?.seq === item.seq
                   "
-                  class="flex items-center gap-3 rounded-xl border border-slate-200 bg-surface-light p-3 transition-colors dark:border-slate-700 dark:bg-surface-dark"
+                  class="mission-item flex items-center gap-3 rounded-xl border border-slate-200 bg-surface-light p-3 transition-colors dark:border-slate-700 dark:bg-surface-dark"
                 >
                   <span
                     cdkDragHandle
@@ -239,7 +244,15 @@
                   </span>
                   <button
                     type="button"
-                    class="flex min-w-0 flex-1 items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary-500"
+                    cdkDragHandle
+                    [cdkDragHandleDisabled]="
+                      !editorState.canReorderItem(item.seq)
+                    "
+                    [class.cursor-grab]="editorState.canReorderItem(item.seq)"
+                    [class.active:cursor-grabbing]="
+                      editorState.canReorderItem(item.seq)
+                    "
+                    class="flex min-w-0 flex-1 touch-none select-none items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary-500"
                     [attr.aria-label]="
                       'Seleccionar item ' +
                       (item.seq + 1) +

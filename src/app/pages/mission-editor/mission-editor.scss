@@ -150,6 +150,31 @@
   background: #334155;
 }
 
+.mission-item.cdk-drag-placeholder {
+  border-color: var(--color-primary-500);
+  border-style: dashed;
+  background: color-mix(in srgb, var(--color-primary-500) 12%, transparent);
+  box-shadow: none;
+}
+
+.mission-item.cdk-drag-placeholder > * {
+  visibility: hidden;
+}
+
+.mission-items-list.cdk-drop-list-dragging
+  .mission-item:not(.cdk-drag-placeholder),
+.mission-item.cdk-drag-animating {
+  transition: transform 180ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mission-items-list.cdk-drop-list-dragging
+    .mission-item:not(.cdk-drag-placeholder),
+  .mission-item.cdk-drag-animating {
+    transition-duration: 0s;
+  }
+}
+
 @media (width <= 1023px) {
   .mission-editor-adjustments {
     top: 4rem;
