@@ -12,6 +12,7 @@ import {
   MissionCommandID,
   MissionCommandParams,
   MissionItem,
+  MissionItemForm,
 } from "../mission-models";
 
 const DEFAULT_PARAM_VALUE = 0;
@@ -28,6 +29,7 @@ const PARAMETER_NAMES: (keyof MissionCommandParams)[] = [
 export interface IMissionCommand extends MissionItem {
   buildFromParams(params: MissionCommandParams): this;
   validateCurrentParams(): boolean;
+  getFormValues(): MissionItemForm;
 }
 
 export abstract class MissionCommand implements IMissionCommand {
@@ -53,6 +55,11 @@ export abstract class MissionCommand implements IMissionCommand {
   buildFromParams(params: MissionCommandParams): this {
     this.params = { ...params };
     return this;
+  }
+
+  // eslint-disable-next-line class-methods-use-this
+  getFormValues(): MissionItemForm {
+    return { fields: [] };
   }
 
   protected hasNumericParams(): boolean {

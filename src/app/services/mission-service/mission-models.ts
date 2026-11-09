@@ -67,6 +67,21 @@ export interface MissionItem {
   params: MissionCommandParams;
 }
 
+export interface MissionItemFormField {
+  parameter: keyof MissionCommandParams;
+  label: string;
+  value: number;
+  unit?: string;
+  min?: number;
+  max?: number;
+  step?: number | "any";
+  allowUnset?: boolean;
+}
+
+export interface MissionItemForm {
+  fields: MissionItemFormField[];
+}
+
 export interface Mission {
   name: string;
   items: MissionItem[];
