@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   Mission,
   MissionCommandID,
+  MissionItem,
   RectangularMissionParams,
   SpeedType,
 } from "./mission-models";
@@ -151,5 +152,76 @@ describe("MissionService: misión rectangular", () => {
         spacing: Number.MIN_VALUE,
       }),
     ).toThrow("too many points");
+  });
+});
+
+describe("MissionService: construcción unificada de comandos", () => {
+  const service = new MissionService();
+
+  it("completa parámetros parciales sin modificar los datos proporcionados", () => {
+    const position = { "5": 42.5, "6": -1.5, "7": 60 } as const;
+    const command = service.buildMissionCommandFromParams(
+      MissionCommandID.WAYPOINT,
+      position,
+    )!;
+    expect(command.params).toEqual({
+      "1": 0,
+      "2": 0,
+      "3": 0,
+      "4": 0,
+      ...position,
+    });
+    expect(position).toEqual({ "5": 42.5, "6": -1.5, "7": 60 });
+    command.params["1"] = 30;
+    expect(
+      service.buildMissionCommandFromParams(MissionCommandID.WAYPOINT)!.params[
+        "1"
+      ],
+    ).toBe(0);
+    expect(
+      service.buildMissionCommandFromParams(MissionCommandID.WAYPOINT, {
+        "5": 91,
+      }),
+    ).toBeUndefined();
+  });
+
+  it.each([
+    undefined,
+    {},
+    { "1": 0 },
+    { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "7": undefined },
+    { "1": 0, "2": 0, "3": 0, "4": 0, "5": 0, "6": 0, "8": 0 },
+  ])(
+    "rechaza parámetros incompletos o mal formados al cargar un item: %j",
+    (invalidParams) => {
+      const item = {
+        seq: 0,
+        systemID: 1,
+        componentID: 1,
+        commandID: MissionCommandID.RTL,
+        params: invalidParams,
+      } as unknown as MissionItem;
+      expect(service.buildMissionItem(item)).toBeUndefined();
+      expect(service.isValidMissionItem(item)).toBe(false);
+    },
+  );
+
+  it("conserva los identificadores y parámetros completos de un item cargado", () => {
+    const item: MissionItem = {
+      seq: 5,
+      systemID: 2,
+      componentID: 3,
+      commandID: MissionCommandID.IMAGE_START_CAPTURE,
+      params: { "1": 7, "2": 2, "3": 0, "4": 0, "5": 0, "6": 0, "7": 0 },
+    };
+    const command = service.buildMissionItem(item)!;
+    expect({
+      seq: command.seq,
+      systemID: command.systemID,
+      componentID: command.componentID,
+      params: command.params,
+    }).toEqual({ seq: 5, systemID: 2, componentID: 3, params: item.params });
+    command.params["2"] = 5;
+    expect(item.params["2"]).toBe(2);
   });
 });

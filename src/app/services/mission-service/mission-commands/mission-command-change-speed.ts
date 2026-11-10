@@ -13,6 +13,13 @@ import { MissionCommand } from "./mission-command";
 export class MissionCommandChangeSpeed extends MissionCommand {
   override readonly commandID = MissionCommandID.CHANGE_SPEED;
 
+  constructor() {
+    super();
+    this.params["1"] = SpeedType.GROUNDSPEED;
+    this.params["2"] = -1;
+    this.params["3"] = -1;
+  }
+
   private static isNonNegativeOrDefault(value: number): boolean {
     const KEEP_CURRENT_VALUE = -1;
     const RESTORE_VEHICLE_DEFAULT = -2;

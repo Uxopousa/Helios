@@ -31,6 +31,30 @@ describe("Command forms through the existing factory", () => {
   const service = new MissionService();
 
   it.each(definitions)(
+    "creates a valid default command %s through the factory",
+    (commandID) => {
+      const command = service.buildMissionCommandFromParams(commandID)!;
+      expect(command.commandID).toBe(commandID);
+      expect(command.validateCurrentParams()).toBe(true);
+    },
+  );
+
+  it("uses ground speed and starts single-photo capture with a valid sequence", () => {
+    expect(
+      service.buildMissionCommandFromParams(MissionCommandID.CHANGE_SPEED)!
+        .params,
+    ).toMatchObject({ "1": 1, "2": -1, "3": -1 });
+    expect(
+      service.buildMissionCommandFromParams(
+        MissionCommandID.IMAGE_START_CAPTURE,
+      )!.params,
+    ).toMatchObject({ "3": 1, "4": 1 });
+    expect(
+      service.buildMissionCommandFromParams(-1 as MissionCommandID),
+    ).toBeUndefined();
+  });
+
+  it.each(definitions)(
     "exposes the used parameters of command %s",
     (commandID, expected) => {
       const command = service.buildMissionCommandFromParams(commandID, params)!;

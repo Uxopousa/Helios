@@ -6,6 +6,12 @@ import { MissionCommand } from "./mission-command";
 export class MissionCommandLoiterTime extends MissionCommand {
   override readonly commandID = MissionCommandID.LOITER_TIME;
 
+  constructor() {
+    super();
+    this.params["1"] = 10;
+    this.params["4"] = NaN;
+  }
+
   override getFormValues(): MissionItemForm {
     return {
       fields: [

@@ -9,6 +9,12 @@ import { MissionCommand } from "./mission-command";
 export class MissionCommandImageStartCapture extends MissionCommand {
   override readonly commandID = MissionCommandID.IMAGE_START_CAPTURE;
 
+  constructor() {
+    super();
+    this.params["3"] = 1;
+    this.params["4"] = 1;
+  }
+
   private static hasValidCaptureSequence(
     imageCount: number,
     sequenceNumber: number,

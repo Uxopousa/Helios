@@ -24,6 +24,7 @@ import {
   LocalPoint,
   MAVLINK_ID_MIN,
   MAVLINK_ID_MAX,
+  MISSION_COMMAND_PARAM_COUNT,
   MISSION_SEQUENCE_START,
   MISSION_SEQUENCE_MAX,
   Mission,
@@ -95,7 +96,7 @@ export class MissionService {
 
   buildMissionCommandFromParams(
     commandID: MissionCommandID,
-    params: MissionCommandParams,
+    params: Partial<MissionCommandParams> = {},
   ): IMissionCommand | undefined {
     if (
       typeof commandID !== "number" ||
@@ -107,13 +108,18 @@ export class MissionService {
       return undefined;
 
     const Command = this.commandConstructors[commandID];
-    const command = new Command().buildFromParams(params);
+    const command = new Command();
+    command.buildFromParams({ ...command.params, ...params });
     return command.validateCurrentParams() ? command : undefined;
   }
 
   buildMissionItem(item: MissionItem): IMissionCommand | undefined {
     if (
       !item ||
+      !item.params ||
+      typeof item.params !== "object" ||
+      Array.isArray(item.params) ||
+      Object.keys(item.params).length !== MISSION_COMMAND_PARAM_COUNT ||
       !isIntegerInRange(
         item.seq,
         MISSION_SEQUENCE_START,

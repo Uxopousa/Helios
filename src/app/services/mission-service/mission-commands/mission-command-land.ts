@@ -14,6 +14,11 @@ import { MissionCommand } from "./mission-command";
 export class MissionCommandLand extends MissionCommand {
   override readonly commandID = MissionCommandID.LAND;
 
+  constructor() {
+    super();
+    this.params["4"] = NaN;
+  }
+
   override getFormValues(): MissionItemForm {
     return {
       fields: [

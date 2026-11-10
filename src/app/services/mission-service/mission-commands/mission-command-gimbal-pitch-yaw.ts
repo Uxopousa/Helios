@@ -18,6 +18,14 @@ export class MissionCommandGimbalPitchYaw extends MissionCommand {
     .filter((value): value is number => typeof value === "number")
     .reduce((mask, flag) => mask | flag, GimbalManagerFlags.NONE);
 
+  constructor() {
+    super();
+    this.params["1"] = NaN;
+    this.params["2"] = NaN;
+    this.params["3"] = NaN;
+    this.params["4"] = NaN;
+  }
+
   private static isValidAngle(value: number): boolean {
     const MAX_ABSOLUTE_GIMBAL_ANGLE_DEGREES = 180;
     return (
