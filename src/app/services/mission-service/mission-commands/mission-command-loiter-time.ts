@@ -1,10 +1,42 @@
 import { isNonNegative } from "../../../core/validation/code-validation";
-import { MissionCommandID } from "../mission-models";
+import { MissionItemForm, MissionCommandID } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
 
 export class MissionCommandLoiterTime extends MissionCommand {
   override readonly commandID = MissionCommandID.LOITER_TIME;
+
+  override getFormValues(): MissionItemForm {
+    return {
+      fields: [
+        this.formField("1", "Duración de la espera", {
+          unit: "s",
+          min: 0,
+          step: "any",
+        }),
+        this.formField("2", "Orientación requerida", {
+          control: "select",
+          options: [
+            { value: 0, label: "No" },
+            { value: 1, label: "Sí" },
+          ],
+        }),
+        this.formField("3", "Radio de espera", {
+          unit: "m",
+          step: "any",
+        }),
+        this.formField("4", "Trayectoria de salida", {
+          control: "select",
+          allowUnset: true,
+          options: [
+            { value: 0, label: "Desde el centro" },
+            { value: 1, label: "Desde el punto de salida" },
+          ],
+        }),
+        ...this.positionFields(),
+      ],
+    };
+  }
 
   override validateCurrentParams(): boolean {
     if (!this.hasNumericParams()) return false;

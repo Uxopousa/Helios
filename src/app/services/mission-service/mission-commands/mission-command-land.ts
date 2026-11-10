@@ -3,12 +3,41 @@ import {
   isIntegerInRange,
   isNonNegative,
 } from "../../../core/validation/code-validation";
-import { MissionCommandID, PrecisionLandMode } from "../mission-models";
+import {
+  MissionItemForm,
+  MissionCommandID,
+  PrecisionLandMode,
+} from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
 
 export class MissionCommandLand extends MissionCommand {
   override readonly commandID = MissionCommandID.LAND;
+
+  override getFormValues(): MissionItemForm {
+    return {
+      fields: [
+        this.formField("1", "Altitud de aborto", {
+          unit: "m",
+          min: 0,
+          step: "any",
+        }),
+        this.formField("2", "Aterrizaje de precisión", {
+          control: "select",
+          options: [
+            { value: PrecisionLandMode.DISABLED, label: "Deshabilitado" },
+            {
+              value: PrecisionLandMode.OPPORTUNISTIC,
+              label: "Si está disponible",
+            },
+            { value: PrecisionLandMode.REQUIRED, label: "Obligatorio" },
+          ],
+        }),
+        this.yawField(),
+        ...this.positionFields(),
+      ],
+    };
+  }
 
   override validateCurrentParams(): boolean {
     if (!this.hasNumericParams()) return false;

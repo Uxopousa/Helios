@@ -2,7 +2,11 @@ import {
   isIntegerInRange,
   isNonNegative,
 } from "../../../core/validation/code-validation";
-import { MissionCommandID, SpeedType } from "../mission-models";
+import {
+  MissionItemForm,
+  MissionCommandID,
+  SpeedType,
+} from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
 
@@ -17,6 +21,27 @@ export class MissionCommandChangeSpeed extends MissionCommand {
       value === KEEP_CURRENT_VALUE ||
       value === RESTORE_VEHICLE_DEFAULT
     );
+  }
+
+  override getFormValues(): MissionItemForm {
+    return {
+      description: "La velocidad se configura respecto al suelo.",
+      fields: [
+        this.formField("2", "Velocidad", {
+          unit: "m/s",
+          min: -2,
+          step: "any",
+          hint: "-1: mantener la actual. -2: usar la predeterminada.",
+        }),
+        this.formField("3", "Acelerador", {
+          unit: "%",
+          min: -2,
+          max: 100,
+          step: "any",
+          hint: "-1: mantener el actual. -2: usar el predeterminado.",
+        }),
+      ],
+    };
   }
 
   override validateCurrentParams(): boolean {

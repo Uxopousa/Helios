@@ -2,12 +2,22 @@ import {
   hasValidFlags,
   isFiniteOrUnset,
 } from "../../../core/validation/code-validation";
-import { MissionCommandID, NavTakeoffFlags } from "../mission-models";
+import {
+  MissionItemForm,
+  MissionCommandID,
+  NavTakeoffFlags,
+} from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
 
 export class MissionCommandTakeoff extends MissionCommand {
   override readonly commandID = MissionCommandID.TAKEOFF;
+
+  override getFormValues(): MissionItemForm {
+    return {
+      fields: [this.yawField(), ...this.positionFields()],
+    };
+  }
 
   override validateCurrentParams(): boolean {
     if (!this.hasNumericParams()) return false;

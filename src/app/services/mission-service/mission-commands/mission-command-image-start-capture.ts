@@ -2,7 +2,7 @@ import {
   isNonNegative,
   isNonNegativeInteger,
 } from "../../../core/validation/code-validation";
-import { MissionCommandID } from "../mission-models";
+import { MissionItemForm, MissionCommandID } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
 
@@ -19,6 +19,36 @@ export class MissionCommandImageStartCapture extends MissionCommand {
     return imageCount === SINGLE_IMAGE_COUNT
       ? sequenceNumber >= FIRST_SINGLE_CAPTURE_SEQUENCE
       : sequenceNumber === UNUSED_SEQUENCE_FOR_MULTIPLE_IMAGES;
+  }
+
+  override getFormValues(): MissionItemForm {
+    return {
+      fields: [
+        this.formField("1", "ID de cámara", {
+          min: 0,
+          max: 255,
+          integer: true,
+          step: 1,
+          hint: "0: todas las cámaras.",
+        }),
+        this.formField("2", "Intervalo entre fotos", {
+          unit: "s",
+          min: 0,
+          step: "any",
+        }),
+        this.formField("3", "Número de fotos", {
+          min: 0,
+          integer: true,
+          step: 1,
+          hint: "0: captura continua.",
+        }),
+        this.formField("4", "Número de secuencia", {
+          min: 0,
+          integer: true,
+          step: 1,
+        }),
+      ],
+    };
   }
 
   override validateCurrentParams(): boolean {

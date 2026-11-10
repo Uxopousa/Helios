@@ -111,11 +111,12 @@ describe("Waypoint form through the command factory", () => {
     expect(command.validateCurrentParams()).toBe(true);
   });
 
-  it("keeps commands whose forms are pending available through the factory", () => {
+  it("describes RTL without editable parameters", () => {
     const command = service.buildMissionItem({
       ...waypoint,
       commandID: MissionCommandID.RTL,
     })!;
-    expect(command.getFormValues()).toEqual({ fields: [] });
+    expect(command.getFormValues().fields).toEqual([]);
+    expect(command.getFormValues().description).toBeTruthy();
   });
 });

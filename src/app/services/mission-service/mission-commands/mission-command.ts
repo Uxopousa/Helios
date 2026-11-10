@@ -59,11 +59,6 @@ export abstract class MissionCommand implements IMissionCommand {
     return this;
   }
 
-  // eslint-disable-next-line class-methods-use-this
-  getFormValues(): MissionItemForm {
-    return { fields: [] };
-  }
-
   protected formField(
     parameter: keyof MissionCommandParams,
     label: string,
@@ -131,5 +126,6 @@ export abstract class MissionCommand implements IMissionCommand {
     );
   }
 
+  abstract getFormValues(): MissionItemForm;
   abstract validateCurrentParams(): boolean;
 }

@@ -1,0 +1,72 @@
+import { describe, expect, it } from "vitest";
+
+import { MissionCommandID, MissionCommandParams } from "../mission-models";
+import { MissionService } from "../mission-service";
+
+const params: MissionCommandParams = {
+  "1": 0,
+  "2": 0,
+  "3": 0,
+  "4": 0,
+  "5": 0,
+  "6": 0,
+  "7": 0,
+};
+
+const definitions: [MissionCommandID, string[]][] = [
+  [MissionCommandID.WAYPOINT, ["1", "2", "3", "4", "5", "6", "7"]],
+  [MissionCommandID.TAKEOFF, ["4", "5", "6", "7"]],
+  [MissionCommandID.LAND, ["1", "2", "4", "5", "6", "7"]],
+  [MissionCommandID.LOITER_TIME, ["1", "2", "3", "4", "5", "6", "7"]],
+  [MissionCommandID.RTL, []],
+  [MissionCommandID.CHANGE_SPEED, ["2", "3"]],
+  [MissionCommandID.GIMBAL_PITCHYAW, ["1", "2", "3", "4", "5", "7"]],
+  [MissionCommandID.IMAGE_START_CAPTURE, ["1", "2", "3", "4"]],
+  [MissionCommandID.IMAGE_STOP_CAPTURE, ["1"]],
+  [MissionCommandID.VIDEO_START_CAPTURE, ["1", "2", "3"]],
+  [MissionCommandID.VIDEO_STOP_CAPTURE, ["1", "2"]],
+];
+
+describe("Command forms through the existing factory", () => {
+  const service = new MissionService();
+
+  it.each(definitions)(
+    "exposes the used parameters of command %s",
+    (commandID, expected) => {
+      const command = service.buildMissionCommandFromParams(commandID, params)!;
+      const form = command.getFormValues();
+      expect(form.fields.map((field) => field.parameter)).toEqual(expected);
+      expect(new Set(form.fields.map((field) => field.parameter)).size).toBe(
+        expected.length,
+      );
+      expect(
+        form.fields.every(
+          (field) =>
+            field.label.length > 0 &&
+            Object.is(field.value, command.params[field.parameter]),
+        ),
+      ).toBe(true);
+      expect(command.validateCurrentParams()).toBe(true);
+    },
+  );
+
+  it.each([
+    MissionCommandID.TAKEOFF,
+    MissionCommandID.LAND,
+    MissionCommandID.LOITER_TIME,
+  ])("shares the position fields for command %s", (commandID) => {
+    const waypoint = service
+      .buildMissionCommandFromParams(MissionCommandID.WAYPOINT, params)!
+      .getFormValues();
+    const form = service
+      .buildMissionCommandFromParams(commandID, params)!
+      .getFormValues();
+    expect(
+      form.fields.filter((field) => ["5", "6", "7"].includes(field.parameter)),
+    ).toEqual(
+      waypoint.fields.filter((field) =>
+        ["5", "6", "7"].includes(field.parameter),
+      ),
+    );
+  });
+});
