@@ -3,6 +3,7 @@ import {
   isIntegerInRange,
 } from "../../../core/validation/code-validation";
 import {
+  COORDINATE_INPUT_STEP,
   DEFAULT_SYSTEM_ID,
   DEFAULT_COMPONENT_ID,
   MAVLINK_ID_MIN,
@@ -13,6 +14,7 @@ import {
   MissionCommandParams,
   MissionItem,
   MissionItemForm,
+  MissionItemFormField,
 } from "../mission-models";
 
 const DEFAULT_PARAM_VALUE = 0;
@@ -60,6 +62,40 @@ export abstract class MissionCommand implements IMissionCommand {
   // eslint-disable-next-line class-methods-use-this
   getFormValues(): MissionItemForm {
     return { fields: [] };
+  }
+
+  protected formField(
+    parameter: keyof MissionCommandParams,
+    label: string,
+    metadata: Omit<MissionItemFormField, "parameter" | "label" | "value"> = {},
+  ): MissionItemFormField {
+    return { parameter, label, value: this.params[parameter], ...metadata };
+  }
+
+  protected positionFields(): MissionItemFormField[] {
+    return [
+      this.formField("5", "Latitud", {
+        unit: "°",
+        min: -90,
+        max: 90,
+        step: COORDINATE_INPUT_STEP,
+      }),
+      this.formField("6", "Longitud", {
+        unit: "°",
+        min: -180,
+        max: 180,
+        step: COORDINATE_INPUT_STEP,
+      }),
+      this.formField("7", "Altitud", { unit: "m", step: "any" }),
+    ];
+  }
+
+  protected yawField(): MissionItemFormField {
+    return this.formField("4", "Orientación", {
+      unit: "°",
+      step: "any",
+      allowUnset: true,
+    });
   }
 
   protected hasNumericParams(): boolean {
