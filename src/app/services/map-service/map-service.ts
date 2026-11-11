@@ -12,26 +12,55 @@ import { MissionService } from "../mission-service/mission-service";
 
 import { MapMissionItem } from "./map-models";
 
+function sameCoordinates(
+  first: readonly MissionModels.GeoCoordinate[],
+  second: readonly MissionModels.GeoCoordinate[],
+): boolean {
+  return (
+    first.length === second.length &&
+    first.every(
+      (point, index) =>
+        point.latitude === second[index].latitude &&
+        point.longitude === second[index].longitude &&
+        point.altitude === second[index].altitude,
+    )
+  );
+}
+
 @Injectable()
 export class MapService {
   readonly path: Signal<readonly MissionModels.GeoCoordinate[]>;
   readonly area: Signal<readonly MissionModels.GeoCoordinate[]>;
   readonly items = computed(() => this.itemsState());
 
-  private readonly itemsState = signal<readonly MapMissionItem[]>([]);
+  private readonly itemsState = signal<readonly MapMissionItem[]>([], {
+    equal: (first, second) =>
+      sameCoordinates(first, second) &&
+      first.every(
+        (item, index) =>
+          item.seq === second[index].seq &&
+          item.number === second[index].number &&
+          item.kind === second[index].kind &&
+          item.label === second[index].label &&
+          item.icon === second[index].icon,
+      ),
+  });
   private readonly areaState = signal<readonly MissionModels.GeoCoordinate[]>(
     [],
+    { equal: sameCoordinates },
   );
 
   private readonly missionService = inject(MissionService);
 
   constructor() {
-    this.path = computed(() =>
-      this.items().map(({ latitude, longitude, altitude }) => ({
-        latitude,
-        longitude,
-        altitude,
-      })),
+    this.path = computed(
+      () =>
+        this.items().map(({ latitude, longitude, altitude }) => ({
+          latitude,
+          longitude,
+          altitude,
+        })),
+      { equal: sameCoordinates },
     );
     this.area = this.areaState.asReadonly();
   }

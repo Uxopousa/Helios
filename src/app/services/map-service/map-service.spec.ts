@@ -15,6 +15,87 @@ describe("MapService: rectangular area", () => {
     TestBed.configureTestingModule({ providers: [MapService] });
   });
 
+  it("preserves map projections when the mission name, speed or camera settings change", () => {
+    const map = TestBed.inject(MapService);
+    const service = TestBed.inject(MissionService);
+    const mission = service.createRectangularMission(RECTANGULAR_MISSION_SEED);
+    const video = service.buildMissionCommandFromParams(
+      MissionCommandID.VIDEO_START_CAPTURE,
+    )!;
+    mission.items.splice(mission.items.length - 1, 0, {
+      ...mission.items[0],
+      seq: mission.items.length - 1,
+      commandID: video.commandID,
+      params: video.params,
+    });
+    mission.items.at(-1)!.seq = mission.items.length - 1;
+    map.setMission(mission, RECTANGULAR_MISSION_SEED);
+    const path = map.path();
+    const area = map.area();
+    const markers = map.items();
+    const changed = structuredClone(mission);
+    changed.name = "Otro nombre";
+    changed.items[1].params["2"] = 8;
+    changed.items.at(-2)!.params["2"] = 2;
+    map.setMission(changed, {
+      ...RECTANGULAR_MISSION_SEED,
+      name: changed.name,
+      speed: 8,
+    });
+    expect(map.path()).toBe(path);
+    expect(map.area()).toBe(area);
+    expect(map.items()).toBe(markers);
+  });
+
+  it("updates marker numbering without changing the route when an action is inserted", () => {
+    const map = TestBed.inject(MapService);
+    const service = TestBed.inject(MissionService);
+    const mission = service.createRectangularMission(RECTANGULAR_MISSION_SEED);
+    map.setMission(mission, RECTANGULAR_MISSION_SEED);
+    const path = map.path();
+    const area = map.area();
+    const markers = map.items();
+    const video = service.buildMissionCommandFromParams(
+      MissionCommandID.VIDEO_START_CAPTURE,
+    )!;
+    mission.items.splice(3, 0, {
+      ...mission.items[0],
+      seq: 3,
+      commandID: video.commandID,
+      params: video.params,
+    });
+    mission.items = mission.items.map((item, seq) => ({ ...item, seq }));
+    map.setMission(mission, RECTANGULAR_MISSION_SEED);
+    expect(map.path()).toBe(path);
+    expect(map.area()).toBe(area);
+    expect(map.items()).not.toBe(markers);
+    expect(map.items()[2].number).toBe(markers[2].number + 1);
+    expect(map.items()[2].latitude).toBe(markers[2].latitude);
+  });
+
+  it("publishes changes in coordinates, altitude and waypoint order", () => {
+    const map = TestBed.inject(MapService);
+    const mission = TestBed.inject(MissionService).createRectangularMission(
+      RECTANGULAR_MISSION_SEED,
+    );
+    map.setMission(mission, RECTANGULAR_MISSION_SEED);
+    const path = map.path();
+    mission.items[2].params["5"] += 0.0001;
+    mission.items[2].params["7"] += 5;
+    map.setMission(mission, RECTANGULAR_MISSION_SEED);
+    expect(map.path()).not.toBe(path);
+    expect(map.path()[1]).toMatchObject({
+      latitude: mission.items[2].params["5"],
+      altitude: mission.items[2].params["7"],
+    });
+    const moved = map.path();
+    [mission.items[2], mission.items[3]] = [mission.items[3], mission.items[2]];
+    mission.items = mission.items.map((item, seq) => ({ ...item, seq }));
+    map.setMission(mission, RECTANGULAR_MISSION_SEED);
+    expect(map.path()[1]).toEqual(moved[2]);
+    expect(map.path()[2]).toEqual(moved[1]);
+  });
+
   it.each([0, 45, 90])(
     "matches the route corners at %s degrees and closes the polygon",
     (orientation) => {

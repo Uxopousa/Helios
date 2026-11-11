@@ -26,6 +26,20 @@ import { Coordinate, MissionItemPosition } from "./mission-map.models";
 
 const MAX_MAP_ZOOM = 18;
 
+function sameCoordinates(
+  first: readonly Coordinate[],
+  second: readonly Coordinate[],
+): boolean {
+  return (
+    first.length === second.length &&
+    first.every(
+      (point, index) =>
+        point.latitude === second[index].latitude &&
+        point.longitude === second[index].longitude,
+    )
+  );
+}
+
 type MissionGeoJSON = Extract<
   GeoJSONSourceSpecification["data"],
   { type: "FeatureCollection" }
@@ -133,10 +147,25 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     if (changes["allowPointInsertion"] || changes["isEditable"])
       this.updateCursor();
     if (changes["path"] || changes["area"]) {
-      this.map
-        ?.getSource<GeoJSONSource>("mission")
-        ?.setData(this.createMissionData());
-      if (!this.preserveViewportOnUpdate) this.fitToPath();
+      const previousPath = changes["path"]
+        ? ((changes["path"].previousValue as
+            | readonly Coordinate[]
+            | undefined) ?? [])
+        : this.path();
+      const previousArea = changes["area"]
+        ? ((changes["area"].previousValue as
+            | readonly Coordinate[]
+            | undefined) ?? [])
+        : this.area();
+      if (
+        !sameCoordinates(previousPath, this.path()) ||
+        !sameCoordinates(previousArea, this.area())
+      ) {
+        this.map
+          ?.getSource<GeoJSONSource>("mission")
+          ?.setData(this.createMissionData());
+        if (!this.preserveViewportOnUpdate) this.fitToPath();
+      }
       this.preserveViewportOnUpdate = false;
     }
     if (
@@ -187,7 +216,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
         const draggable =
           this.isEditable() &&
           this.allowItemDragging() &&
-          item.kind === "waypoint";
+          item.kind !== "takeoff";
         const control = document.createElement(
           this.isEditable() ? "button" : "span",
         );

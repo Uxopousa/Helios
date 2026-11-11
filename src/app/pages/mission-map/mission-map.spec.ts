@@ -1,12 +1,16 @@
 import { ComponentFixture, TestBed } from "@angular/core/testing";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
+import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
 import { MapMissionItem } from "../../services/map-service/map-models";
+import { MapService } from "../../services/map-service/map-service";
+import { MissionService } from "../../services/mission-service/mission-service";
 
 import { MissionMap } from "./mission-map";
 
 const mapCalls = vi.hoisted(() => ({
   fitBounds: vi.fn(),
+  setData: vi.fn(),
   remove: vi.fn(),
   positions: [] as number[][],
   on: vi.fn(),
@@ -19,7 +23,7 @@ vi.mock("maplibre-gl", () => ({
     addControl = vi.fn();
     on = mapCalls.on;
     getCanvas = vi.fn(() => mapCalls.canvas);
-    getSource = vi.fn(() => undefined);
+    getSource = vi.fn(() => ({ setData: mapCalls.setData }));
     fitBounds = mapCalls.fitBounds;
     remove = mapCalls.remove;
     constructor(readonly options: { container: HTMLElement }) {}
@@ -108,6 +112,7 @@ describe("MissionMap markers", () => {
     );
     await TestBed.configureTestingModule({
       imports: [MissionMap],
+      providers: [MapService],
     }).compileComponents();
     fixture = TestBed.createComponent(MissionMap);
     fixture.componentRef.setInput("items", items);
@@ -117,6 +122,88 @@ describe("MissionMap markers", () => {
   afterEach(() => {
     fixture.destroy();
     vi.unstubAllGlobals();
+  });
+
+  it("preserves the viewport and marker elements on non-spatial mission edits", async () => {
+    const projection = TestBed.inject(MapService);
+    const mission = TestBed.inject(MissionService).createRectangularMission(
+      RECTANGULAR_MISSION_SEED,
+    );
+    const updateMap = async (): Promise<void> => {
+      projection.setMission(mission, RECTANGULAR_MISSION_SEED);
+      fixture.componentRef.setInput("path", projection.path());
+      fixture.componentRef.setInput("area", projection.area());
+      fixture.componentRef.setInput("items", projection.items());
+      await fixture.whenStable();
+    };
+    fixture.componentRef.setInput("isEditable", true);
+    await updateMap();
+    const element = fixture.nativeElement as HTMLElement;
+    const markers = Array.from(element.querySelectorAll("button"));
+    const markerCount = mapCalls.markers.length;
+    mapCalls.fitBounds.mockClear();
+    mapCalls.setData.mockClear();
+    mission.name = "Otro nombre";
+    mission.items[1].params["2"] = 8;
+    mission.items[2].params["1"] = 5;
+    await updateMap();
+    expect(mapCalls.fitBounds).not.toHaveBeenCalled();
+    expect(mapCalls.setData).not.toHaveBeenCalled();
+    expect(mapCalls.markers).toHaveLength(markerCount);
+    const current = element.querySelectorAll("button");
+    for (const [index, marker] of markers.entries())
+      expect(current[index]).toBe(marker);
+    mission.items[2].params["5"] += 0.0001;
+    await updateMap();
+    expect(mapCalls.fitBounds).toHaveBeenCalledOnce();
+    expect(mapCalls.setData).toHaveBeenCalledOnce();
+    expect(mapCalls.markers.length).toBeGreaterThan(markerCount);
+  });
+
+  it("updates marker altitude without rewriting the 2D geometry or resetting the viewport", async () => {
+    fixture.componentRef.setInput("isEditable", true);
+    const area = [...items, items[0]];
+    fixture.componentRef.setInput("area", area);
+    await fixture.whenStable();
+    const markerCount = mapCalls.markers.length;
+    mapCalls.fitBounds.mockClear();
+    mapCalls.setData.mockClear();
+    fixture.componentRef.setInput(
+      "path",
+      items.map((item) => ({ ...item })),
+    );
+    fixture.componentRef.setInput(
+      "area",
+      area.map((item) => ({ ...item })),
+    );
+    await fixture.whenStable();
+    expect(mapCalls.markers).toHaveLength(markerCount);
+    const elevated = items.map((item) => ({
+      ...item,
+      altitude: item.altitude + 5,
+    }));
+    fixture.componentRef.setInput("path", elevated);
+    fixture.componentRef.setInput("items", elevated);
+    fixture.componentRef.setInput(
+      "area",
+      area.map((item) => ({ ...item, altitude: item.altitude + 5 })),
+    );
+    await fixture.whenStable();
+    expect(mapCalls.fitBounds).not.toHaveBeenCalled();
+    expect(mapCalls.setData).not.toHaveBeenCalled();
+    const marker = (fixture.nativeElement as HTMLElement).querySelector(
+      "button",
+    )!;
+    expect(marker.title).toContain("Altitud: 55 m");
+    const changedArea = area.map((item, index) =>
+      index === 0 || index === area.length - 1
+        ? { ...item, latitude: item.latitude + 0.0001 }
+        : item,
+    );
+    fixture.componentRef.setInput("area", changedArea);
+    await fixture.whenStable();
+    expect(mapCalls.fitBounds).toHaveBeenCalledOnce();
+    expect(mapCalls.setData).toHaveBeenCalledOnce();
   });
 
   it("drags only the chosen waypoint, including when coordinates coincide", async () => {
@@ -130,7 +217,7 @@ describe("MissionMap markers", () => {
     expect(mapCalls.markers.map((marker) => marker.draggable)).toEqual([
       false,
       true,
-      false,
+      true,
     ]);
     mapCalls.markers[1].handlers.get("dragstart")!();
     expect(selected).toHaveBeenCalledWith(2);
