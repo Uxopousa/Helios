@@ -2,12 +2,157 @@ import { TestBed } from "@angular/core/testing";
 import { describe, expect, it } from "vitest";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
-import { MissionCommandID } from "../mission-service/mission-models";
+import {
+  GimbalManagerFlags,
+  Mission,
+  MissionCommandID,
+} from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
 import { MissionEditorState } from "./mission-editor-state";
 
 describe("MissionEditorState", () => {
+  it.each<{
+    description: string;
+    invalidate: (mission: Mission) => void;
+  }>([
+    {
+      description: "empty items",
+      invalidate: (mission) => {
+        mission.items = [];
+      },
+    },
+    {
+      description: "empty name",
+      invalidate: (mission) => {
+        mission.name = " ";
+      },
+    },
+    {
+      description: "missing takeoff",
+      invalidate: (mission) => {
+        mission.items[0].commandID = MissionCommandID.WAYPOINT;
+      },
+    },
+    {
+      description: "missing RTL",
+      invalidate: (mission) => {
+        mission.items.at(-1)!.commandID = MissionCommandID.WAYPOINT;
+      },
+    },
+    {
+      description: "intermediate takeoff",
+      invalidate: (mission) => {
+        mission.items[2] = { ...mission.items[0], seq: 2 };
+      },
+    },
+    {
+      description: "invalid sequence",
+      invalidate: (mission) => {
+        mission.items[2].seq = 99;
+      },
+    },
+    {
+      description: "invalid coordinates",
+      invalidate: (mission) => {
+        mission.items[2].params["5"] = 91;
+      },
+    },
+  ])(
+    "rejects $description while preserving the current session and undo history",
+    ({ invalidate }) => {
+      const state = TestBed.inject(MissionEditorState);
+      const service = TestBed.inject(MissionService);
+      const original = service.createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      );
+      state.startEditing(original, RECTANGULAR_MISSION_SEED);
+      state.selectItem(2);
+      state.renameMission("Misión actual");
+      const current = state.mission();
+      const currentParams = state.params();
+      const selection = state.selectedItem();
+      const area = state.surveyArea();
+      const invalid = structuredClone(original);
+      invalidate(invalid);
+      const inputSnapshot = structuredClone(invalid);
+      expect(state.startEditing(invalid, RECTANGULAR_MISSION_SEED)).toBe(false);
+      expect(state.loadError()).toContain("debe contener items válidos");
+      expect(state.mission()).toBe(current);
+      expect(state.params()).toBe(currentParams);
+      expect(state.selectedItem()).toBe(selection);
+      expect(state.surveyArea()).toBe(area);
+      expect(invalid).toEqual(inputSnapshot);
+      state.undo();
+      expect(state.mission()).toEqual(original);
+      expect(state.canUndo()).toBe(false);
+      expect(state.startEditing(original, RECTANGULAR_MISSION_SEED)).toBe(true);
+      expect(state.loadError()).toBeUndefined();
+    },
+  );
+
+  it("rejects an invalid first mission without opening a session", () => {
+    const state = TestBed.inject(MissionEditorState);
+    expect(
+      state.startEditing(
+        { name: "Vacía", items: [] },
+        RECTANGULAR_MISSION_SEED,
+      ),
+    ).toBe(false);
+    expect(state.mission()).toBeUndefined();
+    expect(state.params()).toBeUndefined();
+    expect(state.canUndo()).toBe(false);
+    expect(state.loadError()).toContain("debe contener items válidos");
+  });
+
+  it("rejects conflicting gimbal reference edits without changing the mission or undo history", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    const original = service.createRectangularMission(RECTANGULAR_MISSION_SEED);
+    state.startEditing(original, RECTANGULAR_MISSION_SEED);
+    state.addItem(MissionCommandID.GIMBAL_PITCHYAW);
+    const item = state.selectedItem()!;
+    const before = state.mission();
+    expect(
+      state.updateItemParams(item.seq, {
+        "5":
+          GimbalManagerFlags.YAW_IN_VEHICLE_FRAME |
+          GimbalManagerFlags.YAW_IN_EARTH_FRAME,
+      }),
+    ).toBe(false);
+    expect(state.mission()).toBe(before);
+    expect(state.selectedItem()).toBe(item);
+    state.undo();
+    expect(state.mission()).toEqual(original);
+    expect(state.canUndo()).toBe(false);
+  });
+
+  it.each([0, 2, 3])(
+    "rejects loaded speed type %s with an error without replacing the current mission",
+    (speedType) => {
+      const state = TestBed.inject(MissionEditorState);
+      const mission = TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      );
+      expect(state.startEditing(mission, RECTANGULAR_MISSION_SEED)).toBe(true);
+      state.renameMission("Misión actual");
+      const current = state.mission();
+      const invalid = structuredClone(mission);
+      invalid.items[1].params["1"] = speedType;
+      expect(state.startEditing(invalid, RECTANGULAR_MISSION_SEED)).toBe(false);
+      expect(state.loadError()).toContain(
+        "solo se admite velocidad respecto al suelo",
+      );
+      expect(state.mission()).toBe(current);
+      expect(state.canUndo()).toBe(true);
+      expect(state.updateItemParams(1, { "1": speedType })).toBe(false);
+      expect(state.mission()).toBe(current);
+      expect(state.startEditing(mission, RECTANGULAR_MISSION_SEED)).toBe(true);
+      expect(state.loadError()).toBeUndefined();
+      expect(state.canUndo()).toBe(false);
+    },
+  );
+
   it("keeps action groups after the nearest regenerated waypoint and restores the original order on undo", () => {
     const state = TestBed.inject(MissionEditorState);
     const service = TestBed.inject(MissionService);
@@ -77,46 +222,6 @@ describe("MissionEditorState", () => {
       "6": -1.5,
     });
     expect(state.selectedItem()?.seq).toBe(cameraIndex);
-  });
-
-  it("preserves all manually added types when regenerating the rectangle", () => {
-    const state = TestBed.inject(MissionEditorState);
-    state.startEditing(
-      TestBed.inject(MissionService).createRectangularMission(
-        RECTANGULAR_MISSION_SEED,
-      ),
-      RECTANGULAR_MISSION_SEED,
-    );
-    state.addItem(MissionCommandID.WAYPOINT, {
-      latitude: 42.5,
-      longitude: -1.5,
-    });
-    state.addItem(MissionCommandID.LOITER_TIME, {
-      latitude: 42.6,
-      longitude: -1.6,
-    });
-    state.selectItem(2);
-    state.addItem(MissionCommandID.VIDEO_START_CAPTURE);
-    state.updateRectangularParams({
-      ...RECTANGULAR_MISSION_SEED,
-      width: RECTANGULAR_MISSION_SEED.width + 20,
-    });
-    expect(
-      state
-        .mission()!
-        .items.slice(-3)
-        .map((item) => item.commandID),
-    ).toEqual([
-      MissionCommandID.WAYPOINT,
-      MissionCommandID.LOITER_TIME,
-      MissionCommandID.RTL,
-    ]);
-    const actions = state.mission()!.items;
-    const videoIndex = actions.findIndex(
-      (item) => item.commandID === MissionCommandID.VIDEO_START_CAPTURE,
-    );
-    expect(actions[videoIndex - 1].commandID).toBe(MissionCommandID.WAYPOINT);
-    expect(videoIndex).toBeLessThan(actions.length - 4);
   });
 
   it.each([MissionCommandID.WAYPOINT, MissionCommandID.LOITER_TIME])(
@@ -214,7 +319,7 @@ describe("MissionEditorState", () => {
       commandID: landing.commandID,
       params: landing.params,
     };
-    state.startEditing(mission, RECTANGULAR_MISSION_SEED);
+    expect(state.startEditing(mission, RECTANGULAR_MISSION_SEED)).toBe(true);
     expect(state.updateItemParams(2, { "7": 1 })).toBe(true);
     expect(
       service.buildMissionItem(state.mission()!.items[2])!.getFormValues()
@@ -299,6 +404,46 @@ describe("MissionEditorState", () => {
     state.addItem(MissionCommandID.IMAGE_START_CAPTURE);
     expect(state.selectedItem()!.params["4"]).toBe(21);
     expect(service.isValidMission(state.mission()!)).toBe(true);
+  });
+
+  it("preserves all manually added types when regenerating the rectangle", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.addItem(MissionCommandID.WAYPOINT, {
+      latitude: 42.5,
+      longitude: -1.5,
+    });
+    state.addItem(MissionCommandID.LOITER_TIME, {
+      latitude: 42.6,
+      longitude: -1.6,
+    });
+    state.selectItem(2);
+    state.addItem(MissionCommandID.VIDEO_START_CAPTURE);
+    state.updateRectangularParams({
+      ...RECTANGULAR_MISSION_SEED,
+      width: RECTANGULAR_MISSION_SEED.width + 20,
+    });
+    expect(
+      state
+        .mission()!
+        .items.slice(-3)
+        .map((item) => item.commandID),
+    ).toEqual([
+      MissionCommandID.WAYPOINT,
+      MissionCommandID.LOITER_TIME,
+      MissionCommandID.RTL,
+    ]);
+    const actions = state.mission()!.items;
+    const videoIndex = actions.findIndex(
+      (item) => item.commandID === MissionCommandID.VIDEO_START_CAPTURE,
+    );
+    expect(actions[videoIndex - 1].commandID).toBe(MissionCommandID.WAYPOINT);
+    expect(videoIndex).toBeLessThan(actions.length - 4);
   });
 
   it.each([0, 1, 2, 3])(

@@ -180,7 +180,11 @@ export class MissionCreationStepper {
           !params
         )
           return;
-        this.editorState.startEditing(mission, params);
+        if (!this.editorState.startEditing(mission, params)) {
+          this.creationError.set(this.editorState.loadError());
+          return;
+        }
+        this.creationError.set(undefined);
         this.editRequested.emit();
         break;
       }

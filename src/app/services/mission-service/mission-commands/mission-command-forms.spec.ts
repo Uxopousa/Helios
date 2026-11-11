@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
-import { MissionCommandID, MissionCommandParams } from "../mission-models";
+import {
+  GimbalManagerFlags,
+  MissionCommandID,
+  MissionCommandParams,
+} from "../mission-models";
 import { MissionService } from "../mission-service";
+
+import { MissionCommandGimbalPitchYaw } from "./mission-command-gimbal-pitch-yaw";
 
 const params: MissionCommandParams = {
   "1": 0,
@@ -29,6 +35,52 @@ const definitions: [MissionCommandID, string[]][] = [
 
 describe("Command forms through the existing factory", () => {
   const service = new MissionService();
+
+  it.each([
+    GimbalManagerFlags.NONE,
+    GimbalManagerFlags.PITCH_LOCK | GimbalManagerFlags.RC_MIXED,
+  ])(
+    "rejects conflicting gimbal references alongside flags %i",
+    (otherFlags) => {
+      const flags =
+        GimbalManagerFlags.YAW_IN_VEHICLE_FRAME |
+        GimbalManagerFlags.YAW_IN_EARTH_FRAME |
+        otherFlags;
+      const command = new MissionCommandGimbalPitchYaw();
+      command.params["5"] = flags;
+      expect(command.validateCurrentParams()).toBe(false);
+      expect(
+        service.buildMissionCommandFromParams(
+          MissionCommandID.GIMBAL_PITCHYAW,
+          {
+            "5": flags,
+          },
+        ),
+      ).toBeUndefined();
+      const item = { ...command };
+      expect(service.buildMissionItem(item)).toBeUndefined();
+      expect(service.isValidMissionItem(item)).toBe(false);
+    },
+  );
+
+  it.each([
+    GimbalManagerFlags.NONE,
+    GimbalManagerFlags.YAW_LOCK,
+    GimbalManagerFlags.YAW_IN_VEHICLE_FRAME,
+    GimbalManagerFlags.YAW_IN_EARTH_FRAME,
+  ])("preserves valid gimbal reference %i and unrelated flags", (reference) => {
+    const flags =
+      reference |
+      GimbalManagerFlags.PITCH_LOCK |
+      GimbalManagerFlags.ACCEPTS_YAW_IN_EARTH_FRAME;
+    const command = service.buildMissionCommandFromParams(
+      MissionCommandID.GIMBAL_PITCHYAW,
+      { "5": flags },
+    )!;
+    expect(command.validateCurrentParams()).toBe(true);
+    expect(command.params["5"]).toBe(flags);
+    expect(service.buildMissionItem({ ...command })!.params["5"]).toBe(flags);
+  });
 
   it.each(definitions)(
     "creates a valid default command %s through the factory",

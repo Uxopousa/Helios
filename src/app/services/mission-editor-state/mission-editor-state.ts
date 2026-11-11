@@ -120,6 +120,7 @@ function mergeManualItems(
 
 @Injectable({ providedIn: "root" })
 export class MissionEditorState {
+  readonly loadError = computed(() => this.loadErrorState());
   readonly surveyArea = computed(() => this.session()?.surveyArea);
   readonly canUndo = computed(() => this.history().length > 0);
   readonly mission = computed(() => this.session()?.mission);
@@ -132,10 +133,31 @@ export class MissionEditorState {
   });
 
   private readonly missionService = inject(MissionService);
+  private readonly loadErrorState = signal<string | undefined>(undefined);
   private readonly history = signal<readonly EditingSession[]>([]);
   private readonly session = signal<EditingSession | undefined>(undefined);
 
-  startEditing(mission: Mission, params: MissionParams): void {
+  startEditing(mission: Mission, params: MissionParams): boolean {
+    if (!this.missionService.isValidMission(mission)) {
+      this.loadErrorState.set(
+        "No se puede abrir esta misión: debe contener items válidos, empezar con despegue y terminar con RTL.",
+      );
+      return false;
+    }
+    if (
+      mission.items.some(
+        (item) =>
+          item.commandID === MissionCommandID.CHANGE_SPEED &&
+          item.params[ChangeSpeedCommandParam.TYPE] !==
+            Number(SpeedType.GROUNDSPEED),
+      )
+    ) {
+      this.loadErrorState.set(
+        "No se puede abrir esta misión: solo se admite velocidad respecto al suelo.",
+      );
+      return false;
+    }
+    this.loadErrorState.set(undefined);
     this.history.set([]);
     this.session.set({
       ...structuredClone({ mission, params }),
@@ -143,6 +165,7 @@ export class MissionEditorState {
       surveyArea:
         params.type === "rectangular" ? rectangularMissionArea(params) : [],
     });
+    return true;
   }
 
   undo(): void {
@@ -313,6 +336,11 @@ export class MissionEditorState {
               ? item.params[ImageCaptureCommandParam.SEQUENCE]
               : nextCaptureSequence(session.mission.items);
       }
+      if (
+        item.commandID === MissionCommandID.CHANGE_SPEED &&
+        params[ChangeSpeedCommandParam.TYPE] !== Number(SpeedType.GROUNDSPEED)
+      )
+        return session;
       if (!this.missionService.buildMissionItem({ ...item, params }))
         return session;
       applied = true;

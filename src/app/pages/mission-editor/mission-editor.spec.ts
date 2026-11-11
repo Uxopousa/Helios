@@ -101,6 +101,37 @@ describe("MissionEditor", () => {
     }
   });
 
+  it("shows invalid mission errors without replacing the current map or items", async () => {
+    const mission = component.editorState.mission();
+    const path = component.mapService.path();
+    expect(
+      component.editorState.startEditing(
+        { name: "Vacía", items: [] },
+        RECTANGULAR_MISSION_SEED,
+      ),
+    ).toBe(false);
+    await fixture.whenStable();
+    expect(component.editorState.mission()).toBe(mission);
+    expect(component.mapService.path()).toBe(path);
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')
+        ?.textContent,
+    ).toContain("debe contener items válidos");
+  });
+
+  it("shows an explanatory error when a loaded mission uses unsupported speed", async () => {
+    const mission = structuredClone(component.editorState.mission()!);
+    mission.items[1].params["1"] = 2;
+    expect(
+      component.editorState.startEditing(mission, RECTANGULAR_MISSION_SEED),
+    ).toBe(false);
+    await fixture.whenStable();
+    expect(
+      (fixture.nativeElement as HTMLElement).querySelector('[role="alert"]')!
+        .textContent,
+    ).toContain("solo se admite velocidad respecto al suelo");
+  });
+
   it.each([
     { speed: -1, label: "Mantener velocidad actual" },
     { speed: -2, label: "Velocidad predeterminada" },
@@ -749,12 +780,18 @@ describe("MissionEditor", () => {
     });
     expect(map.area()).toHaveLength(5);
 
-    state.startEditing(
-      { name: "Libre", items: [] },
-      { type: "blank", name: "Libre" },
-    );
+    expect(
+      state.startEditing(
+        {
+          name: "Libre",
+          items: [mission.items[0], { ...mission.items.at(-1)!, seq: 1 }],
+        },
+        { type: "blank", name: "Libre" },
+      ),
+    ).toBe(true);
     await fixture.whenStable();
-    expect(map.path()).toEqual([]);
+    expect(map.path()).toHaveLength(1);
+    expect(map.items()[0].kind).toBe("takeoff");
     expect(map.area()).toEqual([]);
   });
 

@@ -130,12 +130,17 @@ export class MissionCommandGimbalPitchYaw extends MissionCommand {
       "5": flags,
       "7": deviceId,
     } = this.params;
+    const referenceMask =
+      GimbalManagerFlags.YAW_IN_VEHICLE_FRAME |
+      GimbalManagerFlags.YAW_IN_EARTH_FRAME;
+    const hasConflictingReference = (flags & referenceMask) === referenceMask;
     return (
       MissionCommandGimbalPitchYaw.isValidAngle(pitch) &&
       MissionCommandGimbalPitchYaw.isValidAngle(yaw) &&
       isFiniteOrUnset(pitchRate) &&
       isFiniteOrUnset(yawRate) &&
       hasValidFlags(flags, this.validFlagsMask) &&
+      !hasConflictingReference &&
       MissionCommand.isValidMavlinkID(deviceId)
     );
   }

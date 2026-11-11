@@ -25,6 +25,9 @@
       </a>
     </header>
 
+    @if (editorState.loadError(); as error) {
+      <p role="alert" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+    }
     <div class="mission-editor-layout">
       <section class="flex min-w-0 flex-col gap-4">
         <div class="mission-map-wrapper">
@@ -349,7 +352,7 @@
 @if (!editorState.mission()) {
   <app-dialog
     title="Nueva misión"
-    description="Selecciona una plantilla para comenzar"
+    [description]="editorState.loadError() ?? 'Selecciona una plantilla para comenzar'"
     [size]="creationDialogSize()"
     (closed)="cancelCreation()"
   >
