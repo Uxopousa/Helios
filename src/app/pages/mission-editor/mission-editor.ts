@@ -18,9 +18,12 @@ import { Router, RouterLink } from "@angular/router";
 
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
 import { MapService } from "../../services/map-service/map-service";
+import { MISSION_COMMAND_PLACEMENT } from "../../services/mission-editor-state/mission-command-placement";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
   MissionCommandID,
+  ChangeSpeedCommandParam,
+  SPEED_CHANGE_VALUE,
   MissionItem,
   MissionCommandParams,
   RectangularSurveyParams,
@@ -30,6 +33,7 @@ import { MissionCreationStepper } from "../mission-creation-stepper/mission-crea
 import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
 import { MissionMap } from "../mission-map/mission-map";
+import { Coordinate } from "../mission-map/mission-map.models";
 import { MissionTable } from "../mission-table/mission-table";
 
 import { FloatingPanel } from "./floating-panel/floating-panel";
@@ -78,21 +82,24 @@ export class MissionEditor {
       : undefined;
     return form;
   });
-  readonly itemFormError = signal<string | undefined>(undefined);
   readonly deletingItems = signal(false);
   readonly pendingDeletion = signal<MissionItem | undefined>(undefined);
   readonly settingsError = signal<string | undefined>(undefined);
   readonly configurationMinimized = signal(true);
   readonly itemsMinimized = signal(false);
   readonly elementsMinimized = signal(true);
+  readonly itemFormError = signal<string | undefined>(undefined);
+  readonly itemFormVisible = signal(true);
+  readonly commandPlacement = MISSION_COMMAND_PLACEMENT;
   readonly selectedCommand = signal<MissionCommandID>(
     MissionCommandID.WAYPOINT,
   );
-  readonly addingWaypoint = computed(
+  readonly placingMapItem = computed(
     () =>
       !!this.editorState.mission() &&
       !this.elementsMinimized() &&
-      this.selectedCommand() === MissionCommandID.WAYPOINT,
+      !this.deletingItems() &&
+      this.commandPlacement[this.selectedCommand()] === "map",
   );
   readonly availableCommands = [
     { id: MissionCommandID.WAYPOINT, label: "Waypoint" },
@@ -228,6 +235,24 @@ export class MissionEditor {
     );
   }
 
+  selectCommand(commandID: MissionCommandID): void {
+    const placement = this.commandPlacement[commandID];
+    if (
+      !placement ||
+      placement === "fixed" ||
+      commandID === MissionCommandID.LAND
+    )
+      return;
+    this.selectedCommand.set(commandID);
+    this.deletingItems.set(false);
+    this.itemFormVisible.set(false);
+    if (placement === "list") this.addSelectedItem();
+  }
+
+  addMapItem(position: Coordinate): void {
+    if (this.placingMapItem()) this.addSelectedItem(position);
+  }
+
   toggleElements(): void {
     this.elementsMinimized.update((minimized) => !minimized);
     this.deletingItems.set(false);
@@ -240,28 +265,17 @@ export class MissionEditor {
 
   itemClicked(seq: number): void {
     if (this.deletingItems()) this.requestDeletion(seq);
-    else this.editorState.selectItem(seq);
+    else {
+      this.editorState.selectItem(seq);
+      this.itemFormError.set(undefined);
+      this.itemFormVisible.set(true);
+    }
   }
 
   mapItemClicked(seq: number): void {
     this.itemClicked(seq);
     if (this.deletingItems()) return;
-    this.itemsMinimized.set(false);
-    afterNextRender(
-      () => {
-        if (this.editorState.selectedItem()?.seq !== seq) return;
-        const row = this.element.nativeElement.querySelector<HTMLElement>(
-          `[data-item-seq="${seq}"]`,
-        );
-        row?.scrollIntoView?.({ block: "nearest" });
-        const control =
-          row?.querySelector<HTMLElement>(
-            "app-map-command-form input, app-map-command-form select",
-          ) ?? row?.querySelector<HTMLElement>("button[aria-pressed]");
-        control?.focus({ preventScroll: true });
-      },
-      { injector: this.injector },
-    );
+    this.openItemForm(seq);
   }
 
   requestDeletion(seq: number): void {
@@ -279,14 +293,29 @@ export class MissionEditor {
   }
 
   closeItemFormOnKeyboardClick(event: MouseEvent): void {
-    if (event.detail === 0) this.closeItemFormOutside(event);
+    if (
+      event.detail === 0 &&
+      !(
+        event.target instanceof Element &&
+        event.target.closest("#mission-elements-panel")
+      )
+    )
+      this.closeItemFormOutside(event);
   }
 
   closeItemFormOutside(event: Event): void {
     const target = event.target;
     if (!(target instanceof Element)) return;
     if (target.closest("app-dialog, .maplibregl-marker")) return;
-    if (this.addingWaypoint() && target.closest("app-mission-map")) return;
+    if (
+      target.closest(
+        "#mission-elements-panel, button[aria-controls='mission-elements-panel']",
+      )
+    ) {
+      this.itemFormVisible.set(false);
+      return;
+    }
+    if (this.placingMapItem() && target.closest("app-mission-map")) return;
     const row = target.closest("[data-item-seq]");
     if (
       row?.getAttribute("data-item-seq") ===
@@ -334,9 +363,17 @@ export class MissionEditor {
       case this.MissionCommandID.LOITER_TIME:
         return `Espera: ${item.params["1"]} s`;
       case this.MissionCommandID.CHANGE_SPEED:
-        if (item.params["2"] === -1) return "Mantener velocidad actual";
-        if (item.params["2"] === -2) return "Velocidad predeterminada";
-        return `Velocidad: ${item.params["2"]} m/s`;
+        if (
+          item.params[ChangeSpeedCommandParam.SPEED] ===
+          SPEED_CHANGE_VALUE.KEEP_CURRENT
+        )
+          return "Mantener velocidad actual";
+        if (
+          item.params[ChangeSpeedCommandParam.SPEED] ===
+          SPEED_CHANGE_VALUE.VEHICLE_DEFAULT
+        )
+          return "Velocidad predeterminada";
+        return `Velocidad: ${item.params[ChangeSpeedCommandParam.SPEED]} m/s`;
       case this.MissionCommandID.RTL:
         return "Regreso al punto de inicio";
       default:
@@ -353,5 +390,32 @@ export class MissionEditor {
   }
   protected cancelCreation(): void {
     void this.router.navigateByUrl("/mission-list");
+  }
+  private addSelectedItem(position?: Coordinate): void {
+    const previous = this.editorState.mission();
+    this.editorState.addItem(this.selectedCommand(), position);
+    const item = this.editorState.selectedItem();
+    if (this.editorState.mission() !== previous && item)
+      this.openItemForm(item.seq);
+  }
+
+  private openItemForm(seq: number): void {
+    this.itemFormVisible.set(true);
+    this.itemsMinimized.set(false);
+    afterNextRender(
+      () => {
+        if (this.editorState.selectedItem()?.seq !== seq) return;
+        const row = this.element.nativeElement.querySelector<HTMLElement>(
+          `[data-item-seq="${seq}"]`,
+        );
+        row?.scrollIntoView?.({ block: "nearest" });
+        const control =
+          row?.querySelector<HTMLElement>(
+            "app-map-command-form input, app-map-command-form select",
+          ) ?? row?.querySelector<HTMLElement>("button[aria-pressed]");
+        control?.focus({ preventScroll: true });
+      },
+      { injector: this.injector },
+    );
   }
 }

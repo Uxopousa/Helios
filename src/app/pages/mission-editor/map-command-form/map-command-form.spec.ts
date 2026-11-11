@@ -377,7 +377,7 @@ describe("MapCommandForm", () => {
     count.value = "1";
     count.dispatchEvent(new Event("input"));
     await fixture.whenStable();
-    expect(changed).toHaveBeenCalledWith({ "1": 0, "2": 0, "3": 1, "4": 1 });
+    expect(changed).toHaveBeenCalledWith({ "1": 0, "2": 0, "3": 1 });
     fixture.componentRef.setInput(
       "error",
       "La combinación de parámetros no es válida.",
@@ -388,7 +388,7 @@ describe("MapCommandForm", () => {
       "La combinación de parámetros no es válida",
     );
     fixture.componentInstance.form.controls["2"].setValue(3);
-    expect(changed).toHaveBeenCalledWith({ "1": 0, "2": 3, "3": 1, "4": 1 });
+    expect(changed).toHaveBeenCalledWith({ "1": 0, "2": 3, "3": 1 });
     changed.mockClear();
     fixture.componentInstance.form.controls["1"].setValue(1.5);
     expect(

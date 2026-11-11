@@ -13,6 +13,35 @@ export type MissionCommandParams = Record<
   number
 >;
 
+export enum PositionCommandParam {
+  LATITUDE = "5",
+  LONGITUDE = "6",
+  ALTITUDE = "7",
+}
+
+export enum ChangeSpeedCommandParam {
+  TYPE = "1",
+  SPEED = "2",
+  THROTTLE = "3",
+}
+
+export enum ImageCaptureCommandParam {
+  CAMERA_ID = "1",
+  INTERVAL = "2",
+  COUNT = "3",
+  SEQUENCE = "4",
+}
+
+export const SPEED_CHANGE_VALUE = {
+  KEEP_CURRENT: -1,
+  VEHICLE_DEFAULT: -2,
+} as const;
+
+export const PHOTO_CAPTURE_SINGLE_IMAGE_COUNT = 1;
+export const PHOTO_CAPTURE_CONTINUOUS_COUNT = 0;
+export const PHOTO_CAPTURE_FIRST_SEQUENCE = 1;
+export const PHOTO_CAPTURE_UNUSED_SEQUENCE = 0;
+
 export enum MissionCommandID {
   WAYPOINT = 16,
   LOITER_TIME = 19,

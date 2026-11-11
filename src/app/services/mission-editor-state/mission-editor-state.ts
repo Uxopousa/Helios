@@ -6,6 +6,14 @@ import {
   GeoCoordinate,
   Mission,
   MissionCommandID,
+  PositionCommandParam,
+  ChangeSpeedCommandParam,
+  ImageCaptureCommandParam,
+  SPEED_CHANGE_VALUE,
+  PHOTO_CAPTURE_SINGLE_IMAGE_COUNT,
+  PHOTO_CAPTURE_FIRST_SEQUENCE,
+  PHOTO_CAPTURE_UNUSED_SEQUENCE,
+  SpeedType,
   MissionCommandParams,
   MISSION_SEQUENCE_MAX,
   MissionParams,
@@ -13,12 +21,28 @@ import {
 } from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
+import { MISSION_COMMAND_PLACEMENT } from "./mission-command-placement";
+
+const DEFAULT_POSITION_ALTITUDE_METERS = 0;
+
 interface EditingSession {
   mission: Mission;
   params: MissionParams;
   selectedItemSeq?: number;
   manualItemSeqs: readonly number[];
   surveyArea: readonly GeoCoordinate[];
+}
+
+function nextCaptureSequence(items: Mission["items"]): number {
+  return (
+    items
+      .filter((item) => item.commandID === MissionCommandID.IMAGE_START_CAPTURE)
+      .reduce(
+        (sequence, item) =>
+          Math.max(sequence, item.params[ImageCaptureCommandParam.SEQUENCE]),
+        PHOTO_CAPTURE_UNUSED_SEQUENCE,
+      ) + PHOTO_CAPTURE_FIRST_SEQUENCE
+  );
 }
 
 @Injectable({ providedIn: "root" })
@@ -95,7 +119,7 @@ export class MissionEditorState {
       }
       applied = true;
       if (
-        Object.entries(changes).every(
+        Object.entries(params).every(
           ([key, value]) =>
             previous[key as keyof RectangularSurveyParams] === value,
         )
@@ -148,12 +172,12 @@ export class MissionEditorState {
             MissionCommandID.LOITER_TIME,
           ].includes(item.commandID)
         )
-          itemParams["7"] = params.altitude;
+          itemParams[PositionCommandParam.ALTITUDE] = params.altitude;
         if (
           previous.speed !== params.speed &&
           item.commandID === MissionCommandID.CHANGE_SPEED
         )
-          itemParams["2"] = params.speed;
+          itemParams[ChangeSpeedCommandParam.SPEED] = params.speed;
         return { ...item, seq, params: itemParams };
       });
       return {
@@ -215,11 +239,23 @@ export class MissionEditorState {
       if (index < 0) return session;
       const item = session.mission.items[index];
       const params = { ...item.params, ...changes };
+      if (item.commandID === MissionCommandID.IMAGE_START_CAPTURE) {
+        params[ImageCaptureCommandParam.SEQUENCE] =
+          params[ImageCaptureCommandParam.COUNT] !==
+          PHOTO_CAPTURE_SINGLE_IMAGE_COUNT
+            ? PHOTO_CAPTURE_UNUSED_SEQUENCE
+            : item.params[ImageCaptureCommandParam.COUNT] ===
+                  PHOTO_CAPTURE_SINGLE_IMAGE_COUNT &&
+                item.params[ImageCaptureCommandParam.SEQUENCE] >=
+                  PHOTO_CAPTURE_FIRST_SEQUENCE
+              ? item.params[ImageCaptureCommandParam.SEQUENCE]
+              : nextCaptureSequence(session.mission.items);
+      }
       if (!this.missionService.buildMissionItem({ ...item, params }))
         return session;
       applied = true;
       if (
-        Object.entries(changes).every(([parameter, value]) =>
+        Object.entries(params).every(([parameter, value]) =>
           Object.is(
             item.params[parameter as keyof MissionCommandParams],
             value,
@@ -234,12 +270,16 @@ export class MissionEditorState {
         item.commandID === MissionCommandID.WAYPOINT &&
         !session.manualItemSeqs.includes(seq)
           ? session.surveyArea.map((point) =>
-              Math.abs(point.latitude - item.params["5"]) < tolerance &&
-              Math.abs(point.longitude - item.params["6"]) < tolerance
+              Math.abs(
+                point.latitude - item.params[PositionCommandParam.LATITUDE],
+              ) < tolerance &&
+              Math.abs(
+                point.longitude - item.params[PositionCommandParam.LONGITUDE],
+              ) < tolerance
                 ? {
-                    latitude: params["5"],
-                    longitude: params["6"],
-                    altitude: params["7"],
+                    latitude: params[PositionCommandParam.LATITUDE],
+                    longitude: params[PositionCommandParam.LONGITUDE],
+                    altitude: params[PositionCommandParam.ALTITUDE],
                   }
                 : point,
             )
@@ -250,6 +290,21 @@ export class MissionEditorState {
   }
 
   addWaypoint(position: Pick<GeoCoordinate, "latitude" | "longitude">): void {
+    this.addItem(MissionCommandID.WAYPOINT, position);
+  }
+
+  addItem(
+    commandID: MissionCommandID,
+    position?: Pick<GeoCoordinate, "latitude" | "longitude">,
+  ): void {
+    const placement = MISSION_COMMAND_PLACEMENT[commandID];
+    if (
+      !placement ||
+      placement === "fixed" ||
+      commandID === MissionCommandID.LAND ||
+      (placement === "map" && !position)
+    )
+      return;
     this.updateMission((session) => {
       if (!session) return session;
       const original = session.mission.items;
@@ -262,29 +317,54 @@ export class MissionEditorState {
         original[0].commandID !== MissionCommandID.TAKEOFF
       )
         return session;
-
-      const altitude =
-        session.params.type === "rectangular"
-          ? session.params.altitude
-          : original[rtlIndex - 1].params["7"];
-      const waypoint = {
-        seq: rtlIndex,
+      const params: Partial<MissionCommandParams> = {};
+      if (placement === "map" && position) {
+        params[PositionCommandParam.LATITUDE] = position.latitude;
+        params[PositionCommandParam.LONGITUDE] = position.longitude;
+        params[PositionCommandParam.ALTITUDE] =
+          session.params.type === "rectangular"
+            ? session.params.altitude
+            : ([...original]
+                .reverse()
+                .find(
+                  (item) =>
+                    MISSION_COMMAND_PLACEMENT[item.commandID] === "map" ||
+                    item.commandID === MissionCommandID.TAKEOFF,
+                )?.params[PositionCommandParam.ALTITUDE] ??
+              DEFAULT_POSITION_ALTITUDE_METERS);
+      }
+      if (commandID === MissionCommandID.CHANGE_SPEED) {
+        params[ChangeSpeedCommandParam.TYPE] = SpeedType.GROUNDSPEED;
+        params[ChangeSpeedCommandParam.SPEED] =
+          session.params.type === "rectangular"
+            ? session.params.speed
+            : SPEED_CHANGE_VALUE.KEEP_CURRENT;
+      }
+      if (commandID === MissionCommandID.IMAGE_START_CAPTURE) {
+        params[ImageCaptureCommandParam.SEQUENCE] =
+          nextCaptureSequence(original);
+      }
+      const command = this.missionService.buildMissionCommandFromParams(
+        commandID,
+        params,
+      );
+      if (!command) return session;
+      const selectedIndex = original.findIndex(
+        (item) => item.seq === session.selectedItemSeq,
+      );
+      const insertionIndex =
+        placement === "list" && selectedIndex >= 0
+          ? Math.min(selectedIndex + 1, rtlIndex)
+          : rtlIndex;
+      const item = {
+        seq: insertionIndex,
+        commandID,
         systemID: original[0].systemID,
         componentID: original[0].componentID,
-        commandID: MissionCommandID.WAYPOINT,
-        params: {
-          "1": 0,
-          "2": 0,
-          "3": 0,
-          "4": 0,
-          "5": position.latitude,
-          "6": position.longitude,
-          "7": altitude,
-        },
+        params: { ...command.params },
       };
-      if (!this.missionService.buildMissionItem(waypoint)) return session;
       const items = [...original];
-      items.splice(rtlIndex, 0, waypoint);
+      items.splice(insertionIndex, 0, item);
       return {
         ...session,
         mission: {
@@ -293,8 +373,13 @@ export class MissionEditorState {
             item.seq === seq ? item : { ...item, seq },
           ),
         },
-        selectedItemSeq: rtlIndex,
-        manualItemSeqs: [...session.manualItemSeqs, rtlIndex],
+        selectedItemSeq: insertionIndex,
+        manualItemSeqs: [
+          ...session.manualItemSeqs.map((seq) =>
+            seq >= insertionIndex ? seq + 1 : seq,
+          ),
+          insertionIndex,
+        ],
       };
     });
   }

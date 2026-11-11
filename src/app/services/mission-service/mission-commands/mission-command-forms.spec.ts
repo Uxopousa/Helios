@@ -21,7 +21,7 @@ const definitions: [MissionCommandID, string[]][] = [
   [MissionCommandID.RTL, []],
   [MissionCommandID.CHANGE_SPEED, ["2", "3"]],
   [MissionCommandID.GIMBAL_PITCHYAW, ["1", "2", "3", "4", "5", "7"]],
-  [MissionCommandID.IMAGE_START_CAPTURE, ["1", "2", "3", "4"]],
+  [MissionCommandID.IMAGE_START_CAPTURE, ["1", "2", "3"]],
   [MissionCommandID.IMAGE_STOP_CAPTURE, ["1"]],
   [MissionCommandID.VIDEO_START_CAPTURE, ["1", "2", "3"]],
   [MissionCommandID.VIDEO_STOP_CAPTURE, ["1", "2"]],

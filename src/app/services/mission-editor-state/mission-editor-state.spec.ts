@@ -8,6 +8,188 @@ import { MissionService } from "../mission-service/mission-service";
 import { MissionEditorState } from "./mission-editor-state";
 
 describe("MissionEditorState", () => {
+  it.each([MissionCommandID.WAYPOINT, MissionCommandID.LOITER_TIME])(
+    "places command %s at map coordinates before RTL",
+    (commandID) => {
+      const state = TestBed.inject(MissionEditorState);
+      const service = TestBed.inject(MissionService);
+      state.startEditing(
+        service.createRectangularMission(RECTANGULAR_MISSION_SEED),
+        RECTANGULAR_MISSION_SEED,
+      );
+      const original = state.mission()!;
+      const area = state.surveyArea();
+      state.selectItem(2);
+      state.addItem(commandID, { latitude: 42.5, longitude: -1.5 });
+      const item = state.selectedItem()!;
+      expect(item.commandID).toBe(commandID);
+      expect(item.seq).toBe(original.items.length - 1);
+      expect(item.params).toMatchObject({
+        "5": 42.5,
+        "6": -1.5,
+        "7": RECTANGULAR_MISSION_SEED.altitude,
+      });
+      expect(service.isValidMission(state.mission()!)).toBe(true);
+      expect(state.surveyArea()).toBe(area);
+      expect(state.mission()!.items.at(-1)!.commandID).toBe(
+        MissionCommandID.RTL,
+      );
+      state.undo();
+      expect(state.mission()).toBe(original);
+    },
+  );
+
+  it.each([
+    MissionCommandID.CHANGE_SPEED,
+    MissionCommandID.GIMBAL_PITCHYAW,
+    MissionCommandID.IMAGE_START_CAPTURE,
+    MissionCommandID.IMAGE_STOP_CAPTURE,
+    MissionCommandID.VIDEO_START_CAPTURE,
+    MissionCommandID.VIDEO_STOP_CAPTURE,
+  ])("inserts action %s after the selected item", (commandID) => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    state.startEditing(
+      service.createRectangularMission(RECTANGULAR_MISSION_SEED),
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.selectItem(2);
+    state.addItem(commandID);
+    expect(state.selectedItem()).toMatchObject({ seq: 3, commandID });
+    expect(service.isValidMission(state.mission()!)).toBe(true);
+    expect(state.mission()!.items[0].commandID).toBe(MissionCommandID.TAKEOFF);
+    expect(state.mission()!.items.at(-1)!.commandID).toBe(MissionCommandID.RTL);
+  });
+
+  it("rejects landing insertion without changing the session or undo history", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    state.startEditing(
+      service.createRectangularMission(RECTANGULAR_MISSION_SEED),
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.selectItem(2);
+    const original = state.mission();
+    const selected = state.selectedItem();
+    const params = state.params();
+    const area = state.surveyArea();
+    state.addItem(MissionCommandID.LAND, { latitude: 42.5, longitude: -1.5 });
+    state.addItem(MissionCommandID.LAND);
+    expect(state.mission()).toBe(original);
+    expect(state.selectedItem()).toBe(selected);
+    expect(state.params()).toBe(params);
+    expect(state.surveyArea()).toBe(area);
+    expect(state.canUndo()).toBe(false);
+    state.addWaypoint({ latitude: 42.5, longitude: -1.5 });
+    const edited = state.mission();
+    const waypoint = state.selectedItem();
+    state.addItem(MissionCommandID.LAND, { latitude: 42.6, longitude: -1.6 });
+    expect(state.mission()).toBe(edited);
+    expect(state.selectedItem()).toBe(waypoint);
+    state.undo();
+    expect(state.mission()).toBe(original);
+    expect(state.canUndo()).toBe(false);
+  });
+
+  it("keeps the model and form of an existing landing available for editing", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    const mission = service.createRectangularMission(RECTANGULAR_MISSION_SEED);
+    const landing = service.buildMissionCommandFromParams(
+      MissionCommandID.LAND,
+    )!;
+    mission.items[2] = {
+      ...mission.items[2],
+      commandID: landing.commandID,
+      params: landing.params,
+    };
+    state.startEditing(mission, RECTANGULAR_MISSION_SEED);
+    expect(state.updateItemParams(2, { "7": 1 })).toBe(true);
+    expect(
+      service.buildMissionItem(state.mission()!.items[2])!.getFormValues()
+        .fields.length,
+    ).toBeGreaterThan(0);
+    expect(state.mission()!.items[2].params["7"]).toBe(1);
+  });
+
+  it("appends unanchored actions, assigns unique capture sequences and protects the fixed commands", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    state.startEditing(
+      service.createRectangularMission(RECTANGULAR_MISSION_SEED),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const original = state.mission()!;
+    state.addItem(MissionCommandID.TAKEOFF);
+    state.addItem(MissionCommandID.RTL);
+    state.addItem(MissionCommandID.LOITER_TIME);
+    state.addItem(MissionCommandID.LAND, { latitude: NaN, longitude: 0 });
+    expect(state.mission()).toBe(original);
+    expect(state.canUndo()).toBe(false);
+    state.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    expect(state.selectedItem()).toMatchObject({
+      seq: original.items.length - 1,
+      params: { "3": 1, "4": 1 },
+    });
+    state.selectItem(state.mission()!.items.at(-1)!.seq);
+    state.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    expect(state.selectedItem()).toMatchObject({
+      seq: state.mission()!.items.length - 2,
+      params: { "4": 2 },
+    });
+    expect(state.mission()!.items.at(-1)!.commandID).toBe(MissionCommandID.RTL);
+  });
+
+  it("manages photo sequences across modes while preserving loaded identifiers and undo", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    state.startEditing(
+      service.createRectangularMission(RECTANGULAR_MISSION_SEED),
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    const firstSeq = state.selectedItem()!.seq;
+    state.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    const secondSeq = state.selectedItem()!.seq;
+    expect(state.selectedItem()!.params["4"]).toBe(2);
+    const original = state.mission();
+    expect(state.updateItemParams(firstSeq, { "3": 0 })).toBe(true);
+    expect(state.mission()!.items[firstSeq].params).toMatchObject({
+      "3": 0,
+      "4": 0,
+    });
+    expect(state.updateItemParams(firstSeq, { "3": 5 })).toBe(true);
+    expect(state.mission()!.items[firstSeq].params).toMatchObject({
+      "3": 5,
+      "4": 0,
+    });
+    expect(state.updateItemParams(firstSeq, { "3": 1 })).toBe(true);
+    expect(state.mission()!.items[firstSeq].params).toMatchObject({
+      "3": 1,
+      "4": 3,
+    });
+    expect(state.mission()!.items[secondSeq].params["4"]).toBe(2);
+    expect(state.updateItemParams(firstSeq, { "2": 2 })).toBe(true);
+    expect(state.mission()!.items[firstSeq].params["4"]).toBe(3);
+    state.undo();
+    state.undo();
+    state.undo();
+    state.undo();
+    expect(state.mission()).toBe(original);
+    const loaded = structuredClone(state.mission()!);
+    loaded.items[firstSeq].params["4"] = 20;
+    state.startEditing(loaded, RECTANGULAR_MISSION_SEED);
+    const unchanged = state.mission();
+    expect(state.updateItemParams(firstSeq, { "3": 1 })).toBe(true);
+    expect(state.mission()).toBe(unchanged);
+    expect(state.canUndo()).toBe(false);
+    expect(state.updateItemParams(firstSeq, { "2": 3 })).toBe(true);
+    expect(state.mission()!.items[firstSeq].params["4"]).toBe(20);
+    state.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    expect(state.selectedItem()!.params["4"]).toBe(21);
+    expect(service.isValidMission(state.mission()!)).toBe(true);
+  });
+
   it.each([0, 1, 2, 3])(
     "moves survey corner %s with its waypoint and restores it on undo",
     (cornerIndex) => {

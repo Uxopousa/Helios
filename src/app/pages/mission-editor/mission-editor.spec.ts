@@ -64,6 +64,43 @@ describe("MissionEditor", () => {
     await fixture.whenStable();
   });
 
+  it("changes photo capture modes without exposing or manually editing the sequence", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    component.editorState.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    const item = component.editorState.selectedItem()!;
+    component.itemClicked(item.seq);
+    await fixture.whenStable();
+    expect(element.querySelector(`#mission-item-${item.seq}-4`)).toBeNull();
+    expect(element.textContent).not.toContain("Número de secuencia");
+    const mode = element.querySelector<HTMLSelectElement>(
+      `#mission-item-${item.seq}-3-mode`,
+    )!;
+    mode.value = "0";
+    mode.dispatchEvent(new Event("change"));
+    await fixture.whenStable();
+    expect(component.editorState.selectedItem()!.params).toMatchObject({
+      "3": 0,
+      "4": 0,
+    });
+    expect(element.querySelector(`#mission-item-${item.seq}-3`)).toBeNull();
+    mode.value = "custom";
+    mode.dispatchEvent(new Event("change"));
+    await fixture.whenStable();
+    const count = element.querySelector<HTMLInputElement>(
+      `#mission-item-${item.seq}-3`,
+    )!;
+    for (const value of ["5", "1"]) {
+      count.value = value;
+      count.dispatchEvent(new Event("input"));
+      await fixture.whenStable();
+      const params = component.editorState.selectedItem()!.params;
+      expect(params["3"]).toBe(Number(value));
+      expect(params["4"]).toBe(value === "1" ? 1 : 0);
+      expect(component.itemFormError()).toBeUndefined();
+      expect(element.querySelector(`#mission-item-${item.seq}-4`)).toBeNull();
+    }
+  });
+
   it.each([
     { speed: -1, label: "Mantener velocidad actual" },
     { speed: -2, label: "Velocidad predeterminada" },
@@ -75,6 +112,84 @@ describe("MissionEditor", () => {
     };
     expect(component.itemDescription(item)).toBe(label);
   });
+
+  it("disables the fixed commands and inserts actions after the selected item from the plus menu", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    component.itemClicked(2);
+    await fixture.whenStable();
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Añadir elemento"]')!
+      .click();
+    await fixture.whenStable();
+    expect(component.editorState.selectedItem()?.seq).toBe(2);
+    expect(element.querySelector("app-map-command-form")).toBeNull();
+    const buttons = Array.from(
+      element.querySelectorAll<HTMLButtonElement>(
+        "#mission-elements-panel button",
+      ),
+    );
+    expect(
+      buttons.find((button) => button.textContent?.trim() === "Despegue")!
+        .disabled,
+    ).toBe(true);
+    expect(
+      buttons.find(
+        (button) => button.textContent?.trim() === "Volver al inicio",
+      )!.disabled,
+    ).toBe(true);
+    const landing = buttons.find(
+      (button) => button.textContent?.trim() === "Aterrizaje",
+    )!;
+    expect(landing.disabled).toBe(true);
+    landing.click();
+    component.selectCommand(MissionCommandID.LAND);
+    expect(component.selectedCommand()).toBe(MissionCommandID.WAYPOINT);
+    const path = component.mapService.path();
+    buttons
+      .find((button) => button.textContent?.trim() === "Iniciar grabación")!
+      .click();
+    await fixture.whenStable();
+    expect(component.editorState.selectedItem()).toMatchObject({
+      seq: 3,
+      commandID: MissionCommandID.VIDEO_START_CAPTURE,
+    });
+    expect(component.mapService.path()).toEqual(path);
+    expect(
+      element.querySelector("[data-item-seq='3'] app-map-command-form"),
+    ).not.toBeNull();
+    expect(component.placingMapItem()).toBe(false);
+    expect(component.editorState.canUndo()).toBe(true);
+  });
+
+  it.each([MissionCommandID.LOITER_TIME])(
+    "places command %s on the map and opens its form",
+    async (commandID) => {
+      const map = fixture.debugElement.query(By.directive(MissionMapStub))
+        .componentInstance as MissionMapStub;
+      component.elementsMinimized.set(false);
+      const count = component.missionItems().length;
+      component.selectCommand(commandID);
+      await fixture.whenStable();
+      expect(component.missionItems()).toHaveLength(count);
+      expect(map.allowPointInsertion()).toBe(true);
+      map.positionSelected.emit({ latitude: 42.5, longitude: -1.5 });
+      await fixture.whenStable();
+      expect(component.editorState.selectedItem()).toMatchObject({
+        commandID,
+        params: { "5": 42.5, "6": -1.5 },
+      });
+      expect(map.items().at(-1)).toMatchObject({
+        latitude: 42.5,
+        longitude: -1.5,
+        kind: "loiter",
+      });
+      expect(
+        (fixture.nativeElement as HTMLElement).querySelector(
+          "app-map-command-form",
+        ),
+      ).not.toBeNull();
+    },
+  );
 
   it("edits a speed command through its form and keeps RTL read-only", async () => {
     const element = fixture.nativeElement as HTMLElement;
@@ -245,14 +360,14 @@ describe("MissionEditor", () => {
       .querySelector<HTMLButtonElement>('button[aria-label="Añadir elemento"]')!
       .click();
     await fixture.whenStable();
-    expect(component.addingWaypoint()).toBe(true);
+    expect(component.placingMapItem()).toBe(true);
     element
       .querySelector<HTMLButtonElement>(
         'button[aria-label="Eliminar elemento"]',
       )!
       .click();
     await fixture.whenStable();
-    expect(component.addingWaypoint()).toBe(false);
+    expect(component.placingMapItem()).toBe(false);
     expect(component.deletingItems()).toBe(true);
     expect(map.allowItemDragging()).toBe(false);
     map.itemSelected.emit(0);
@@ -419,6 +534,9 @@ describe("MissionEditor", () => {
     expect(state.mission()!.items).toHaveLength(initial.items.length + 1);
     component.elementsMinimized.set(false);
     component.selectedCommand.set(MissionCommandID.LAND);
+    await fixture.whenStable();
+    expect(map.allowPointInsertion()).toBe(true);
+    component.selectedCommand.set(MissionCommandID.CHANGE_SPEED);
     await fixture.whenStable();
     expect(map.allowPointInsertion()).toBe(false);
   });

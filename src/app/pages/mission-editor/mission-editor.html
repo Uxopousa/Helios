@@ -33,13 +33,11 @@
             [area]="mapService.area()"
             [items]="mapService.items()"
             [isEditable]="true"
-            [allowPointInsertion]="addingWaypoint()"
-            (positionSelected)="
-              addingWaypoint() && editorState.addWaypoint($event)
-            "
+            [allowPointInsertion]="placingMapItem()"
+            (positionSelected)="addMapItem($event)"
             [selectedItemSeq]="editorState.selectedItem()?.seq"
             (itemSelected)="mapItemClicked($event)"
-            [allowItemDragging]="!deletingItems() && !addingWaypoint()"
+            [allowItemDragging]="!deletingItems() && !placingMapItem()"
             (itemMoved)="
               editorState.updateItemParams($event.seq, {
                 '5': $event.latitude,
@@ -84,10 +82,12 @@
             @for (command of availableCommands; track command.id) {
               <button
                 type="button"
-                class="app-btn shrink-0"
+                class="app-btn shrink-0 disabled:opacity-40 disabled:saturate-0"
                 [class.app-btn-secondary]="selectedCommand() !== command.id"
                 [attr.aria-pressed]="selectedCommand() === command.id"
-                (click)="selectedCommand.set(command.id)"
+                [disabled]="commandPlacement[command.id] === 'fixed' || command.id === MissionCommandID.LAND"
+                [title]="command.id === MissionCommandID.LAND ? 'No disponible: la misión termina con RTL' : commandPlacement[command.id] === 'fixed' ? 'Ya forma parte de la misión' : command.label"
+                (click)="selectCommand(command.id)"
               >
                 {{ command.label }}
               </button>
@@ -283,7 +283,7 @@
                       ></span>
                     </button>
                   </div>
-                  @if (editorState.selectedItem()?.seq === item.seq) {
+                  @if (editorState.selectedItem()?.seq === item.seq && itemFormVisible()) {
                     @if (selectedItemForm(); as itemForm) {
                       <app-map-command-form
                         [definition]="itemForm"

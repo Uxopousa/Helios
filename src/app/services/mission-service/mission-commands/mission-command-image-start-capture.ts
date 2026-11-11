@@ -2,7 +2,17 @@ import {
   isNonNegative,
   isNonNegativeInteger,
 } from "../../../core/validation/code-validation";
-import { MissionItemForm, MissionCommandID } from "../mission-models";
+import {
+  MissionItemForm,
+  MissionCommandID,
+  ImageCaptureCommandParam,
+  PHOTO_CAPTURE_SINGLE_IMAGE_COUNT,
+  PHOTO_CAPTURE_CONTINUOUS_COUNT,
+  PHOTO_CAPTURE_FIRST_SEQUENCE,
+  PHOTO_CAPTURE_UNUSED_SEQUENCE,
+  MAVLINK_ID_MAX,
+  MAVLINK_ID_MIN,
+} from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
 
@@ -11,49 +21,54 @@ export class MissionCommandImageStartCapture extends MissionCommand {
 
   constructor() {
     super();
-    this.params["3"] = 1;
-    this.params["4"] = 1;
+    this.params[ImageCaptureCommandParam.COUNT] =
+      PHOTO_CAPTURE_SINGLE_IMAGE_COUNT;
+    this.params[ImageCaptureCommandParam.SEQUENCE] =
+      PHOTO_CAPTURE_FIRST_SEQUENCE;
   }
 
   private static hasValidCaptureSequence(
     imageCount: number,
     sequenceNumber: number,
   ): boolean {
-    const SINGLE_IMAGE_COUNT = 1;
-    const FIRST_SINGLE_CAPTURE_SEQUENCE = 1;
-    const UNUSED_SEQUENCE_FOR_MULTIPLE_IMAGES = 0;
-    return imageCount === SINGLE_IMAGE_COUNT
-      ? sequenceNumber >= FIRST_SINGLE_CAPTURE_SEQUENCE
-      : sequenceNumber === UNUSED_SEQUENCE_FOR_MULTIPLE_IMAGES;
+    return imageCount === PHOTO_CAPTURE_SINGLE_IMAGE_COUNT
+      ? sequenceNumber >= PHOTO_CAPTURE_FIRST_SEQUENCE
+      : sequenceNumber === PHOTO_CAPTURE_UNUSED_SEQUENCE;
   }
 
   override getFormValues(): MissionItemForm {
     return {
       fields: [
-        this.formField("1", "ID de cámara", {
+        this.formField(ImageCaptureCommandParam.CAMERA_ID, "ID de cámara", {
           min: 1,
-          max: 255,
+          max: MAVLINK_ID_MAX,
           integer: true,
           step: 1,
-          specialOptions: [{ value: 0, label: "Todas las cámaras" }],
+          specialOptions: [
+            { value: MAVLINK_ID_MIN, label: "Todas las cámaras" },
+          ],
           customLabel: "Especificar ID",
         }),
-        this.formField("2", "Intervalo entre fotos", {
-          unit: "s",
-          min: 0,
-          step: "any",
-        }),
-        this.formField("3", "Número de fotos", {
+        this.formField(
+          ImageCaptureCommandParam.INTERVAL,
+          "Intervalo entre fotos",
+          {
+            unit: "s",
+            min: 0,
+            step: "any",
+          },
+        ),
+        this.formField(ImageCaptureCommandParam.COUNT, "Número de fotos", {
           min: 1,
           integer: true,
           step: 1,
-          specialOptions: [{ value: 0, label: "Captura continua" }],
+          specialOptions: [
+            {
+              value: PHOTO_CAPTURE_CONTINUOUS_COUNT,
+              label: "Captura continua",
+            },
+          ],
           customLabel: "Definir cantidad",
-        }),
-        this.formField("4", "Número de secuencia", {
-          min: 0,
-          integer: true,
-          step: 1,
         }),
       ],
     };
@@ -63,10 +78,10 @@ export class MissionCommandImageStartCapture extends MissionCommand {
     if (!this.hasNumericParams()) return false;
 
     const {
-      "1": cameraId,
-      "2": interval,
-      "3": imageCount,
-      "4": sequenceNumber,
+      [ImageCaptureCommandParam.CAMERA_ID]: cameraId,
+      [ImageCaptureCommandParam.INTERVAL]: interval,
+      [ImageCaptureCommandParam.COUNT]: imageCount,
+      [ImageCaptureCommandParam.SEQUENCE]: sequenceNumber,
     } = this.params;
     return (
       MissionCommand.isValidMavlinkID(cameraId) &&
