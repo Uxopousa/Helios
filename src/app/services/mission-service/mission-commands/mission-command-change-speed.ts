@@ -36,16 +36,24 @@ export class MissionCommandChangeSpeed extends MissionCommand {
       fields: [
         this.formField("2", "Velocidad", {
           unit: "m/s",
-          min: -2,
+          min: 0,
+          specialOptions: [
+            { value: -1, label: "Mantener velocidad actual" },
+            { value: -2, label: "Usar velocidad predeterminada" },
+          ],
+          customLabel: "Definir velocidad",
           step: "any",
-          hint: "-1: mantener la actual. -2: usar la predeterminada.",
         }),
         this.formField("3", "Acelerador", {
           unit: "%",
-          min: -2,
+          min: 0,
           max: 100,
+          specialOptions: [
+            { value: -1, label: "Mantener acelerador actual" },
+            { value: -2, label: "Usar acelerador predeterminado" },
+          ],
+          customLabel: "Definir acelerador",
           step: "any",
-          hint: "-1: mantener el actual. -2: usar el predeterminado.",
         }),
       ],
     };

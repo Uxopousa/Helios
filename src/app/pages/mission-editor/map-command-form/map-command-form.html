@@ -1,3 +1,6 @@
+@if (definition().description; as description) {
+  <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">{{ description }}</p>
+}
 <div
   [formGroup]="form"
   class="app-form-grid"
@@ -7,48 +10,112 @@
   @for (field of definition().fields; track field.parameter) {
     @let control = form.controls[field.parameter];
     @let invalid = control.invalid && (control.dirty || control.touched);
-    <div class="flex min-w-0 flex-col gap-1">
-      <label
-        [for]="idPrefix() + '-' + field.parameter"
-        class="text-xs font-medium text-slate-700 dark:text-slate-300"
-      >
-        {{ field.label }}
-        @if (field.unit) {
-          ({{ field.unit }})
-        }
-      </label>
-      <input
-        [id]="idPrefix() + '-' + field.parameter"
-        type="number"
-        [formControlName]="field.parameter"
-        [attr.min]="field.min"
-        [attr.max]="field.max"
-        [attr.step]="field.step ?? 'any'"
-        [required]="!field.allowUnset"
-        [placeholder]="field.allowUnset ? 'Sin especificar' : ''"
-        [attr.aria-invalid]="invalid"
-        [attr.aria-describedby]="
-          invalid ? idPrefix() + '-' + field.parameter + '-error' : null
-        "
-        class="map-overlay-input w-full min-w-0"
-      />
-      @if (invalid) {
-        <p
-          [id]="idPrefix() + '-' + field.parameter + '-error'"
-          class="text-xs text-red-600 dark:text-red-400"
-          role="alert"
-        >
-          @if (control.hasError("required")) {
-            Este campo es obligatorio.
-          } @else if (control.hasError("min")) {
-            El valor mínimo es {{ field.min }}.
-          } @else if (control.hasError("max")) {
-            El valor máximo es {{ field.max }}.
-          } @else {
-            Introduce un número válido.
+    <div class="flex min-w-0 flex-col gap-1"
+      [class.col-span-full]="field.control === 'flags' || !!field.enableLabel || !!field.specialOptions">
+      @if (field.enableLabel) {
+        <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+          <input type="checkbox" class="size-4 shrink-0 accent-primary-600"
+            [checked]="enabledParameters().has(field.parameter)"
+            (change)="setFieldEnabled(field, $any($event.target).checked)" />
+          {{ field.enableLabel }}
+        </label>
+      }
+      @if (!field.enableLabel || enabledParameters().has(field.parameter)) {
+        @if (field.control === "flags") {
+          <fieldset class="flex min-w-0 flex-col gap-2">
+            <legend class="mb-1 text-xs font-medium text-slate-700 dark:text-slate-300">{{ field.label }}</legend>
+            @if (field.flagChoice; as choice) {
+              <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                <input type="checkbox" class="size-4 shrink-0 accent-primary-600"
+                  [checked]="flagChoiceValue(field) === 0"
+                  (change)="setFlagChoice(field, $any($event.target).checked ? 0 : choice.options[0].value)" />
+                {{ choice.automaticLabel }}
+              </label>
+              @if (flagChoiceValue(field) !== 0) {
+                <div class="flex gap-1" role="group" [attr.aria-label]="choice.label">
+                  @for (option of choice.options; track option.value) {
+                    <button type="button" class="app-btn flex-1"
+                      [class.app-btn-secondary]="flagChoiceValue(field) !== option.value"
+                      [attr.aria-pressed]="flagChoiceValue(field) === option.value"
+                      (click)="setFlagChoice(field, option.value)">
+                      {{ option.label }}
+                    </button>
+                  }
+                </div>
+              }
+            }
+            @for (option of field.options; track option.value) {
+              @if (!option.hidden && !(field.flagChoice?.automaticOnlyFlag === option.value && flagChoiceValue(field) !== 0)) {
+                <label class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300">
+                  <input type="checkbox" class="size-4 shrink-0 accent-primary-600"
+                    [checked]="flagSelected(field.parameter, option.value)"
+                    (change)="toggleFlag(field.parameter, option.value, $any($event.target).checked)" />
+                  {{ option.label }}
+                </label>
+              }
+            }
+          </fieldset>
+        } @else {
+          <label [for]="idPrefix() + '-' + field.parameter + (field.specialOptions ? '-mode' : '')" class="text-xs font-medium text-slate-700 dark:text-slate-300">
+            {{ field.label }} @if (field.unit) { ({{ field.unit }}) }
+          </label>
+          @if (field.specialOptions) {
+            <select [id]="idPrefix() + '-' + field.parameter + '-mode'"
+              (change)="setFieldMode(field, $any($event.target).value)"
+              class="map-overlay-input w-full min-w-0">
+              @for (option of field.specialOptions; track option.value) {
+                <option [value]="option.value" [selected]="!customParameters().has(field.parameter) && control.value === option.value">{{ option.label }}</option>
+              }
+              <option value="custom" [selected]="customParameters().has(field.parameter)">{{ field.customLabel ?? 'Definir valor' }}</option>
+            </select>
           }
-        </p>
+          @if (field.control === "select") {
+            <select [id]="idPrefix() + '-' + field.parameter" [formControlName]="field.parameter"
+              [attr.aria-invalid]="invalid" [attr.aria-describedby]="invalid ? idPrefix() + '-' + field.parameter + '-error' : null"
+              class="map-overlay-input w-full min-w-0">
+              @if (field.allowUnset) { <option [ngValue]="undefined">Sin especificar</option> }
+              @for (option of field.options; track option.value) { @if (!option.hidden) { <option [ngValue]="option.value">{{ option.label }}</option> } }
+            </select>
+          } @else if (!field.specialOptions || customParameters().has(field.parameter)) {
+            <input [id]="idPrefix() + '-' + field.parameter" type="number" [formControlName]="field.parameter"
+              [attr.min]="field.min" [attr.max]="field.max" [attr.step]="field.step ?? 'any'"
+              [attr.aria-label]="field.specialOptions ? field.label + (field.unit ? ' (' + field.unit + ')' : '') : null"
+              [required]="!field.allowUnset" [placeholder]="field.allowUnset ? 'Sin especificar' : ''"
+              [attr.aria-invalid]="invalid" [attr.aria-describedby]="invalid ? idPrefix() + '-' + field.parameter + '-error' : null"
+              class="map-overlay-input w-full min-w-0" />
+          }
+        }
+        @if (field.hint) { <p class="text-xs text-slate-500 dark:text-slate-400">{{ field.hint }}</p> }
+        @if (invalid) {
+          <p
+            [id]="idPrefix() + '-' + field.parameter + '-error'"
+            class="text-xs text-red-600 dark:text-red-400"
+            role="alert"
+          >
+            @if (control.hasError("required")) {
+              Este campo es obligatorio.
+            } @else if (control.hasError("min")) {
+              El valor mínimo es {{ field.min }}.
+            } @else if (control.hasError("max")) {
+              El valor máximo es {{ field.max }}.
+            } @else if (control.hasError("integer")) {
+              Introduce un número entero.
+            } @else if (control.hasError("positive")) {
+              Introduce un valor mayor que 0.
+            } @else if (control.hasError("options")) {
+              Selecciona una opción válida.
+            } @else if (control.hasError("specialValue")) {
+              Elige este valor mediante el selector.
+            } @else {
+              Introduce un número válido.
+            }
+          </p>
+        }
       }
     </div>
   }
 </div>
+
+@if (error() && form.dirty && !hasInvalidFields()) {
+  <p role="alert" class="mt-2 text-xs text-red-600 dark:text-red-400">{{ error() }}</p>
+}

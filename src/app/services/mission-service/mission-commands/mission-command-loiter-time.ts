@@ -27,10 +27,7 @@ export class MissionCommandLoiterTime extends MissionCommand {
             { value: 1, label: "Sí" },
           ],
         }),
-        this.formField("3", "Radio de espera", {
-          unit: "m",
-          step: "any",
-        }),
+        this.formField("3", "Radio de espera", { unit: "m", step: "any" }),
         this.formField("4", "Trayectoria de salida", {
           control: "select",
           allowUnset: true,

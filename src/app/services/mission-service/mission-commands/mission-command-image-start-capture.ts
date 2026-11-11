@@ -31,11 +31,12 @@ export class MissionCommandImageStartCapture extends MissionCommand {
     return {
       fields: [
         this.formField("1", "ID de cámara", {
-          min: 0,
+          min: 1,
           max: 255,
           integer: true,
           step: 1,
-          hint: "0: todas las cámaras.",
+          specialOptions: [{ value: 0, label: "Todas las cámaras" }],
+          customLabel: "Especificar ID",
         }),
         this.formField("2", "Intervalo entre fotos", {
           unit: "s",
@@ -43,10 +44,11 @@ export class MissionCommandImageStartCapture extends MissionCommand {
           step: "any",
         }),
         this.formField("3", "Número de fotos", {
-          min: 0,
+          min: 1,
           integer: true,
           step: 1,
-          hint: "0: captura continua.",
+          specialOptions: [{ value: 0, label: "Captura continua" }],
+          customLabel: "Definir cantidad",
         }),
         this.formField("4", "Número de secuencia", {
           min: 0,

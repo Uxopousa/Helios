@@ -9,11 +9,12 @@ export class MissionCommandImageStopCapture extends MissionCommand {
     return {
       fields: [
         this.formField("1", "ID de cámara", {
-          min: 0,
+          min: 1,
           max: 255,
           integer: true,
           step: 1,
-          hint: "0: todas las cámaras.",
+          specialOptions: [{ value: 0, label: "Todas las cámaras" }],
+          customLabel: "Especificar ID",
         }),
       ],
     };

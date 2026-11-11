@@ -25,6 +25,8 @@ export class MissionCommandLand extends MissionCommand {
         this.formField("1", "Altitud de aborto", {
           unit: "m",
           min: 0,
+          specialOptions: [{ value: 0, label: "Usar altitud predeterminada" }],
+          customLabel: "Definir altitud",
           step: "any",
         }),
         this.formField("2", "Aterrizaje de precisión", {

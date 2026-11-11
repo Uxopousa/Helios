@@ -64,6 +64,43 @@ describe("MissionEditor", () => {
     await fixture.whenStable();
   });
 
+  it.each([
+    { speed: -1, label: "Mantener velocidad actual" },
+    { speed: -2, label: "Velocidad predeterminada" },
+    { speed: 5, label: "Velocidad: 5 m/s" },
+  ])("describes special speed value $speed correctly", ({ speed, label }) => {
+    const item = {
+      ...component.missionItems()[1],
+      params: { ...component.missionItems()[1].params, "2": speed },
+    };
+    expect(component.itemDescription(item)).toBe(label);
+  });
+
+  it("edits a speed command through its form and keeps RTL read-only", async () => {
+    const element = fixture.nativeElement as HTMLElement;
+    const rows = element.querySelectorAll("ol[aria-label='Items'] li");
+    rows[1].querySelector<HTMLButtonElement>("button[aria-pressed]")!.click();
+    await fixture.whenStable();
+    const speed = rows[1].querySelector<HTMLInputElement>("#mission-item-1-2")!;
+    speed.value = "8";
+    speed.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(component.editorState.mission()!.items[1].params["2"]).toBe(8);
+    expect(rows[1].textContent).toContain("Velocidad: 8 m/s");
+    rows[rows.length - 1]
+      .querySelector<HTMLButtonElement>("button[aria-pressed]")!
+      .click();
+    await fixture.whenStable();
+    const rtl = rows[rows.length - 1];
+    expect(rtl.textContent).toContain("no tiene parámetros editables");
+    expect(rtl.querySelectorAll("input, select")).toHaveLength(0);
+    expect(
+      rtl.querySelector<HTMLButtonElement>(
+        'button[aria-label^="Eliminar item"]',
+      )!.disabled,
+    ).toBe(true);
+  });
+
   it("undoes edits through the toolbar and restores the mission and map", async () => {
     const element = fixture.nativeElement as HTMLElement;
     const undo = element.querySelector<HTMLButtonElement>(
@@ -344,7 +381,11 @@ describe("MissionEditor", () => {
     ).toBe(mission.items[3].params["5"]);
     rows[0].querySelector<HTMLButtonElement>("button[aria-pressed]")!.click();
     await fixture.whenStable();
-    expect(element.querySelector("app-map-command-form")).toBeNull();
+    expect(rows[0].querySelector("app-map-command-form")).not.toBeNull();
+    expect(
+      rows[0].querySelector<HTMLInputElement>("#mission-item-0-7")!
+        .valueAsNumber,
+    ).toBe(mission.items[0].params["7"]);
   });
 
   it("adds waypoints only in insertion mode and updates the list and map", async () => {

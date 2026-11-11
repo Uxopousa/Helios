@@ -13,23 +13,25 @@ export class MissionCommandVideoStartCapture extends MissionCommand {
     return {
       fields: [
         this.formField("1", "ID del flujo de vídeo", {
-          min: 0,
+          min: 1,
           integer: true,
           step: 1,
-          hint: "0: todos los flujos.",
+          specialOptions: [{ value: 0, label: "Todos los flujos" }],
+          customLabel: "Especificar ID",
         }),
-        this.formField("2", "Frecuencia del estado de captura", {
+        this.formField("2", "Frecuencia estado", {
+          enableLabel: "Solicitar mensajes de estado",
           unit: "Hz",
           min: 0,
           step: "any",
-          hint: "0: no enviar mensajes de estado.",
         }),
         this.formField("3", "ID de cámara", {
-          min: 0,
+          min: 1,
           max: 255,
           integer: true,
           step: 1,
-          hint: "0: todas las cámaras.",
+          specialOptions: [{ value: 0, label: "Todas las cámaras" }],
+          customLabel: "Especificar ID",
         }),
       ],
     };

@@ -204,7 +204,11 @@ export class MissionEditorState {
     });
   }
 
-  updateItemParams(seq: number, changes: Partial<MissionCommandParams>): void {
+  updateItemParams(
+    seq: number,
+    changes: Partial<MissionCommandParams>,
+  ): boolean {
+    let applied = false;
     this.updateMission((session) => {
       if (!session) return session;
       const index = session.mission.items.findIndex((item) => item.seq === seq);
@@ -213,6 +217,7 @@ export class MissionEditorState {
       const params = { ...item.params, ...changes };
       if (!this.missionService.buildMissionItem({ ...item, params }))
         return session;
+      applied = true;
       if (
         Object.entries(changes).every(([parameter, value]) =>
           Object.is(
@@ -241,6 +246,7 @@ export class MissionEditorState {
           : session.surveyArea;
       return { ...session, mission: { ...session.mission, items }, surveyArea };
     });
+    return applied;
   }
 
   addWaypoint(position: Pick<GeoCoordinate, "latitude" | "longitude">): void {

@@ -40,43 +40,43 @@ export class MissionCommandGimbalPitchYaw extends MissionCommand {
 
   override getFormValues(): MissionItemForm {
     const referenceOptions = [
-      {
-        value: GimbalManagerFlags.YAW_IN_VEHICLE_FRAME,
-        label: "Orientación relativa al vehículo",
-      },
-      {
-        value: GimbalManagerFlags.YAW_IN_EARTH_FRAME,
-        label: "Orientación relativa a la Tierra",
-      },
+      { value: GimbalManagerFlags.YAW_IN_VEHICLE_FRAME, label: "Vehículo" },
+      { value: GimbalManagerFlags.YAW_IN_EARTH_FRAME, label: "Norte" },
     ];
     return {
       fields: [
-        this.formField("1", "Inclinación del gimbal", {
+        this.formField("1", "Inclinación", {
           unit: "°",
           min: -180,
           max: 180,
           step: "any",
           allowUnset: true,
         }),
-        this.formField("2", "Orientación del gimbal", {
+        this.formField("2", "Orientación", {
           unit: "°",
           min: -180,
           max: 180,
           step: "any",
           allowUnset: true,
         }),
-        this.formField("3", "Velocidad de inclinación", {
+        this.formField("3", "Vel. inclinación", {
           unit: "°/s",
           step: "any",
           allowUnset: true,
         }),
-        this.formField("4", "Velocidad de orientación", {
+        this.formField("4", "Vel. orientación", {
           unit: "°/s",
           step: "any",
           allowUnset: true,
         }),
         this.formField("5", "Opciones del gimbal", {
           control: "flags",
+          flagChoice: {
+            label: "Referencia de orientación",
+            automaticLabel: "Referencia automática",
+            options: referenceOptions,
+            automaticOnlyFlag: GimbalManagerFlags.YAW_LOCK,
+          },
           options: [
             { value: GimbalManagerFlags.RETRACT, label: "Retraer" },
             { value: GimbalManagerFlags.NEUTRAL, label: "Posición neutra" },
@@ -89,27 +89,31 @@ export class MissionCommandGimbalPitchYaw extends MissionCommand {
               value: GimbalManagerFlags.YAW_LOCK,
               label: "Bloquear orientación",
             },
-            ...referenceOptions,
+            ...referenceOptions.map((option) => ({ ...option, hidden: true })),
             {
               value: GimbalManagerFlags.ACCEPTS_YAW_IN_EARTH_FRAME,
               label: "Admite orientación relativa a la Tierra (informativo)",
+              hidden: true,
             },
             {
               value: GimbalManagerFlags.RC_EXCLUSIVE,
               label: "Control RC exclusivo",
+              hidden: true,
             },
             {
               value: GimbalManagerFlags.RC_MIXED,
               label: "Control RC combinado",
+              hidden: true,
             },
           ],
         }),
         this.formField("7", "ID del gimbal", {
-          min: 0,
+          min: 1,
           max: 255,
           integer: true,
           step: 1,
-          hint: "0: todos los gimbals.",
+          specialOptions: [{ value: 0, label: "Todos los gimbals" }],
+          customLabel: "Especificar ID",
         }),
       ],
     };

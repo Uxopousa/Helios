@@ -22,6 +22,7 @@ import { MissionEditorState } from "../../services/mission-editor-state/mission-
 import {
   MissionCommandID,
   MissionItem,
+  MissionCommandParams,
   RectangularSurveyParams,
 } from "../../services/mission-service/mission-models";
 import { MissionService } from "../../services/mission-service/mission-service";
@@ -75,8 +76,9 @@ export class MissionEditor {
     const form = item
       ? this.missionService.buildMissionItem(item)?.getFormValues()
       : undefined;
-    return form?.fields.length ? form : undefined;
+    return form;
   });
+  readonly itemFormError = signal<string | undefined>(undefined);
   readonly deletingItems = signal(false);
   readonly pendingDeletion = signal<MissionItem | undefined>(undefined);
   readonly settingsError = signal<string | undefined>(undefined);
@@ -194,6 +196,10 @@ export class MissionEditor {
         this.missionName.setValue(name, { emitEvent: false });
     });
     effect(() => this.surveyParams.set(this.initialSurveyParams()));
+    effect(() => {
+      this.editorState.selectedItem();
+      this.itemFormError.set(undefined);
+    });
   }
 
   readonly itemSortPredicate = (
@@ -210,6 +216,15 @@ export class MissionEditor {
       params && !applied
         ? "No se puede generar la misión con estos ajustes."
         : undefined,
+    );
+  }
+
+  updateItemParams(seq: number, params: Partial<MissionCommandParams>): void {
+    const applied = this.editorState.updateItemParams(seq, params);
+    this.itemFormError.set(
+      applied
+        ? undefined
+        : "La combinación de parámetros no es válida para este comando.",
     );
   }
 
@@ -240,8 +255,9 @@ export class MissionEditor {
         );
         row?.scrollIntoView?.({ block: "nearest" });
         const control =
-          row?.querySelector<HTMLElement>("app-map-command-form input") ??
-          row?.querySelector<HTMLElement>("button[aria-pressed]");
+          row?.querySelector<HTMLElement>(
+            "app-map-command-form input, app-map-command-form select",
+          ) ?? row?.querySelector<HTMLElement>("button[aria-pressed]");
         control?.focus({ preventScroll: true });
       },
       { injector: this.injector },
@@ -318,6 +334,8 @@ export class MissionEditor {
       case this.MissionCommandID.LOITER_TIME:
         return `Espera: ${item.params["1"]} s`;
       case this.MissionCommandID.CHANGE_SPEED:
+        if (item.params["2"] === -1) return "Mantener velocidad actual";
+        if (item.params["2"] === -2) return "Velocidad predeterminada";
         return `Velocidad: ${item.params["2"]} m/s`;
       case this.MissionCommandID.RTL:
         return "Regreso al punto de inicio";

@@ -287,9 +287,10 @@
                     @if (selectedItemForm(); as itemForm) {
                       <app-map-command-form
                         [definition]="itemForm"
+                        [error]="itemFormError()"
                         [idPrefix]="'mission-item-' + item.seq"
                         (paramsChanged)="
-                          editorState.updateItemParams(item.seq, $event)
+                          updateItemParams(item.seq, $event)
                         "
                       />
                       <div class="flex justify-end">
