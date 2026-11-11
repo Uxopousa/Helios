@@ -8,6 +8,117 @@ import { MissionService } from "../mission-service/mission-service";
 import { MissionEditorState } from "./mission-editor-state";
 
 describe("MissionEditorState", () => {
+  it("keeps action groups after the nearest regenerated waypoint and restores the original order on undo", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    const changes = {
+      ...RECTANGULAR_MISSION_SEED,
+      width: RECTANGULAR_MISSION_SEED.width + 20,
+    };
+    const generated = service.createRectangularMission(changes);
+    const target = generated.items[6];
+    const mission = service.createRectangularMission(RECTANGULAR_MISSION_SEED);
+    mission.items[2].params["5"] = target.params["5"] + 0.000001;
+    mission.items[2].params["6"] = target.params["6"];
+    state.startEditing(mission, RECTANGULAR_MISSION_SEED);
+    state.selectItem(2);
+    state.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    state.addItem(MissionCommandID.GIMBAL_PITCHYAW);
+    const previous = state.mission();
+    state.updateRectangularParams(changes);
+    const items = state.mission()!.items;
+    const cameraIndex = items.findIndex(
+      (item) => item.commandID === MissionCommandID.IMAGE_START_CAPTURE,
+    );
+    expect(cameraIndex).toBe(7);
+    expect(items[cameraIndex - 1].params).toEqual(target.params);
+    expect(items[cameraIndex + 1].commandID).toBe(
+      MissionCommandID.GIMBAL_PITCHYAW,
+    );
+    expect(state.selectedItem()?.seq).toBe(cameraIndex + 1);
+    expect(service.isValidMission(state.mission()!)).toBe(true);
+    state.updateRectangularParams({ ...changes, width: changes.width + 1 });
+    const next = state.mission()!.items;
+    const nextCamera = next.findIndex(
+      (item) => item.commandID === MissionCommandID.IMAGE_START_CAPTURE,
+    );
+    expect(next[nextCamera - 1].commandID).toBe(MissionCommandID.WAYPOINT);
+    expect(next[nextCamera + 1].commandID).toBe(
+      MissionCommandID.GIMBAL_PITCHYAW,
+    );
+    state.undo();
+    state.undo();
+    expect(state.mission()).toBe(previous);
+  });
+
+  it("keeps actions with manual positions and with the fixed takeoff anchor", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const service = TestBed.inject(MissionService);
+    state.startEditing(
+      service.createRectangularMission(RECTANGULAR_MISSION_SEED),
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.selectItem(0);
+    state.addItem(MissionCommandID.VIDEO_START_CAPTURE);
+    state.addWaypoint({ latitude: 42.5, longitude: -1.5 });
+    state.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    state.updateRectangularParams({
+      ...RECTANGULAR_MISSION_SEED,
+      width: RECTANGULAR_MISSION_SEED.width + 20,
+    });
+    const items = state.mission()!.items;
+    expect(items[0].commandID).toBe(MissionCommandID.TAKEOFF);
+    expect(items[1].commandID).toBe(MissionCommandID.VIDEO_START_CAPTURE);
+    const cameraIndex = items.findIndex(
+      (item) => item.commandID === MissionCommandID.IMAGE_START_CAPTURE,
+    );
+    expect(items[cameraIndex - 1].params).toMatchObject({
+      "5": 42.5,
+      "6": -1.5,
+    });
+    expect(state.selectedItem()?.seq).toBe(cameraIndex);
+  });
+
+  it("preserves all manually added types when regenerating the rectangle", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.addItem(MissionCommandID.WAYPOINT, {
+      latitude: 42.5,
+      longitude: -1.5,
+    });
+    state.addItem(MissionCommandID.LOITER_TIME, {
+      latitude: 42.6,
+      longitude: -1.6,
+    });
+    state.selectItem(2);
+    state.addItem(MissionCommandID.VIDEO_START_CAPTURE);
+    state.updateRectangularParams({
+      ...RECTANGULAR_MISSION_SEED,
+      width: RECTANGULAR_MISSION_SEED.width + 20,
+    });
+    expect(
+      state
+        .mission()!
+        .items.slice(-3)
+        .map((item) => item.commandID),
+    ).toEqual([
+      MissionCommandID.WAYPOINT,
+      MissionCommandID.LOITER_TIME,
+      MissionCommandID.RTL,
+    ]);
+    const actions = state.mission()!.items;
+    const videoIndex = actions.findIndex(
+      (item) => item.commandID === MissionCommandID.VIDEO_START_CAPTURE,
+    );
+    expect(actions[videoIndex - 1].commandID).toBe(MissionCommandID.WAYPOINT);
+    expect(videoIndex).toBeLessThan(actions.length - 4);
+  });
+
   it.each([MissionCommandID.WAYPOINT, MissionCommandID.LOITER_TIME])(
     "places command %s at map coordinates before RTL",
     (commandID) => {

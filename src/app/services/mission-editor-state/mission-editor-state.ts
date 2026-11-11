@@ -1,7 +1,10 @@
 import { computed, inject, Injectable, signal } from "@angular/core";
 
 import { hasText } from "../../core/validation/code-validation";
-import { rectangularMissionArea } from "../mission-geometry";
+import {
+  rectangularMissionArea,
+  distanceBetweenCoordinates,
+} from "../mission-geometry";
 import {
   GeoCoordinate,
   Mission,
@@ -43,6 +46,76 @@ function nextCaptureSequence(items: Mission["items"]): number {
         PHOTO_CAPTURE_UNUSED_SEQUENCE,
       ) + PHOTO_CAPTURE_FIRST_SEQUENCE
   );
+}
+
+function mergeManualItems(
+  session: EditingSession,
+  generated: Mission,
+): {
+  items: Mission["items"];
+  manualItemSeqs: number[];
+  selectedItemSeq?: number;
+} {
+  const manual = new Set(
+    session.mission.items.filter((item) =>
+      session.manualItemSeqs.includes(item.seq),
+    ),
+  );
+  const waypoints = generated.items.filter(
+    (item) => item.commandID === MissionCommandID.WAYPOINT,
+  );
+  const actions = new Map<Mission["items"][number], Mission["items"]>();
+  const positions: Mission["items"] = [];
+  let anchor = generated.items[0];
+  for (const item of session.mission.items) {
+    if (manual.has(item)) {
+      if (MISSION_COMMAND_PLACEMENT[item.commandID] === "map") {
+        positions.push(item);
+        anchor = item;
+      } else {
+        const group = actions.get(anchor) ?? [];
+        group.push(item);
+        actions.set(anchor, group);
+      }
+    } else if (item.commandID === MissionCommandID.WAYPOINT) {
+      const position = {
+        latitude: item.params[PositionCommandParam.LATITUDE],
+        longitude: item.params[PositionCommandParam.LONGITUDE],
+      };
+      anchor = waypoints.reduce((closest, candidate) =>
+        distanceBetweenCoordinates(position, {
+          latitude: candidate.params[PositionCommandParam.LATITUDE],
+          longitude: candidate.params[PositionCommandParam.LONGITUDE],
+        }) <
+        distanceBetweenCoordinates(position, {
+          latitude: closest.params[PositionCommandParam.LATITUDE],
+          longitude: closest.params[PositionCommandParam.LONGITUDE],
+        })
+          ? candidate
+          : closest,
+      );
+    } else if (item.commandID !== MissionCommandID.RTL) {
+      anchor =
+        generated.items.find(
+          (candidate) => candidate.commandID === item.commandID,
+        ) ?? generated.items[0];
+    }
+  }
+  const items = [...generated.items.slice(0, -1), ...positions].flatMap(
+    (item) => [item, ...(actions.get(item) ?? [])],
+  );
+  items.push(generated.items[generated.items.length - 1]);
+  const selected = session.mission.items.find(
+    (item) => item.seq === session.selectedItemSeq,
+  );
+  const selectedIndex = selected ? items.indexOf(selected) : -1;
+  return {
+    items,
+    manualItemSeqs: items.flatMap((item, index) =>
+      manual.has(item) ? [index] : [],
+    ),
+    selectedItemSeq: selectedIndex >= 0 ? selectedIndex : undefined,
+  };
 }
 
 @Injectable({ providedIn: "root" })
@@ -119,7 +192,7 @@ export class MissionEditorState {
       }
       applied = true;
       if (
-        Object.entries(params).every(
+        Object.entries(changes).every(
           ([key, value]) =>
             previous[key as keyof RectangularSurveyParams] === value,
         )
@@ -142,21 +215,10 @@ export class MissionEditorState {
       let surveyArea = session.surveyArea;
       if (regenerate) {
         surveyArea = rectangularMissionArea(params);
-        const manual = items.filter((item) =>
-          manualItemSeqs.includes(item.seq),
-        );
-        const insertionIndex = generated.items.length - 1;
-        selectedItemSeq = manual.findIndex(
-          (item) => item.seq === selectedItemSeq,
-        );
-        selectedItemSeq =
-          selectedItemSeq >= 0 ? insertionIndex + selectedItemSeq : undefined;
-        items = [
-          ...generated.items.slice(0, -1),
-          ...manual,
-          generated.items[generated.items.length - 1],
-        ];
-        manualItemSeqs = manual.map((_, index) => insertionIndex + index);
+        const merged = mergeManualItems(session, generated);
+        items = merged.items;
+        manualItemSeqs = merged.manualItemSeqs;
+        selectedItemSeq = merged.selectedItemSeq;
         if (items.length - 1 > MISSION_SEQUENCE_MAX) {
           applied = false;
           return session;

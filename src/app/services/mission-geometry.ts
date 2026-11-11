@@ -75,3 +75,25 @@ export function rectangularMissionArea(
   );
   return [...coordinates, coordinates[0]];
 }
+
+export function distanceBetweenCoordinates(
+  first: Pick<GeoCoordinate, "latitude" | "longitude">,
+  second: Pick<GeoCoordinate, "latitude" | "longitude">,
+): number {
+  const firstLatitude = first.latitude * DEGREES_TO_RADIANS;
+  const secondLatitude = second.latitude * DEGREES_TO_RADIANS;
+  const latitudeDelta = secondLatitude - firstLatitude;
+  const longitudeDelta =
+    (second.longitude - first.longitude) * DEGREES_TO_RADIANS;
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(firstLatitude) *
+      Math.cos(secondLatitude) *
+      Math.sin(longitudeDelta / 2) ** 2;
+  const bounded = Math.min(1, Math.max(0, haversine));
+  return (
+    2 *
+    EARTH_RADIUS_METERS *
+    Math.atan2(Math.sqrt(bounded), Math.sqrt(1 - bounded))
+  );
+}
