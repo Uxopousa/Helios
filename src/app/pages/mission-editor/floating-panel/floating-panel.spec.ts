@@ -28,6 +28,24 @@ describe("FloatingPanel", () => {
     expect(element.querySelector("button")).toBeNull();
   });
 
+  it("minimizes from its button even when dragging is disabled", async () => {
+    fixture.componentRef.setInput("minimizable", true);
+    await fixture.whenStable();
+    const changed = vi.fn();
+    component.minimized.subscribe(changed);
+    const element = fixture.nativeElement as HTMLElement;
+    expect(element.querySelector("[cdkDragHandle]")).toBeNull();
+    element
+      .querySelector<HTMLButtonElement>('button[aria-label="Minimizar panel"]')!
+      .click();
+    await fixture.whenStable();
+    expect(component.minimized()).toBe(true);
+    expect(changed).toHaveBeenCalledWith(true);
+    expect(
+      element.querySelector<HTMLElement>(".floating-panel")!.style.visibility,
+    ).toBe("hidden");
+  });
+
   it("animates towards its button and back to the panel position", async () => {
     const surface = (
       fixture.nativeElement as HTMLElement
@@ -52,7 +70,9 @@ describe("FloatingPanel", () => {
     fixture.componentRef.setInput("minimizeTarget", target);
     await fixture.whenStable();
 
-    component.minimized.set(true);
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>('button[aria-label="Minimizar panel"]')!
+      .click();
     await fixture.whenStable();
     const collapsed = {
       transform: "translate(-360px, -260px) scale(0.2, 0.1)",
