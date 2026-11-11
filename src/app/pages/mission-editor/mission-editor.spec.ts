@@ -6,6 +6,7 @@ import { provideRouter, Router } from "@angular/router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
+import { ToastService } from "../../core/components/toast/toast.service";
 import { MapMissionItem } from "../../services/map-service/map-models";
 import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
@@ -62,6 +63,120 @@ describe("MissionEditor", () => {
     fixture = TestBed.createComponent(MissionEditor);
     component = fixture.componentInstance;
     await fixture.whenStable();
+  });
+
+  it("validates the current mission from the toolbar without changing selection or undo history", async () => {
+    component.editorState.selectItem(2);
+    component.editorState.renameMission("Misión editada");
+    await fixture.whenStable();
+    const mission = component.editorState.mission();
+    const selected = component.editorState.selectedItem();
+    const button = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLButtonElement>("[data-mission-validation]")!;
+    button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    await fixture.whenStable();
+    button.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(ToastService).message()).toBe("La misión es válida.");
+    expect(component.editorState.mission()).toBe(mission);
+    expect(component.editorState.selectedItem()).toBe(selected);
+    component.editorState.undo();
+    expect(component.editorState.mission()!.name).toBe(
+      RECTANGULAR_MISSION_SEED.name,
+    );
+    expect(component.editorState.canUndo()).toBe(false);
+  });
+
+  it("warns about an invalid item draft before validating the stored mission and allows correcting it", async () => {
+    component.itemClicked(2);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const latitude =
+      element.querySelector<HTMLInputElement>("#mission-item-2-5")!;
+    latitude.value = "91";
+    latitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    const mission = component.editorState.mission();
+    const button = element.querySelector<HTMLButtonElement>(
+      "[data-mission-validation]",
+    )!;
+    button.dispatchEvent(new MouseEvent("pointerdown", { bubbles: true }));
+    await fixture.whenStable();
+    button.click();
+    await fixture.whenStable();
+    expect(TestBed.inject(ToastService).message()).toContain(
+      "pendientes de corregir en el item",
+    );
+    expect(component.editorState.mission()).toBe(mission);
+    expect(component.editorState.selectedItem()?.seq).toBe(2);
+    expect(latitude.value).toBe("91");
+    expect(latitude.getAttribute("aria-invalid")).toBe("true");
+    latitude.value = "42";
+    latitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    button.click();
+    expect(TestBed.inject(ToastService).message()).toBe("La misión es válida.");
+  });
+
+  it("reports domain errors in the item draft even when individual fields are valid", async () => {
+    component.editorState.addItem(MissionCommandID.IMAGE_START_CAPTURE);
+    const item = component.editorState.selectedItem()!;
+    component.itemClicked(item.seq);
+    await fixture.whenStable();
+    component.updateItemParams(item.seq, { "1": -1 });
+    (fixture.nativeElement as HTMLElement)
+      .querySelector<HTMLButtonElement>("[data-mission-validation]")!
+      .click();
+    expect(TestBed.inject(ToastService).message()).toContain(
+      "pendientes de corregir en el item",
+    );
+  });
+
+  it.each(["", "   "])(
+    "warns about the unapplied mission name %j",
+    async (name) => {
+      const mission = component.editorState.mission();
+      component.missionName.setValue(name);
+      await fixture.whenStable();
+      component.validateMission();
+      expect(TestBed.inject(ToastService).message()).toContain(
+        "pendientes de corregir en los ajustes",
+      );
+      expect(component.editorState.mission()).toBe(mission);
+      expect(component.editorState.canUndo()).toBe(false);
+    },
+  );
+
+  it("warns about invalid rectangular settings instead of validating their previous stored values", async () => {
+    const mission = component.editorState.mission();
+    const width = (
+      fixture.nativeElement as HTMLElement
+    ).querySelector<HTMLInputElement>("#survey-width")!;
+    width.value = "-1";
+    width.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    component.validateMission();
+    expect(TestBed.inject(ToastService).message()).toContain(
+      "pendientes de corregir en los ajustes",
+    );
+    expect(component.editorState.mission()).toBe(mission);
+    expect(component.editorState.canUndo()).toBe(false);
+  });
+
+  it("reports an invalid stored mission without modifying it or setting a load error", () => {
+    const mission = component.editorState.mission();
+    const check = vi
+      .spyOn(TestBed.inject(MissionService), "isValidMission")
+      .mockReturnValue(false);
+    component.validateMission();
+    expect(TestBed.inject(ToastService).message()).toBe(
+      "La misión no es válida.",
+    );
+    expect(component.editorState.mission()).toBe(mission);
+    expect(component.editorState.canUndo()).toBe(false);
+    expect(component.editorState.loadError()).toBeUndefined();
+    check.mockRestore();
   });
 
   it("changes photo capture modes without exposing or manually editing the sequence", async () => {

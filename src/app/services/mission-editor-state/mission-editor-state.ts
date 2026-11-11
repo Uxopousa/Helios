@@ -138,23 +138,9 @@ export class MissionEditorState {
   private readonly session = signal<EditingSession | undefined>(undefined);
 
   startEditing(mission: Mission, params: MissionParams): boolean {
-    if (!this.missionService.isValidMission(mission)) {
-      this.loadErrorState.set(
-        "No se puede abrir esta misión: debe contener items válidos, empezar con despegue y terminar con RTL.",
-      );
-      return false;
-    }
-    if (
-      mission.items.some(
-        (item) =>
-          item.commandID === MissionCommandID.CHANGE_SPEED &&
-          item.params[ChangeSpeedCommandParam.TYPE] !==
-            Number(SpeedType.GROUNDSPEED),
-      )
-    ) {
-      this.loadErrorState.set(
-        "No se puede abrir esta misión: solo se admite velocidad respecto al suelo.",
-      );
+    const error = this.missionValidationError(mission);
+    if (error) {
+      this.loadErrorState.set(`No se puede abrir esta misión: ${error}`);
       return false;
     }
     this.loadErrorState.set(undefined);
@@ -166,6 +152,10 @@ export class MissionEditorState {
         params.type === "rectangular" ? rectangularMissionArea(params) : [],
     });
     return true;
+  }
+
+  isCurrentMissionValid(): boolean {
+    return this.missionValidationError(this.mission()) === undefined;
   }
 
   undo(): void {
@@ -535,6 +525,23 @@ export class MissionEditorState {
       };
     });
   }
+  private missionValidationError(
+    mission: Mission | undefined,
+  ): string | undefined {
+    if (!mission || !this.missionService.isValidMission(mission))
+      return "debe contener items válidos, empezar con despegue y terminar con RTL.";
+    if (
+      mission.items.some(
+        (item) =>
+          item.commandID === MissionCommandID.CHANGE_SPEED &&
+          item.params[ChangeSpeedCommandParam.TYPE] !==
+            Number(SpeedType.GROUNDSPEED),
+      )
+    )
+      return "solo se admite velocidad respecto al suelo.";
+    return undefined;
+  }
+
   private updateMission(
     update: (session: EditingSession | undefined) => EditingSession | undefined,
   ): void {

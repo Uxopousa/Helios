@@ -94,6 +94,8 @@
     class="map-tool-button"
     title="Validar misión"
     aria-label="Validar misión"
+    data-mission-validation
+    (click)="validationRequested.emit()"
   >
     <span
       aria-hidden="true"

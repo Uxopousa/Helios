@@ -11,12 +11,15 @@ import {
   signal,
   output,
   untracked,
+  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
 
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
+import { ToastService } from "../../core/components/toast/toast.service";
+import { hasText } from "../../core/validation/code-validation";
 import { MapService } from "../../services/map-service/map-service";
 import { MISSION_COMMAND_PLACEMENT } from "../../services/mission-editor-state/mission-command-placement";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
@@ -128,7 +131,12 @@ export class MissionEditor {
 
   readonly missionName = new FormControl("", {
     nonNullable: true,
-    validators: [(control) => Validators.required(control)],
+    validators: [
+      (control) =>
+        typeof control.value === "string" && hasText(control.value)
+          ? Validators.nullValidator(control)
+          : { required: true },
+    ],
   });
   readonly surveyParams = signal<RectangularSurveyParams | undefined>(
     undefined,
@@ -147,6 +155,9 @@ export class MissionEditor {
   private readonly injector = inject(Injector);
   private readonly missionService = inject(MissionService);
   private readonly router = inject(Router);
+  private readonly toast = inject(ToastService);
+  private readonly itemForm = viewChild(MapCommandForm);
+  private readonly surveyForm = viewChild(RectangularMissionForm);
 
   private readonly initialSurveyParams = computed(
     () => {
@@ -223,6 +234,33 @@ export class MissionEditor {
       params && !applied
         ? "No se puede generar la misión con estos ajustes."
         : undefined,
+    );
+  }
+
+  validateMission(): void {
+    const itemForm = this.itemForm();
+    if (itemForm?.form.invalid || this.itemFormError()) {
+      itemForm?.form.markAllAsTouched();
+      this.toast.show("Hay parámetros pendientes de corregir en el item.");
+      return;
+    }
+    if (
+      this.missionName.invalid ||
+      this.surveyForm()?.form.invalid ||
+      this.settingsError() ||
+      (this.selectedTemplate() === "rectangular" && !this.surveyParams())
+    ) {
+      this.missionName.markAsTouched();
+      this.surveyForm()?.form.markAllAsTouched();
+      this.toast.show(
+        "Hay parámetros pendientes de corregir en los ajustes de misión.",
+      );
+      return;
+    }
+    this.toast.show(
+      this.editorState.isCurrentMissionValid()
+        ? "La misión es válida."
+        : "La misión no es válida.",
     );
   }
 
@@ -306,7 +344,12 @@ export class MissionEditor {
   closeItemFormOutside(event: Event): void {
     const target = event.target;
     if (!(target instanceof Element)) return;
-    if (target.closest("app-dialog, .maplibregl-marker")) return;
+    if (
+      target.closest(
+        "app-dialog, .maplibregl-marker, [data-mission-validation]",
+      )
+    )
+      return;
     if (
       target.closest(
         "#mission-elements-panel, button[aria-controls='mission-elements-panel']",

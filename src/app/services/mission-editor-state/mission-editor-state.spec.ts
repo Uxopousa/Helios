@@ -12,6 +12,28 @@ import { MissionService } from "../mission-service/mission-service";
 import { MissionEditorState } from "./mission-editor-state";
 
 describe("MissionEditorState", () => {
+  it("checks the current mission without resetting the session, selection or undo history", () => {
+    const state = TestBed.inject(MissionEditorState);
+    expect(state.isCurrentMissionValid()).toBe(false);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.selectItem(2);
+    state.renameMission("Misión editada");
+    const mission = state.mission();
+    const selected = state.selectedItem();
+    expect(state.isCurrentMissionValid()).toBe(true);
+    expect(state.mission()).toBe(mission);
+    expect(state.selectedItem()).toBe(selected);
+    expect(state.loadError()).toBeUndefined();
+    state.undo();
+    expect(state.mission()!.name).toBe(RECTANGULAR_MISSION_SEED.name);
+    expect(state.canUndo()).toBe(false);
+  });
+
   it.each<{
     description: string;
     invalidate: (mission: Mission) => void;

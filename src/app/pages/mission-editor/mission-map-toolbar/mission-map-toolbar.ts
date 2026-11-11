@@ -7,6 +7,7 @@ import { Component, ElementRef, input, output, viewChild } from "@angular/core";
   styleUrl: "./mission-map-toolbar.scss",
 })
 export class MissionMapToolbar {
+  readonly validationRequested = output<void>();
   readonly canUndo = input(false);
   readonly undoRequested = output<void>();
   readonly deletionActive = input(false);

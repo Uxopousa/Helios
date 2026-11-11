@@ -52,6 +52,7 @@
             #mapToolbar
             [canUndo]="editorState.canUndo()"
             (undoRequested)="editorState.undo()"
+            (validationRequested)="validateMission()"
             [elementsExpanded]="!elementsMinimized()"
             (elementsToggled)="toggleElements()"
             [deletionActive]="deletingItems()"
