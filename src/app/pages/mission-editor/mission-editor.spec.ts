@@ -191,6 +191,7 @@ describe("MissionEditor", () => {
     button.click();
     await fixture.whenStable();
     expect(TestBed.inject(ToastService).message()).toBe("La misión es válida.");
+    expect(TestBed.inject(ToastService).variant()).toBe("success");
     expect(component.editorState.mission()).toBe(mission);
     expect(component.editorState.selectedItem()).toBe(selected);
     component.editorState.undo();
@@ -285,6 +286,7 @@ describe("MissionEditor", () => {
     expect(TestBed.inject(ToastService).message()).toBe(
       "La misión no es válida.",
     );
+    expect(TestBed.inject(ToastService).variant()).toBe("error");
     expect(component.editorState.mission()).toBe(mission);
     expect(component.editorState.canUndo()).toBe(false);
     expect(component.editorState.loadError()).toBeUndefined();

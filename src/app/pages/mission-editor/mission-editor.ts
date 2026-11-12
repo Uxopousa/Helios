@@ -44,6 +44,8 @@ import { FloatingPanel } from "./floating-panel/floating-panel";
 import { MapCommandForm } from "./map-command-form/map-command-form";
 import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
 
+const MISSION_VALIDATION_TOAST_DURATION_MS = 6000;
+
 @Component({
   selector: "app-mission-editor",
   standalone: true,
@@ -267,7 +269,11 @@ export class MissionEditor implements OnDestroy {
     const itemForm = this.itemForm();
     if (itemForm?.form.invalid || this.itemFormError()) {
       itemForm?.form.markAllAsTouched();
-      this.toast.show("Hay parámetros pendientes de corregir en el item.");
+      this.toast.show(
+        "Hay parámetros pendientes de corregir en el item.",
+        MISSION_VALIDATION_TOAST_DURATION_MS,
+        "warning",
+      );
       return;
     }
     if (
@@ -280,13 +286,16 @@ export class MissionEditor implements OnDestroy {
       this.surveyForm()?.form.markAllAsTouched();
       this.toast.show(
         "Hay parámetros pendientes de corregir en los ajustes de misión.",
+        MISSION_VALIDATION_TOAST_DURATION_MS,
+        "warning",
       );
       return;
     }
+    const valid = this.editorState.isCurrentMissionValid();
     this.toast.show(
-      this.editorState.isCurrentMissionValid()
-        ? "La misión es válida."
-        : "La misión no es válida.",
+      valid ? "La misión es válida." : "La misión no es válida.",
+      MISSION_VALIDATION_TOAST_DURATION_MS,
+      valid ? "success" : "error",
     );
   }
 
