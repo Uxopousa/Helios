@@ -156,6 +156,111 @@ describe("MissionEditorState", () => {
     expect(state.canUndo()).toBe(false);
   });
 
+  it("moves only takeoff when separating its position and restores the setting on undo", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const original = state.mission()!;
+    const area = state.surveyArea();
+    state.updateRectangularParams({
+      ...RECTANGULAR_MISSION_SEED,
+      takeoffPosition: { latitude: 38, longitude: -2 },
+    });
+    expect(state.mission()!.items[0].params).toMatchObject({
+      "5": 38,
+      "6": -2,
+    });
+    expect(state.mission()!.items.slice(1)).toEqual(original.items.slice(1));
+    expect(state.surveyArea()).toBe(area);
+    state.undo();
+    expect(state.mission()).toBe(original);
+    expect(state.params()).not.toHaveProperty("takeoffPosition");
+  });
+
+  it("keeps custom takeoff fixed when moving the center and relinks it when requested", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const params = {
+      ...RECTANGULAR_MISSION_SEED,
+      takeoffPosition: { latitude: 38, longitude: -2 },
+    };
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(params),
+      params,
+    );
+    const moved = { ...params, latitude: 39 };
+    state.updateRectangularParams(moved);
+    expect(state.mission()!.items[0].params).toMatchObject({
+      "5": 38,
+      "6": -2,
+    });
+    const before = state.mission();
+    const beforeParams = state.params();
+    state.updateRectangularParams({ ...moved, takeoffPosition: undefined });
+    expect(state.mission()!.items[0].params).toMatchObject({
+      "5": 39,
+      "6": moved.longitude,
+    });
+    state.undo();
+    expect(state.mission()).toBe(before);
+    expect(state.params()).toBe(beforeParams);
+  });
+
+  it("does not add history for equivalent takeoff coordinates or invalid ones", () => {
+    const state = TestBed.inject(MissionEditorState);
+    const params = {
+      ...RECTANGULAR_MISSION_SEED,
+      takeoffPosition: { latitude: 38, longitude: -2 },
+    };
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(params),
+      params,
+    );
+    const original = state.mission();
+    expect(
+      state.updateRectangularParams({
+        ...params,
+        takeoffPosition: { ...params.takeoffPosition },
+      }),
+    ).toBe(true);
+    expect(
+      state.updateRectangularParams({
+        ...params,
+        takeoffPosition: { latitude: 91, longitude: -2 },
+      }),
+    ).toBe(false);
+    expect(state.mission()).toBe(original);
+    expect(state.canUndo()).toBe(false);
+  });
+
+  it("synchronizes takeoff item edits with the rectangular settings and preserves them on regeneration", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    state.updateItemParams(0, { "5": 38, "6": -2 });
+    expect(state.params()).toMatchObject({
+      takeoffPosition: { latitude: 38, longitude: -2 },
+    });
+    const current = state.params()!;
+    if (current.type !== "rectangular")
+      throw new Error("Expected rectangular params");
+    state.updateRectangularParams({ ...current, width: current.width + 10 });
+    expect(state.mission()!.items[0].params).toMatchObject({
+      "5": 38,
+      "6": -2,
+    });
+    state.undo();
+    state.undo();
+    expect(state.params()).not.toHaveProperty("takeoffPosition");
+  });
+
   it("checks the current mission without resetting the session, selection or undo history", () => {
     const state = TestBed.inject(MissionEditorState);
     expect(state.isCurrentMissionValid()).toBe(false);

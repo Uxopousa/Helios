@@ -223,9 +223,13 @@ export class MissionEditorState {
       }
       applied = true;
       if (
-        Object.entries(changes).every(
-          ([key, value]) =>
-            previous[key as keyof RectangularSurveyParams] === value,
+        Object.entries(changes).every(([key, value]) =>
+          key === "takeoffPosition"
+            ? previous.takeoffPosition?.latitude ===
+                params.takeoffPosition?.latitude &&
+              previous.takeoffPosition?.longitude ===
+                params.takeoffPosition?.longitude
+            : previous[key as keyof RectangularSurveyParams] === value,
         )
       )
         return session;
@@ -257,6 +261,11 @@ export class MissionEditorState {
       }
       items = items.map((item, seq) => {
         const itemParams = { ...item.params };
+        if (item.commandID === MissionCommandID.TAKEOFF) {
+          const takeoff = params.takeoffPosition ?? params;
+          itemParams[PositionCommandParam.LATITUDE] = takeoff.latitude;
+          itemParams[PositionCommandParam.LONGITUDE] = takeoff.longitude;
+        }
         if (
           previous.altitude !== params.altitude &&
           [
@@ -382,7 +391,27 @@ export class MissionEditorState {
                 : point,
             )
           : session.surveyArea;
-      return { ...session, mission: { ...session.mission, items }, surveyArea };
+      const missionParams =
+        item.commandID === MissionCommandID.TAKEOFF &&
+        session.params.type === "rectangular" &&
+        (params[PositionCommandParam.LATITUDE] !==
+          item.params[PositionCommandParam.LATITUDE] ||
+          params[PositionCommandParam.LONGITUDE] !==
+            item.params[PositionCommandParam.LONGITUDE])
+          ? {
+              ...session.params,
+              takeoffPosition: {
+                latitude: params[PositionCommandParam.LATITUDE],
+                longitude: params[PositionCommandParam.LONGITUDE],
+              },
+            }
+          : session.params;
+      return {
+        ...session,
+        params: missionParams,
+        mission: { ...session.mission, items },
+        surveyArea,
+      };
     }, true);
     return applied;
   }

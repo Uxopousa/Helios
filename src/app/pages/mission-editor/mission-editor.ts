@@ -167,6 +167,7 @@ export class MissionEditor implements OnDestroy {
       const params = this.editorState.params();
       return params?.type === "rectangular"
         ? {
+            takeoffPosition: params.takeoffPosition,
             width: params.width,
             length: params.length,
             latitude: params.latitude,
@@ -184,7 +185,13 @@ export class MissionEditor implements OnDestroy {
         (!!previous &&
           !!next &&
           (Object.keys(previous) as (keyof RectangularSurveyParams)[]).every(
-            (key) => previous[key] === next[key],
+            (key) =>
+              key === "takeoffPosition"
+                ? previous.takeoffPosition?.latitude ===
+                    next.takeoffPosition?.latitude &&
+                  previous.takeoffPosition?.longitude ===
+                    next.takeoffPosition?.longitude
+                : previous[key] === next[key],
           )),
     },
   );

@@ -29,6 +29,7 @@ import {
   MISSION_SEQUENCE_MAX,
   Mission,
   MissionCommandID,
+  PositionCommandParam,
   MissionCommandParams,
   MissionItem,
   RectangularMissionParams,
@@ -234,10 +235,11 @@ export class MissionService {
       items.push(item);
     };
 
+    const takeoffPosition = params.takeoffPosition ?? params;
     addItem(MissionCommandID.TAKEOFF, {
-      "5": params.latitude,
-      "6": params.longitude,
-      "7": params.altitude,
+      [PositionCommandParam.LATITUDE]: takeoffPosition.latitude,
+      [PositionCommandParam.LONGITUDE]: takeoffPosition.longitude,
+      [PositionCommandParam.ALTITUDE]: params.altitude,
     });
     addItem(MissionCommandID.CHANGE_SPEED, {
       "1": SpeedType.GROUNDSPEED,

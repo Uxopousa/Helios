@@ -75,7 +75,10 @@ export class MissionParamsStep implements OnInit {
     if (!this.isDevelopment || !rectangularForm) return;
 
     this.name.setValue(RECTANGULAR_MISSION_SEED.name, { emitEvent: false });
-    rectangularForm.form.patchValue(RECTANGULAR_MISSION_SEED);
+    rectangularForm.form.patchValue({
+      ...RECTANGULAR_MISSION_SEED,
+      takeoffAtCenter: true,
+    });
   }
 
   protected onRadiusChanged(radius: number | undefined): void {

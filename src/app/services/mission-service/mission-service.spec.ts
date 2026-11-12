@@ -40,6 +40,32 @@ function localPositions(mission: Mission) {
 describe("MissionService: misión rectangular", () => {
   const service = new MissionService();
 
+  it("uses independent takeoff coordinates without moving the survey waypoints", () => {
+    const centered = service.createRectangularMission(params);
+    const custom = service.createRectangularMission({
+      ...params,
+      takeoffPosition: { latitude: 42, longitude: -1 },
+    });
+    expect(custom.items[0].params).toMatchObject({
+      "5": 42,
+      "6": -1,
+      "7": params.altitude,
+    });
+    expect(custom.items.slice(1)).toEqual(centered.items.slice(1));
+    expect(service.isValidMission(custom)).toBe(true);
+  });
+
+  it.each([
+    { latitude: 91, longitude: 0 },
+    { latitude: 0, longitude: -181 },
+    { latitude: NaN, longitude: 0 },
+    { latitude: 0, longitude: Infinity },
+  ])("rejects invalid takeoff coordinates %j", (takeoffPosition) => {
+    expect(() =>
+      service.createRectangularMission({ ...params, takeoffPosition }),
+    ).toThrow();
+  });
+
   it("genera una misión válida con despegue, velocidad, pasadas y retorno", () => {
     const mission = service.createRectangularMission(params);
     expect(service.isValidMission(mission)).toBe(true);

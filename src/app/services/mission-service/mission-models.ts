@@ -164,6 +164,7 @@ export interface CircularMissionParams extends MissionBaseParams {
 }
 
 export interface RectangularSurveyParams {
+  takeoffPosition?: Pick<GeoCoordinate, "latitude" | "longitude">;
   width: number;
   length: number;
   latitude: number;

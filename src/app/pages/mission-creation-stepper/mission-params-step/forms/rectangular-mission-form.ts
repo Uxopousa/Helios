@@ -42,23 +42,35 @@ function isFiniteNumber(value: unknown): value is number {
   imports: [ReactiveFormsModule],
   template: `
     <div [formGroup]="form" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+      <label
+        class="col-span-full flex items-center gap-2 text-sm text-slate-700 dark:text-slate-300"
+      >
+        <input
+          type="checkbox"
+          formControlName="takeoffAtCenter"
+          class="size-4 shrink-0 accent-primary-600"
+        />
+        Usar el centro de la misión como punto de despegue
+      </label>
       @for (field of fields; track field.name) {
-        <div class="grid min-w-0 grid-rows-[1fr_auto] gap-2">
-          <label
-            [for]="'survey-' + field.name"
-            class="text-sm font-medium text-slate-700 dark:text-slate-300"
-            >{{ field.label }}</label
-          >
-          <input
-            [id]="'survey-' + field.name"
-            type="number"
-            [step]="field.step ?? 'any'"
-            [formControlName]="field.name"
-            [min]="field.min"
-            [max]="field.max"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
-        </div>
+        @if (!field.takeoffOnly || !form.controls.takeoffAtCenter.value) {
+          <div class="grid min-w-0 grid-rows-[1fr_auto] gap-2">
+            <label
+              [for]="'survey-' + field.name"
+              class="text-sm font-medium text-slate-700 dark:text-slate-300"
+              >{{ field.label }}</label
+            >
+            <input
+              [id]="'survey-' + field.name"
+              type="number"
+              [step]="field.step ?? 'any'"
+              [formControlName]="field.name"
+              [min]="field.min"
+              [max]="field.max"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+          </div>
+        }
       }
     </div>
   `,
@@ -70,6 +82,9 @@ export class RectangularMissionForm implements OnChanges {
   readonly paramsChanged = output<RectangularSurveyParams | undefined>();
 
   readonly form = new FormGroup({
+    takeoffAtCenter: new FormControl(true, { nonNullable: true }),
+    takeoffLatitude: numberControl(-MAX_LATITUDE, MAX_LATITUDE),
+    takeoffLongitude: numberControl(-MAX_LONGITUDE, MAX_LONGITUDE),
     width: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
     length: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
     latitude: numberControl(-MAX_LATITUDE, MAX_LATITUDE),
@@ -81,12 +96,32 @@ export class RectangularMissionForm implements OnChanges {
   });
 
   protected readonly fields: {
-    name: keyof RectangularSurveyParams;
+    name:
+      | Exclude<keyof RectangularSurveyParams, "takeoffPosition">
+      | "takeoffLatitude"
+      | "takeoffLongitude";
     label: string;
     min: number;
     max: number;
     step?: number;
+    takeoffOnly?: boolean;
   }[] = [
+    {
+      name: "takeoffLatitude",
+      label: "Latitud del despegue (°)",
+      min: -MAX_LATITUDE,
+      max: MAX_LATITUDE,
+      step: COORDINATE_INPUT_STEP,
+      takeoffOnly: true,
+    },
+    {
+      name: "takeoffLongitude",
+      label: "Longitud del despegue (°)",
+      min: -MAX_LONGITUDE,
+      max: MAX_LONGITUDE,
+      step: COORDINATE_INPUT_STEP,
+      takeoffOnly: true,
+    },
     {
       name: "width",
       label: "Ancho (m)",
@@ -140,7 +175,9 @@ export class RectangularMissionForm implements OnChanges {
   ];
 
   constructor() {
+    this.syncTakeoffControls();
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.syncTakeoffControls();
       const {
         width,
         length,
@@ -150,7 +187,16 @@ export class RectangularMissionForm implements OnChanges {
         altitude,
         spacing,
         speed,
+        takeoffAtCenter,
+        takeoffLatitude,
+        takeoffLongitude,
       } = this.form.getRawValue();
+      const takeoffPosition =
+        !takeoffAtCenter &&
+        isFiniteNumber(takeoffLatitude) &&
+        isFiniteNumber(takeoffLongitude)
+          ? { latitude: takeoffLatitude, longitude: takeoffLongitude }
+          : undefined;
       this.paramsChanged.emit(
         this.form.valid &&
           isFiniteNumber(width) &&
@@ -160,7 +206,8 @@ export class RectangularMissionForm implements OnChanges {
           isFiniteNumber(orientation) &&
           isFiniteNumber(altitude) &&
           isFiniteNumber(spacing) &&
-          isFiniteNumber(speed)
+          isFiniteNumber(speed) &&
+          (takeoffAtCenter || takeoffPosition !== undefined)
           ? {
               width,
               length,
@@ -170,6 +217,7 @@ export class RectangularMissionForm implements OnChanges {
               altitude,
               spacing,
               speed,
+              takeoffPosition,
             }
           : undefined,
       );
@@ -179,12 +227,52 @@ export class RectangularMissionForm implements OnChanges {
   ngOnChanges(): void {
     const params = this.initialParams();
     if (params) {
-      for (const key of Object.keys(
-        this.form.controls,
-      ) as (keyof RectangularSurveyParams)[]) {
-        if (!Object.is(this.form.controls[key].value, params[key]))
-          this.form.controls[key].setValue(params[key], { emitEvent: false });
+      for (const field of this.fields) {
+        if (
+          field.name === "takeoffLatitude" ||
+          field.name === "takeoffLongitude"
+        )
+          continue;
+        const value = params[field.name];
+        if (!Object.is(this.form.controls[field.name].value, value))
+          this.form.controls[field.name].setValue(value, { emitEvent: false });
       }
+      this.form.controls.takeoffAtCenter.setValue(!params.takeoffPosition, {
+        emitEvent: false,
+      });
+      const takeoff = params.takeoffPosition ?? params;
+      if (
+        !Object.is(this.form.controls.takeoffLatitude.value, takeoff.latitude)
+      )
+        this.form.controls.takeoffLatitude.setValue(takeoff.latitude, {
+          emitEvent: false,
+        });
+      if (
+        !Object.is(this.form.controls.takeoffLongitude.value, takeoff.longitude)
+      )
+        this.form.controls.takeoffLongitude.setValue(takeoff.longitude, {
+          emitEvent: false,
+        });
+      this.syncTakeoffControls();
+    }
+  }
+
+  private syncTakeoffControls(): void {
+    const {
+      takeoffAtCenter,
+      takeoffLatitude,
+      takeoffLongitude,
+      latitude,
+      longitude,
+    } = this.form.controls;
+    if (takeoffAtCenter.value) {
+      takeoffLatitude.setValue(latitude.value, { emitEvent: false });
+      takeoffLongitude.setValue(longitude.value, { emitEvent: false });
+      takeoffLatitude.disable({ emitEvent: false });
+      takeoffLongitude.disable({ emitEvent: false });
+    } else {
+      takeoffLatitude.enable({ emitEvent: false });
+      takeoffLongitude.enable({ emitEvent: false });
     }
   }
 }

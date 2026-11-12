@@ -65,6 +65,55 @@ describe("MissionParamsStep", () => {
     ).toBe(true);
   });
 
+  it("offers a linked takeoff by default and emits independent coordinates only when unchecked", async () => {
+    fixture.componentRef.setInput("selectedTemplate", "rectangular");
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    element.querySelector<HTMLButtonElement>("button")!.click();
+    await fixture.whenStable();
+    const emitted = vi.fn();
+    component.params.subscribe(emitted);
+    const check = element.querySelector<HTMLInputElement>(
+      'input[type="checkbox"]',
+    )!;
+    expect(check.checked).toBe(true);
+    expect(element.querySelector("#survey-takeoffLatitude")).toBeNull();
+    check.click();
+    await fixture.whenStable();
+    const latitude = element.querySelector<HTMLInputElement>(
+      "#survey-takeoffLatitude",
+    )!;
+    expect(latitude.valueAsNumber).toBe(RECTANGULAR_MISSION_SEED.latitude);
+    expect(Number(latitude.step)).toBe(0.00001);
+    latitude.value = "38";
+    latitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(emitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        takeoffPosition: {
+          latitude: 38,
+          longitude: RECTANGULAR_MISSION_SEED.longitude,
+        },
+      }),
+    );
+    latitude.value = "91";
+    latitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(emitted).toHaveBeenLastCalledWith(undefined);
+    check.click();
+    await fixture.whenStable();
+    expect(element.querySelector("#survey-takeoffLatitude")).toBeNull();
+    expect(emitted).toHaveBeenLastCalledWith(
+      expect.objectContaining({ takeoffPosition: undefined }),
+    );
+    check.click();
+    await fixture.whenStable();
+    element.querySelector<HTMLButtonElement>("button")!.click();
+    await fixture.whenStable();
+    expect(check.checked).toBe(true);
+    expect(element.querySelector("#survey-takeoffLatitude")).toBeNull();
+  });
+
   it("does not show the rectangular example button for a blank mission", () => {
     const element = fixture.nativeElement as HTMLElement;
     expect(element.querySelector("button")).toBeNull();

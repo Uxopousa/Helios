@@ -139,6 +139,44 @@ describe("MissionEditor", () => {
     expect(state.mission()).toBe(original);
   });
 
+  it("updates takeoff on the map independently of the center and restores the checkbox and coordinates on undo", async () => {
+    component.configurationMinimized.set(false);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const check = element.querySelector<HTMLInputElement>(
+      'app-rectangular-mission-form input[type="checkbox"]',
+    )!;
+    const initialArea = component.mapService.area();
+    check.click();
+    await fixture.whenStable();
+    const takeoffLatitude = element.querySelector<HTMLInputElement>(
+      "#survey-takeoffLatitude",
+    )!;
+    takeoffLatitude.value = "38";
+    takeoffLatitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(component.mapService.items()[0].latitude).toBe(38);
+    expect(component.mapService.area()).toBe(initialArea);
+    const center = element.querySelector<HTMLInputElement>("#survey-latitude")!;
+    center.value = "39";
+    center.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    expect(component.mapService.items()[0].latitude).toBe(38);
+    expect(component.mapService.area()).not.toBe(initialArea);
+    check.click();
+    await fixture.whenStable();
+    expect(component.mapService.items()[0].latitude).toBe(39);
+    expect(element.querySelector("#survey-takeoffLatitude")).toBeNull();
+    component.editorState.undo();
+    await fixture.whenStable();
+    expect(check.checked).toBe(false);
+    expect(
+      element.querySelector<HTMLInputElement>("#survey-takeoffLatitude")!
+        .valueAsNumber,
+    ).toBe(38);
+    expect(component.mapService.items()[0].latitude).toBe(38);
+  });
+
   it("validates the current mission from the toolbar without changing selection or undo history", async () => {
     component.editorState.selectItem(2);
     component.editorState.renameMission("Misión editada");
@@ -823,6 +861,8 @@ describe("MissionEditor", () => {
     expect(type).toBe("rectangular");
     expect(nameInput.value).toBe(name);
     for (const [field, value] of Object.entries(survey)) {
+      if (typeof value !== "number")
+        throw new Error(`Expected numeric field: ${field}`);
       const input = element.querySelector<HTMLInputElement>(`#survey-${field}`);
       if (!input) throw new Error(`Missing survey field: ${field}`);
       input.value = String(value);
