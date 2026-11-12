@@ -1,5 +1,5 @@
 import { TestBed } from "@angular/core/testing";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
 import {
@@ -12,6 +12,150 @@ import { MissionService } from "../mission-service/mission-service";
 import { MissionEditorState } from "./mission-editor-state";
 
 describe("MissionEditorState", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  it("groups consecutive values from a field while applying every change immediately", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const original = state.mission();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+    state.beginFieldEdit();
+    state.updateItemParams(2, { "5": 1 });
+    expect(state.mission()!.items[2].params["5"]).toBe(1);
+    expect(state.canUndo()).toBe(true);
+    clock.mockReturnValue(1200);
+    state.updateItemParams(2, { "5": 15 });
+    expect(state.mission()!.items[2].params["5"]).toBe(15);
+    state.undo();
+    expect(state.mission()).toBe(original);
+    expect(state.canUndo()).toBe(false);
+  });
+
+  it("starts a new group after a 500 ms pause without requiring a timer", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const original = state.mission();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+    state.beginFieldEdit();
+    state.updateItemParams(2, { "1": 1 });
+    clock.mockReturnValue(1499);
+    state.updateItemParams(2, { "1": 15 });
+    clock.mockReturnValue(1999);
+    state.updateItemParams(2, { "1": 150 });
+    state.undo();
+    expect(state.mission()!.items[2].params["1"]).toBe(15);
+    state.undo();
+    expect(state.mission()).toBe(original);
+    expect(state.canUndo()).toBe(false);
+  });
+
+  it("separates fields and refocusing the same field even within the grouping delay", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const original = state.mission();
+    vi.spyOn(Date, "now").mockReturnValue(1000);
+    state.beginFieldEdit();
+    state.updateItemParams(2, { "1": 15 });
+    const first = state.mission();
+    state.endFieldEdit();
+    state.beginFieldEdit();
+    state.updateItemParams(2, { "1": 16 });
+    const second = state.mission();
+    state.beginFieldEdit();
+    state.updateItemParams(2, { "2": 3 });
+    state.undo();
+    expect(state.mission()).toBe(second);
+    state.undo();
+    expect(state.mission()).toBe(first);
+    state.undo();
+    expect(state.mission()).toBe(original);
+  });
+
+  it("keeps insertion and subsequent edits separate from the previous typing group", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const original = state.mission();
+    vi.spyOn(Date, "now").mockReturnValue(1000);
+    state.beginFieldEdit();
+    state.updateItemParams(2, { "1": 15 });
+    const edited = state.mission();
+    state.addWaypoint({ latitude: 42, longitude: -1 });
+    const inserted = state.mission();
+    state.updateItemParams(2, { "1": 16 });
+    state.undo();
+    expect(state.mission()).toBe(inserted);
+    state.undo();
+    expect(state.mission()).toBe(edited);
+    state.undo();
+    expect(state.mission()).toBe(original);
+  });
+
+  it("starts fresh after undo even if typing continues in the same focused field", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const original = state.mission();
+    vi.spyOn(Date, "now").mockReturnValue(1000);
+    state.beginFieldEdit();
+    state.updateItemParams(2, { "1": 1 });
+    state.updateItemParams(2, { "1": 15 });
+    state.undo();
+    state.updateItemParams(2, { "1": 2 });
+    state.updateItemParams(2, { "1": 25 });
+    state.undo();
+    expect(state.mission()).toBe(original);
+    expect(state.canUndo()).toBe(false);
+  });
+
+  it("does not add history or extend its delay for rejected and unchanged values", () => {
+    const state = TestBed.inject(MissionEditorState);
+    state.startEditing(
+      TestBed.inject(MissionService).createRectangularMission(
+        RECTANGULAR_MISSION_SEED,
+      ),
+      RECTANGULAR_MISSION_SEED,
+    );
+    const original = state.mission();
+    const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+    state.beginFieldEdit();
+    state.updateItemParams(2, { "5": 1 });
+    const first = state.mission();
+    clock.mockReturnValue(1400);
+    expect(state.updateItemParams(2, { "5": 91 })).toBe(false);
+    expect(state.updateItemParams(2, { "5": 1 })).toBe(true);
+    clock.mockReturnValue(1500);
+    state.updateItemParams(2, { "5": 15 });
+    state.undo();
+    expect(state.mission()).toBe(first);
+    state.undo();
+    expect(state.mission()).toBe(original);
+    expect(state.canUndo()).toBe(false);
+  });
+
   it("checks the current mission without resetting the session, selection or undo history", () => {
     const state = TestBed.inject(MissionEditorState);
     expect(state.isCurrentMissionValid()).toBe(false);

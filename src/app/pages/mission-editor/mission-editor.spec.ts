@@ -65,6 +65,80 @@ describe("MissionEditor", () => {
     await fixture.whenStable();
   });
 
+  it.each([
+    { selector: "#mission-item-2-5", label: "item coordinates" },
+    { selector: "#survey-altitude", label: "mission settings" },
+    { selector: "#mission-name", label: "mission name" },
+  ])(
+    "undoes typing in $label as one edit while the mission and map update immediately",
+    async ({ selector }) => {
+      component.itemClicked(2);
+      component.configurationMinimized.set(false);
+      await fixture.whenStable();
+      const element = fixture.nativeElement as HTMLElement;
+      const input = element.querySelector<HTMLInputElement>(selector)!;
+      const original = component.editorState.mission();
+      const path = component.mapService.path();
+      const clock = vi.spyOn(Date, "now").mockReturnValue(1000);
+      try {
+        input.focus();
+        for (const value of ["1", "15"]) {
+          input.value = value;
+          input.dispatchEvent(new Event("input"));
+          await fixture.whenStable();
+          clock.mockReturnValue(1200);
+        }
+        const state = component.editorState;
+        const item = component.mapService
+          .items()
+          .find((item) => item.seq === 2)!;
+        const currentValue =
+          selector === "#mission-name"
+            ? state.mission()!.name
+            : selector === "#survey-altitude"
+              ? item.altitude
+              : item.latitude;
+        expect(String(currentValue)).toBe("15");
+        expect(component.mapService.path() !== path).toBe(
+          selector !== "#mission-name",
+        );
+        element
+          .querySelector<HTMLButtonElement>('button[aria-label="Deshacer"]')!
+          .click();
+        await fixture.whenStable();
+        expect(state.mission()).toBe(original);
+        expect(state.canUndo()).toBe(false);
+      } finally {
+        clock.mockRestore();
+      }
+    },
+  );
+
+  it("separates two focused fields into independent undo steps", async () => {
+    component.itemClicked(2);
+    await fixture.whenStable();
+    const element = fixture.nativeElement as HTMLElement;
+    const latitude =
+      element.querySelector<HTMLInputElement>("#mission-item-2-5")!;
+    const longitude =
+      element.querySelector<HTMLInputElement>("#mission-item-2-6")!;
+    const state = component.editorState;
+    const original = state.mission();
+    latitude.focus();
+    latitude.value = "15";
+    latitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    const first = state.mission();
+    longitude.focus();
+    longitude.value = "16";
+    longitude.dispatchEvent(new Event("input"));
+    await fixture.whenStable();
+    state.undo();
+    expect(state.mission()).toBe(first);
+    state.undo();
+    expect(state.mission()).toBe(original);
+  });
+
   it("validates the current mission from the toolbar without changing selection or undo history", async () => {
     component.editorState.selectItem(2);
     component.editorState.renameMission("Misión editada");

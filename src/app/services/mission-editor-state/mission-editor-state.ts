@@ -27,6 +27,7 @@ import { MissionService } from "../mission-service/mission-service";
 import { MISSION_COMMAND_PLACEMENT } from "./mission-command-placement";
 
 const DEFAULT_POSITION_ALTITUDE_METERS = 0;
+const HISTORY_GROUP_DELAY_MS = 500;
 
 interface EditingSession {
   mission: Mission;
@@ -136,6 +137,8 @@ export class MissionEditorState {
   private readonly loadErrorState = signal<string | undefined>(undefined);
   private readonly history = signal<readonly EditingSession[]>([]);
   private readonly session = signal<EditingSession | undefined>(undefined);
+  private fieldEditActive = false;
+  private lastFieldEditAt?: number;
 
   startEditing(mission: Mission, params: MissionParams): boolean {
     const error = this.missionValidationError(mission);
@@ -144,6 +147,7 @@ export class MissionEditorState {
       return false;
     }
     this.loadErrorState.set(undefined);
+    this.endFieldEdit();
     this.history.set([]);
     this.session.set({
       ...structuredClone({ mission, params }),
@@ -158,7 +162,18 @@ export class MissionEditorState {
     return this.missionValidationError(this.mission()) === undefined;
   }
 
+  beginFieldEdit(): void {
+    this.fieldEditActive = true;
+    this.lastFieldEditAt = undefined;
+  }
+
+  endFieldEdit(): void {
+    this.fieldEditActive = false;
+    this.lastFieldEditAt = undefined;
+  }
+
   undo(): void {
+    this.lastFieldEditAt = undefined;
     const history = this.history();
     const previous = history.at(-1);
     if (!previous) return;
@@ -167,6 +182,7 @@ export class MissionEditorState {
   }
 
   selectItem(seq: number | undefined): void {
+    if (seq !== this.session()?.selectedItemSeq) this.endFieldEdit();
     this.session.update((session) => {
       if (!session) return undefined;
       const selectedItemSeq = session.mission.items.some(
@@ -180,14 +196,16 @@ export class MissionEditorState {
 
   renameMission(name: string): void {
     if (!hasText(name)) return;
-    this.updateMission((session) =>
-      !session || session.mission.name === name
-        ? session
-        : {
-            ...session,
-            mission: { ...session.mission, name },
-            params: { ...session.params, name },
-          },
+    this.updateMission(
+      (session) =>
+        !session || session.mission.name === name
+          ? session
+          : {
+              ...session,
+              mission: { ...session.mission, name },
+              params: { ...session.params, name },
+            },
+      true,
     );
   }
 
@@ -269,7 +287,7 @@ export class MissionEditorState {
               }))
             : surveyArea,
       };
-    });
+    }, true);
     return applied;
   }
 
@@ -365,7 +383,7 @@ export class MissionEditorState {
             )
           : session.surveyArea;
       return { ...session, mission: { ...session.mission, items }, surveyArea };
-    });
+    }, true);
     return applied;
   }
 
@@ -544,15 +562,28 @@ export class MissionEditorState {
 
   private updateMission(
     update: (session: EditingSession | undefined) => EditingSession | undefined,
+    groupFieldEdit = false,
   ): void {
+    if (!groupFieldEdit) this.lastFieldEditAt = undefined;
     const previous = this.session();
     const next = update(previous);
     if (
       previous &&
       next &&
       (previous.mission !== next.mission || previous.params !== next.params)
-    )
-      this.history.update((history) => [...history, previous]);
+    ) {
+      const now = Date.now();
+      const extendGroup =
+        groupFieldEdit &&
+        this.fieldEditActive &&
+        this.lastFieldEditAt !== undefined &&
+        now >= this.lastFieldEditAt &&
+        now - this.lastFieldEditAt < HISTORY_GROUP_DELAY_MS;
+      if (!extendGroup)
+        this.history.update((history) => [...history, previous]);
+      this.lastFieldEditAt =
+        groupFieldEdit && this.fieldEditActive ? now : undefined;
+    }
     this.session.set(next);
   }
 }

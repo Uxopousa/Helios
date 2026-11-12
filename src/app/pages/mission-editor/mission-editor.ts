@@ -5,6 +5,7 @@ import {
   Component,
   ElementRef,
   Injector,
+  OnDestroy,
   computed,
   effect,
   inject,
@@ -69,9 +70,11 @@ import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
     "(document:pointerdown)": "closeItemFormOutside($event)",
     "(document:click)": "closeItemFormOnKeyboardClick($event)",
     "(document:keydown.escape)": "escapePressed()",
+    "(focusin)": "beginFieldEdit($event)",
+    "(focusout)": "editorState.endFieldEdit()",
   },
 })
-export class MissionEditor {
+export class MissionEditor implements OnDestroy {
   readonly itemActionsRequested = output<MissionItem>();
   readonly editorState = inject(MissionEditorState);
   readonly mapService = inject(MapService);
@@ -226,6 +229,22 @@ export class MissionEditor {
   ): boolean =>
     this.editorState.canReorderItem(drag.data.seq) &&
     this.editorState.canReorderTo(index);
+
+  ngOnDestroy(): void {
+    this.editorState.endFieldEdit();
+  }
+
+  beginFieldEdit(event: FocusEvent): void {
+    const target = event.target;
+    if (
+      target instanceof HTMLInputElement &&
+      (target.type === "number" || target.type === "text") &&
+      target.closest(
+        "#mission-name, app-map-command-form, app-rectangular-mission-form",
+      )
+    )
+      this.editorState.beginFieldEdit();
+  }
 
   updateSurveyParams(params: RectangularSurveyParams | undefined): void {
     this.surveyParams.set(params);
