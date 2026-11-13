@@ -47,33 +47,21 @@ export class MissionCreationStepper {
     switch (this.currentStep()) {
       case MissionStep.TYPE:
         return [
-          MissionCreationStepper.createMissionButton(MissionButtonId.CANCEL),
-          MissionCreationStepper.createMissionButton(
-            MissionButtonId.NEXT,
-            this.selectedTemplate() === undefined,
-          ),
+          this.createMissionButton(MissionButtonId.CANCEL),
+          this.createMissionButton(MissionButtonId.NEXT),
         ];
 
       case MissionStep.PARAMS:
         return [
-          MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
-          MissionCreationStepper.createMissionButton(
-            MissionButtonId.NEXT,
-            this.missionParams() === undefined,
-          ),
+          this.createMissionButton(MissionButtonId.PREVIOUS),
+          this.createMissionButton(MissionButtonId.NEXT),
         ];
 
       case MissionStep.VALIDATION:
         return [
-          MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
-          MissionCreationStepper.createMissionButton(
-            MissionButtonId.EDIT,
-            this.generatedMission() === undefined,
-          ),
-          MissionCreationStepper.createMissionButton(
-            MissionButtonId.SAVE,
-            true,
-          ),
+          this.createMissionButton(MissionButtonId.PREVIOUS),
+          this.createMissionButton(MissionButtonId.EDIT),
+          this.createMissionButton(MissionButtonId.SAVE),
         ];
 
       default:
@@ -88,21 +76,6 @@ export class MissionCreationStepper {
 
   private readonly editorState = inject(MissionEditorState);
   private readonly generatedMission = signal<Mission | undefined>(undefined);
-
-  private static createMissionButton(
-    id: MissionButtonId,
-    disabled = false,
-  ): StepperButton<MissionButtonId> {
-    return {
-      id,
-      label: MISSION_BUTTON_LABELS[id],
-      variant:
-        id === MissionButtonId.NEXT || id === MissionButtonId.EDIT
-          ? "primary"
-          : "secondary",
-      disabled,
-    };
-  }
 
   protected goNext(): void {
     this.creationError.set(undefined);
@@ -204,5 +177,34 @@ export class MissionCreationStepper {
   protected onParamsChanged(params: MissionParams | undefined): void {
     this.generatedMission.set(undefined);
     this.missionParams.set(params);
+  }
+
+  private createMissionButton(
+    id: MissionButtonId,
+  ): StepperButton<MissionButtonId> {
+    return {
+      id,
+      label: MISSION_BUTTON_LABELS[id],
+      variant:
+        id === MissionButtonId.NEXT || id === MissionButtonId.EDIT
+          ? "primary"
+          : "secondary",
+      disabled: this.isMissionButtonDisabled(id),
+    };
+  }
+
+  private isMissionButtonDisabled(id: MissionButtonId): boolean {
+    switch (id) {
+      case MissionButtonId.NEXT:
+        return this.currentStep() === MissionStep.TYPE
+          ? this.selectedTemplate() === undefined
+          : this.missionParams() === undefined;
+      case MissionButtonId.EDIT:
+        return this.generatedMission() === undefined;
+      case MissionButtonId.SAVE:
+        return true;
+      default:
+        return false;
+    }
   }
 }
