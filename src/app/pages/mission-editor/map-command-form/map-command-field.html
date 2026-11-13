@@ -1,0 +1,215 @@
+@if (definition().enableLabel) {
+  <label
+    class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300"
+  >
+    <input
+      type="checkbox"
+      class="size-4 shrink-0 accent-primary-600"
+      [checked]="enabled()"
+      #enabledCheckbox
+      (change)="enabledChanged.emit(enabledCheckbox.checked)"
+    />
+    {{ definition().enableLabel }}
+  </label>
+}
+@if (!definition().enableLabel || enabled()) {
+  @if (definition().control !== "flags") {
+    <label
+      [for]="
+        idPrefix() +
+        '-' +
+        definition().parameter +
+        (definition().specialOptions ? '-mode' : '')
+      "
+      class="text-xs font-medium text-slate-700 dark:text-slate-300"
+    >
+      {{ definition().label }}
+      @if (definition().unit) {
+        ({{ definition().unit }})
+      }
+    </label>
+    @if (definition().specialOptions) {
+      <select
+        [id]="idPrefix() + '-' + definition().parameter + '-mode'"
+        #modeSelect
+        (change)="modeChanged.emit(modeSelect.value)"
+        class="map-overlay-input w-full min-w-0"
+      >
+        @for (option of definition().specialOptions; track option.value) {
+          <option
+            [value]="option.value"
+            [selected]="!custom() && control().value === option.value"
+          >
+            {{ option.label }}
+          </option>
+        }
+        <option value="custom" [selected]="custom()">
+          {{ definition().customLabel ?? "Definir valor" }}
+        </option>
+      </select>
+    }
+  }
+  @switch (definition().control) {
+    @case ("flags") {
+      <fieldset class="flex min-w-0 flex-col gap-2">
+        <legend
+          class="mb-1 text-xs font-medium text-slate-700 dark:text-slate-300"
+        >
+          {{ definition().label }}
+        </legend>
+        @if (definition().flagChoice; as choice) {
+          <label
+            class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300"
+          >
+            <input
+              type="checkbox"
+              class="size-4 shrink-0 accent-primary-600"
+              [checked]="flagChoiceValue() === 0"
+              #automaticReference
+              (change)="
+                flagChoiceChanged.emit(
+                  automaticReference.checked ? 0 : choice.options[0].value
+                )
+              "
+            />
+            {{ choice.automaticLabel }}
+          </label>
+          @if (flagChoiceValue() !== 0) {
+            <div
+              class="flex gap-1"
+              role="group"
+              [attr.aria-label]="choice.label"
+            >
+              @for (option of choice.options; track option.value) {
+                <button
+                  type="button"
+                  class="app-btn flex-1"
+                  [class.app-btn-secondary]="flagChoiceValue() !== option.value"
+                  [attr.aria-pressed]="flagChoiceValue() === option.value"
+                  (click)="flagChoiceChanged.emit(option.value)"
+                >
+                  {{ option.label }}
+                </button>
+              }
+            </div>
+          }
+        }
+        @for (option of definition().options; track option.value) {
+          @if (
+            !option.hidden &&
+            !(
+              definition().flagChoice?.automaticOnlyFlag === option.value &&
+              flagChoiceValue() !== 0
+            )
+          ) {
+            <label
+              class="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300"
+            >
+              <input
+                type="checkbox"
+                class="size-4 shrink-0 accent-primary-600"
+                [checked]="flagSelected(option.value)"
+                #flagCheckbox
+                (change)="
+                  flagToggled.emit({
+                    flag: option.value,
+                    checked: flagCheckbox.checked,
+                  })
+                "
+              />
+              {{ option.label }}
+            </label>
+          }
+        }
+      </fieldset>
+    }
+    @case ("select") {
+      <select
+        [id]="idPrefix() + '-' + definition().parameter"
+        [formControl]="control()"
+        [attr.aria-invalid]="isInvalidControl()"
+        [attr.aria-describedby]="
+          isInvalidControl()
+            ? idPrefix() + '-' + definition().parameter + '-error'
+            : null
+        "
+        class="map-overlay-input w-full min-w-0"
+      >
+        @if (definition().allowUnset) {
+          <option [ngValue]="undefined">Sin especificar</option>
+        }
+        @for (option of definition().options; track option.value) {
+          @if (!option.hidden) {
+            <option [ngValue]="option.value">{{ option.label }}</option>
+          }
+        }
+      </select>
+    }
+    @default {
+      @if (!definition().specialOptions || custom()) {
+        <input
+          [id]="idPrefix() + '-' + definition().parameter"
+          type="number"
+          [formControl]="control()"
+          [attr.min]="definition().min"
+          [attr.max]="definition().max"
+          [attr.step]="definition().step ?? 'any'"
+          [attr.aria-label]="
+            definition().specialOptions
+              ? definition().label +
+                (definition().unit ? ' (' + definition().unit + ')' : '')
+              : null
+          "
+          [required]="!definition().allowUnset"
+          [placeholder]="definition().allowUnset ? 'Sin especificar' : ''"
+          [attr.aria-invalid]="isInvalidControl()"
+          [attr.aria-describedby]="
+            isInvalidControl()
+              ? idPrefix() + '-' + definition().parameter + '-error'
+              : null
+          "
+          class="map-overlay-input w-full min-w-0"
+        />
+      }
+    }
+  }
+  @if (definition().hint) {
+    <p class="text-xs text-slate-500 dark:text-slate-400">
+      {{ definition().hint }}
+    </p>
+  }
+  @if (isInvalidControl()) {
+    <p
+      [id]="idPrefix() + '-' + definition().parameter + '-error'"
+      class="text-xs text-red-600 dark:text-red-400"
+      role="alert"
+    >
+      @switch (validationError()) {
+        @case ("required") {
+          Este campo es obligatorio.
+        }
+        @case ("min") {
+          El valor mínimo es {{ definition().min }}.
+        }
+        @case ("max") {
+          El valor máximo es {{ definition().max }}.
+        }
+        @case ("integer") {
+          Introduce un número entero.
+        }
+        @case ("positive") {
+          Introduce un valor mayor que 0.
+        }
+        @case ("options") {
+          Selecciona una opción válida.
+        }
+        @case ("specialValue") {
+          Elige este valor mediante el selector.
+        }
+        @default {
+          Introduce un número válido.
+        }
+      }
+    </p>
+  }
+}

@@ -22,15 +22,40 @@ import {
   MissionItemFormField,
 } from "../../../services/mission-service/mission-models";
 
+import { MapCommandField } from "./map-command-field";
+
 const finiteNumber: ValidatorFn = (control) =>
   Validators.required(control) ||
   (typeof control.value === "number" && Number.isFinite(control.value))
     ? Validators.nullValidator(control)
     : { finiteNumber: true };
 
+const integerNumber: ValidatorFn = (control) =>
+  Validators.required(control) || Number.isInteger(control.value)
+    ? Validators.nullValidator(control)
+    : { integer: true };
+
+function createOptionsValidator(field: MissionItemFormField): ValidatorFn {
+  const options = field.options;
+  if (!options) return (control) => Validators.nullValidator(control);
+  return (control) => {
+    if (Validators.required(control)) return Validators.nullValidator(control);
+    const value = control.value as number;
+    if (field.control === "flags") {
+      const mask = options.reduce((mask, option) => mask | option.value, 0);
+      return hasValidFlags(value, mask)
+        ? Validators.nullValidator(control)
+        : { options: true };
+    }
+    return options.some((option) => option.value === value)
+      ? Validators.nullValidator(control)
+      : { options: true };
+  };
+}
+
 @Component({
   selector: "app-map-command-form",
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, MapCommandField],
   templateUrl: "./map-command-form.html",
   host: { class: "block min-w-0" },
 })
@@ -58,108 +83,14 @@ export class MapCommandForm implements OnChanges {
   ngOnChanges(changes: SimpleChanges): void {
     if (!changes["definition"]) return;
     const fields = this.definition().fields;
-    this.customParameters.set(
-      new Set(
-        fields
-          .filter(
-            (field) =>
-              field.specialOptions &&
-              !field.specialOptions.some(
-                (option) => option.value === field.value,
-              ),
-          )
-          .map((field) => field.parameter),
-      ),
-    );
-    this.enabledParameters.set(
-      new Set(
-        fields
-          .filter((field) => field.enableLabel && field.value > 0)
-          .map((field) => field.parameter),
-      ),
-    );
-    const structureChanged =
-      Object.keys(this.form.controls).length !== fields.length ||
-      fields.some((field) => !this.form.contains(field.parameter));
-    for (const parameter of Object.keys(this.form.controls)) {
-      if (!fields.some((field) => field.parameter === parameter))
-        this.form.removeControl(parameter, { emitEvent: false });
-    }
-    for (const field of fields) {
-      const validators: ValidatorFn[] = [finiteNumber];
-      if (field.specialOptions)
-        validators.push((control) =>
-          this.customParameters().has(field.parameter) &&
-          field.specialOptions!.some((option) => option.value === control.value)
-            ? { specialValue: true }
-            : Validators.nullValidator(control),
-        );
-      if (field.enableLabel)
-        validators.push((control) =>
-          !this.enabledParameters().has(field.parameter) || control.value > 0
-            ? Validators.nullValidator(control)
-            : { positive: true },
-        );
-      if (!field.allowUnset)
-        validators.push((control) => Validators.required(control));
-      if (field.min !== undefined) {
-        const min = Validators.min(field.min);
-        validators.push((control) =>
-          !this.customParameters().has(field.parameter) &&
-          field.specialOptions?.some((option) => option.value === control.value)
-            ? Validators.nullValidator(control)
-            : min(control),
-        );
-      }
-      if (field.max !== undefined) validators.push(Validators.max(field.max));
-      if (field.integer)
-        validators.push((control) =>
-          Validators.required(control) || Number.isInteger(control.value)
-            ? Validators.nullValidator(control)
-            : { integer: true },
-        );
-      if (field.options)
-        validators.push((control) => {
-          if (Validators.required(control))
-            return Validators.nullValidator(control);
-          const value = control.value as number;
-          if (field.control === "flags") {
-            const mask = field.options!.reduce(
-              (mask, option) => mask | option.value,
-              0,
-            );
-            return hasValidFlags(value, mask)
-              ? Validators.nullValidator(control)
-              : { options: true };
-          }
-          return field.options!.some((option) => option.value === value)
-            ? Validators.nullValidator(control)
-            : { options: true };
-        });
-      const value =
-        field.allowUnset && Number.isNaN(field.value) ? undefined : field.value;
-      const control = this.form.controls[field.parameter];
-      if (control) {
-        control.setValidators(validators);
-        if (!Object.is(control.value ?? undefined, value))
-          control.setValue(value, { emitEvent: false });
-        control.updateValueAndValidity({ emitEvent: false });
-      } else {
-        this.form.addControl(
-          field.parameter,
-          new FormControl<number | null | undefined>(value, validators),
-          { emitEvent: false },
-        );
-      }
-    }
+    this.syncParameterModes(fields);
+    const structureChanged = this.hasStructureChanged(fields);
+    this.removeObsoleteControls(fields);
+    for (const field of fields) this.syncControl(field);
     this.form.updateValueAndValidity({ emitEvent: false });
-    if (structureChanged) {
-      this.form.markAsPristine();
-      this.form.markAsUntouched();
-    }
-  }
-  flagSelected(parameter: keyof MissionCommandParams, flag: number): boolean {
-    return ((this.form.controls[parameter].value ?? 0) & flag) !== 0;
+    if (!structureChanged) return;
+    this.form.markAsPristine();
+    this.form.markAsUntouched();
   }
 
   setFieldMode(field: MissionItemFormField, mode: string): void {
@@ -180,14 +111,6 @@ export class MapCommandForm implements OnChanges {
     const control = this.form.controls[field.parameter];
     control.markAsDirty();
     control.setValue(enabled ? undefined : 0);
-  }
-
-  flagChoiceValue(field: MissionItemFormField): number {
-    const mask = field.flagChoice!.options.reduce(
-      (mask, option) => mask | option.value,
-      0,
-    );
-    return (this.form.controls[field.parameter].value ?? 0) & mask;
   }
 
   setFlagChoice(field: MissionItemFormField, value: number): void {
@@ -213,6 +136,106 @@ export class MapCommandForm implements OnChanges {
 
   hasInvalidFields(): boolean {
     return Object.values(this.form.controls).some((control) => control.invalid);
+  }
+
+  private syncParameterModes(fields: readonly MissionItemFormField[]): void {
+    this.customParameters.set(
+      new Set(
+        fields
+          .filter(
+            (field) =>
+              field.specialOptions &&
+              !field.specialOptions.some(
+                (option) => option.value === field.value,
+              ),
+          )
+          .map((field) => field.parameter),
+      ),
+    );
+    this.enabledParameters.set(
+      new Set(
+        fields
+          .filter((field) => field.enableLabel && field.value > 0)
+          .map((field) => field.parameter),
+      ),
+    );
+  }
+
+  private hasStructureChanged(
+    fields: readonly MissionItemFormField[],
+  ): boolean {
+    return (
+      Object.keys(this.form.controls).length !== fields.length ||
+      fields.some((field) => !this.form.contains(field.parameter))
+    );
+  }
+
+  private removeObsoleteControls(
+    fields: readonly MissionItemFormField[],
+  ): void {
+    for (const parameter of Object.keys(this.form.controls)) {
+      if (fields.some((field) => field.parameter === parameter)) continue;
+      this.form.removeControl(parameter, { emitEvent: false });
+    }
+  }
+
+  private syncControl(field: MissionItemFormField): void {
+    const validators = this.createValidators(field);
+    const value =
+      field.allowUnset && Number.isNaN(field.value) ? undefined : field.value;
+    const control = this.form.controls[field.parameter];
+    if (!control) {
+      this.form.addControl(
+        field.parameter,
+        new FormControl<number | null | undefined>(value, validators),
+        { emitEvent: false },
+      );
+      return;
+    }
+    control.setValidators(validators);
+    if (!Object.is(control.value ?? undefined, value))
+      control.setValue(value, { emitEvent: false });
+    control.updateValueAndValidity({ emitEvent: false });
+  }
+
+  private createValidators(field: MissionItemFormField): ValidatorFn[] {
+    const validators: ValidatorFn[] = [finiteNumber];
+    const specialOptions = field.specialOptions;
+    if (specialOptions)
+      validators.push((control) =>
+        this.customParameters().has(field.parameter) &&
+        specialOptions.some((option) => option.value === control.value)
+          ? { specialValue: true }
+          : Validators.nullValidator(control),
+      );
+    if (field.enableLabel)
+      validators.push((control) =>
+        !this.enabledParameters().has(field.parameter) || control.value > 0
+          ? Validators.nullValidator(control)
+          : { positive: true },
+      );
+    if (!field.allowUnset)
+      validators.push((control) => Validators.required(control));
+    if (field.min !== undefined)
+      validators.push(this.createMinimumValidator(field, field.min));
+    if (field.max !== undefined) validators.push(Validators.max(field.max));
+    if (field.integer) validators.push(integerNumber);
+    if (field.options) validators.push(createOptionsValidator(field));
+    return validators;
+  }
+
+  private createMinimumValidator(
+    field: MissionItemFormField,
+    minimum: number,
+  ): ValidatorFn {
+    const min = Validators.min(minimum);
+    return (control) => {
+      const isSelectedSpecialValue =
+        !this.customParameters().has(field.parameter) &&
+        field.specialOptions?.some((option) => option.value === control.value);
+      if (isSelectedSpecialValue) return Validators.nullValidator(control);
+      return min(control);
+    };
   }
 
   private readParams(): Partial<MissionCommandParams> {
