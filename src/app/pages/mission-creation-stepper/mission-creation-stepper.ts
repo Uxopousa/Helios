@@ -79,38 +79,18 @@ export class MissionCreationStepper {
 
   protected goNext(): void {
     this.creationError.set(undefined);
-    if (this.currentStep() === MissionStep.PARAMS) {
-      const params = this.missionParams();
-      if (!params) return;
-
-      this.generatedMission.set(undefined);
-      if (params.type === "rectangular") {
-        try {
-          const mission = this.missionService.createRectangularMission(params);
-          this.mapService.setMission(mission, params);
-          this.generatedMission.set(mission);
-        } catch (error) {
-          this.creationError.set(
-            error instanceof Error
-              ? error.message
-              : "Failed to create mission.",
-          );
-          return;
-        }
-      } else if (params.type === "blank") {
-        this.generatedMission.set({ name: params.name.trim(), items: [] });
-      }
-    }
+    if (this.currentStep() === MissionStep.PARAMS && !this.prepareMission())
+      return;
     const currentIndex = this.steps.findIndex(
       (step) => step.number === this.currentStep(),
     );
 
     const nextStep = this.steps[currentIndex + 1];
 
-    if (nextStep) {
-      this.currentStep.set(nextStep.number);
-      this.stepChanged.emit(nextStep.number);
-    }
+    if (!nextStep) return;
+
+    this.currentStep.set(nextStep.number);
+    this.stepChanged.emit(nextStep.number);
   }
 
   protected goPrevious(): void {
@@ -120,10 +100,10 @@ export class MissionCreationStepper {
 
     const previousStep = this.steps[currentIndex - 1];
 
-    if (previousStep) {
-      this.currentStep.set(previousStep.number);
-      this.stepChanged.emit(previousStep.number);
-    }
+    if (!previousStep) return;
+
+    this.currentStep.set(previousStep.number);
+    this.stepChanged.emit(previousStep.number);
   }
 
   protected cancel(): void {
@@ -177,6 +157,30 @@ export class MissionCreationStepper {
   protected onParamsChanged(params: MissionParams | undefined): void {
     this.generatedMission.set(undefined);
     this.missionParams.set(params);
+  }
+
+  private prepareMission(): boolean {
+    const params = this.missionParams();
+    if (!params) return false;
+
+    this.generatedMission.set(undefined);
+    if (params.type === "blank") {
+      this.generatedMission.set({ name: params.name.trim(), items: [] });
+      return true;
+    }
+    if (params.type !== "rectangular") return true;
+
+    try {
+      const mission = this.missionService.createRectangularMission(params);
+      this.mapService.setMission(mission, params);
+      this.generatedMission.set(mission);
+      return true;
+    } catch (error) {
+      this.creationError.set(
+        error instanceof Error ? error.message : "Failed to create mission.",
+      );
+      return false;
+    }
   }
 
   private createMissionButton(
