@@ -17,7 +17,6 @@ export default defineConfig({
     include: ["src/**/*.spec.ts"],
     exclude: ["dist/", "node_modules/"],
     reporters: ["default"],
-    setupFiles: ["test/setup-vitest.ts"],
     collectCoverageFrom: [
       "src/**/*.ts",
       "!src/__tests__/**",
