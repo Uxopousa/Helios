@@ -2,26 +2,36 @@ import {
   WaypointFileItem,
   PlanSimpleItem,
   PlanFile,
+  PLAN_FILE_VERSION,
+  PLAN_MISSION_VERSION,
+  PLAN_GEOFENCE_VERSION,
+  PLAN_RALLY_POINTS_VERSION,
 } from "./mission-export-models";
 import {
   Mission,
   MissionCommandID,
   MissionItem,
+  MissionCommandParams,
   MISSION_FRAME_GLOBAL_RELATIVE_ALT,
   MISSION_FRAME_MISSION,
+  MISSION_SEQUENCE_START,
   PositionCommandParam,
   ChangeSpeedCommandParam,
   SpeedType,
 } from "./mission-models";
 
-// Perfil provisional hasta confirmar el vehículo y firmware de destino.
-const PLAN_FIRMWARE_PX4 = 12;
-const PLAN_VEHICLE_QUADROTOR = 2;
+const PLAN_PROVISIONAL_FIRMWARE_PX4 = 12;
+const PLAN_PROVISIONAL_VEHICLE_QUADROTOR = 2;
 const PLAN_DEFAULT_CRUISE_SPEED_METERS_PER_SECOND = 15;
 const PLAN_DEFAULT_HOVER_SPEED_METERS_PER_SECOND = 5;
 const PLAN_ALTITUDE_MODE_RELATIVE = 1;
-// Es una referencia provisional para la planificación, no una altitud medida.
 const PLAN_PROVISIONAL_HOME_ALTITUDE_AMSL = 0;
+const PLAN_UNKNOWN_ALTITUDE_AMSL = Number.NaN;
+const WAYPOINTS_FILE_HEADER = "QGC WPL 110";
+
+function getOrderedParams(params: MissionCommandParams): number[] {
+  return Object.values(params);
+}
 
 function getMissionItemFrame(item: MissionItem): number {
   switch (item.commandID) {
@@ -35,26 +45,15 @@ function getMissionItemFrame(item: MissionItem): number {
   }
 }
 
-const waypointsFileVersion: string = "110";
-const headerWaypointsFile: string = "QGC WPL " + waypointsFileVersion;
 export function exportWaypointsFile(mission: Mission): string {
-  let waypoints: string = headerWaypointsFile + "\n";
+  let waypoints = WAYPOINTS_FILE_HEADER + "\n";
   mission.items.forEach((item) => {
     const row: WaypointFileItem = {
       INDEX: item.seq,
-      CURRENT: item.seq === 0 ? 1 : 0,
+      CURRENT: item.seq === MISSION_SEQUENCE_START ? 1 : 0,
       COORD_FRAME: getMissionItemFrame(item),
       COMMAND: item.commandID,
-      PARAMS: [
-        item.params["1"],
-        item.params["2"],
-        item.params["3"],
-        item.params["4"],
-        item.params["5"],
-        item.params["6"],
-        item.params["7"],
-      ],
-
+      PARAMS: getOrderedParams(item.params),
       AUTOCONTINUE: 1,
     };
     const line = [
@@ -97,42 +96,34 @@ export function exportPlanFile(mission: Mission): string {
       command: item.commandID,
       doJumpId: item.seq + 1,
       frame,
-      params: [
-        item.params["1"],
-        item.params["2"],
-        item.params["3"],
-        item.params["4"],
-        item.params["5"],
-        item.params["6"],
-        item.params["7"],
-      ],
+      params: getOrderedParams(item.params),
       autoContinue: true,
     };
     if (frame === MISSION_FRAME_GLOBAL_RELATIVE_ALT) {
       planItem.Altitude = item.params[PositionCommandParam.ALTITUDE];
       planItem.AltitudeMode = PLAN_ALTITUDE_MODE_RELATIVE;
-      planItem.AMSLAltAboveTerrain = Number.NaN;
+      planItem.AMSLAltAboveTerrain = PLAN_UNKNOWN_ALTITUDE_AMSL;
     }
     return planItem;
   });
 
   const plan: PlanFile = {
     fileType: "Plan",
-    version: 1,
+    version: PLAN_FILE_VERSION,
     groundStation: "Helios",
     geoFence: {
-      version: 2,
+      version: PLAN_GEOFENCE_VERSION,
       circles: [],
       polygons: [],
     },
     rallyPoints: {
-      version: 2,
+      version: PLAN_RALLY_POINTS_VERSION,
       points: [],
     },
     mission: {
-      version: 2,
-      firmwareType: PLAN_FIRMWARE_PX4,
-      vehicleType: PLAN_VEHICLE_QUADROTOR,
+      version: PLAN_MISSION_VERSION,
+      firmwareType: PLAN_PROVISIONAL_FIRMWARE_PX4,
+      vehicleType: PLAN_PROVISIONAL_VEHICLE_QUADROTOR,
       cruiseSpeed: planningSpeed ?? PLAN_DEFAULT_CRUISE_SPEED_METERS_PER_SECOND,
       hoverSpeed: planningSpeed ?? PLAN_DEFAULT_HOVER_SPEED_METERS_PER_SECOND,
       globalPlanAltitudeMode: PLAN_ALTITUDE_MODE_RELATIVE,

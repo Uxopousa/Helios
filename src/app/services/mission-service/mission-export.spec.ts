@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../seed/mission-params.seed";
 
-import { exportPlanFile } from "./mission-export";
+import { exportPlanFile, exportWaypointsFile } from "./mission-export";
 import { PlanFile } from "./mission-export-models";
 import {
   ChangeSpeedCommandParam,
@@ -11,6 +11,46 @@ import {
   SpeedType,
 } from "./mission-models";
 import { MissionService } from "./mission-service";
+
+describe("Mission export file structure", () => {
+  const service = new MissionService();
+
+  it("includes empty geofence and rally point sections for QGroundControl", () => {
+    const mission = service.createRectangularMission(RECTANGULAR_MISSION_SEED);
+
+    const plan = JSON.parse(exportPlanFile(mission)) as PlanFile;
+
+    expect(plan.version).toBe(1);
+    expect(plan.mission.version).toBe(2);
+    expect(plan.geoFence).toEqual({ version: 2, circles: [], polygons: [] });
+    expect(plan.rallyPoints).toEqual({ version: 2, points: [] });
+  });
+
+  it("preserves all seven parameters in protocol order in both formats", () => {
+    const mission = service.createRectangularMission(RECTANGULAR_MISSION_SEED);
+    mission.items[2].params = {
+      "1": 1,
+      "2": 2,
+      "3": 3,
+      "4": 4,
+      "5": 46,
+      "6": -1,
+      "7": 50,
+    };
+    const original = structuredClone(mission);
+
+    const plan = JSON.parse(exportPlanFile(mission)) as PlanFile;
+    const waypoints = exportWaypointsFile(mission).trim().split("\n");
+    const waypointParams = waypoints[3].split("\t").slice(4, 11).map(Number);
+
+    expect(plan.mission.items[2].params).toEqual([1, 2, 3, 4, 46, -1, 50]);
+    expect(waypointParams).toEqual([1, 2, 3, 4, 46, -1, 50]);
+    expect(waypoints[0]).toBe("QGC WPL 110");
+    expect(waypoints[1].split("\t")[1]).toBe("1");
+    expect(waypoints[3].split("\t")[1]).toBe("0");
+    expect(mission).toEqual(original);
+  });
+});
 
 describe("Plan export planning speeds", () => {
   const service = new MissionService();

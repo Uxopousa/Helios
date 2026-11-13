@@ -1,12 +1,17 @@
 import { MissionCommandID } from "./mission-models";
 
+export const PLAN_FILE_VERSION = 1;
+export const PLAN_MISSION_VERSION = 2;
+export const PLAN_GEOFENCE_VERSION = 2;
+export const PLAN_RALLY_POINTS_VERSION = 2;
+
 export interface WaypointFileItem {
   INDEX: number;
-  CURRENT: number;
+  CURRENT: 0 | 1;
   COORD_FRAME: number;
-  COMMAND: number;
+  COMMAND: MissionCommandID;
   PARAMS: number[];
-  AUTOCONTINUE: number;
+  AUTOCONTINUE: 0 | 1;
 }
 
 export interface PlanSimpleItem {
@@ -21,7 +26,7 @@ export interface PlanSimpleItem {
   AMSLAltAboveTerrain?: number | null;
 }
 export interface PlanMission {
-  version: 2;
+  version: typeof PLAN_MISSION_VERSION;
   firmwareType: number;
   vehicleType: number;
   cruiseSpeed: number;
@@ -32,16 +37,16 @@ export interface PlanMission {
 }
 export interface PlanFile {
   fileType: "Plan";
-  version: 1;
+  version: typeof PLAN_FILE_VERSION;
   groundStation: string;
   mission: PlanMission;
   geoFence: {
-    version: 2;
+    version: typeof PLAN_GEOFENCE_VERSION;
     circles: [];
     polygons: [];
   };
   rallyPoints: {
-    version: 2;
+    version: typeof PLAN_RALLY_POINTS_VERSION;
     points: [];
   };
 }
