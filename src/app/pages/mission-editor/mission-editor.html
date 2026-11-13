@@ -1,5 +1,9 @@
 <main
-  [attr.inert]="editorState.mission() && !pendingDeletion() ? null : ''"
+  [attr.inert]="
+    editorState.mission() && !pendingDeletion() && !showExportDialog()
+      ? null
+      : ''
+  "
   class="control-page flex h-full flex-col gap-3 overflow-hidden p-3 sm:gap-4 sm:p-4 lg:p-6"
 >
   <div class="flex min-h-0 flex-1 flex-col gap-3 sm:gap-4">
@@ -26,7 +30,9 @@
     </header>
 
     @if (editorState.loadError(); as error) {
-      <p role="alert" class="text-sm text-red-600 dark:text-red-400">{{ error }}</p>
+      <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+        {{ error }}
+      </p>
     }
     <div class="mission-editor-layout">
       <section class="flex min-w-0 flex-col gap-4">
@@ -58,6 +64,7 @@
             (configurationToggled)="
               configurationMinimized.set(!configurationMinimized())
             "
+            (exportRequested)="showExportDialog.set(true)"
           ></app-mission-map-toolbar>
         </div>
       </section>
@@ -310,6 +317,38 @@
   </div>
 </main>
 
+@if (showExportDialog() && editorState.mission()) {
+  <app-dialog
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+    title="Exportar misión"
+    description="Elige el formato del archivo que quieres descargar."
+    [size]="DialogSize.SM"
+    (closed)="showExportDialog.set(false)"
+  >
+    <div class="flex flex-col gap-3">
+      <button
+        type="button"
+        cdkFocusInitial
+        class="app-btn"
+        (click)="downloadMission('waypoints')"
+      >
+        Descargar .waypoints
+      </button>
+      <button type="button" class="app-btn" (click)="downloadMission('plan')">
+        Descargar .plan
+      </button>
+      <button
+        type="button"
+        class="app-btn app-btn-secondary"
+        (click)="showExportDialog.set(false)"
+      >
+        Cancelar
+      </button>
+    </div>
+  </app-dialog>
+}
+
 @if (showImportDialog()) {
   <app-dialog
     title="Importar misión"
@@ -333,7 +372,9 @@
 @if (!editorState.mission()) {
   <app-dialog
     title="Nueva misión"
-    [description]="editorState.loadError() ?? 'Selecciona una plantilla para comenzar'"
+    [description]="
+      editorState.loadError() ?? 'Selecciona una plantilla para comenzar'
+    "
     [size]="creationDialogSize()"
     (closed)="cancelCreation()"
   >

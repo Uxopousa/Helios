@@ -100,19 +100,23 @@
     <span
       aria-hidden="true"
       class="material-icon text-xl"
-      style="--icon-url: url('/assets/icons/material/check_circle.svg');"
+      style="
+        --icon-url: url(&quot;/assets/icons/material/check_circle.svg&quot;);
+      "
     ></span>
   </button>
   <button
     type="button"
     class="map-tool-button"
-    title="Exportar .plan"
-    aria-label="Exportar .plan"
+    title="Exportar misión"
+    aria-label="Exportar misión"
+    aria-haspopup="dialog"
+    (click)="exportRequested.emit()"
   >
     <span
       aria-hidden="true"
       class="material-icon text-xl"
-      style="--icon-url: url('/assets/icons/material/download_2.svg');"
+      style="--icon-url: url(&quot;/assets/icons/material/download_2.svg&quot;)"
     ></span>
   </button>
   <button
