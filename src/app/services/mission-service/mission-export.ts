@@ -10,6 +10,8 @@ import {
   MISSION_FRAME_GLOBAL_RELATIVE_ALT,
   MISSION_FRAME_MISSION,
   PositionCommandParam,
+  ChangeSpeedCommandParam,
+  SpeedType,
 } from "./mission-models";
 
 // Perfil provisional hasta confirmar el vehículo y firmware de destino.
@@ -74,6 +76,20 @@ export function exportPlanFile(mission: Mission): string {
     throw new Error("The mission must start with a takeoff to export a plan.");
   }
 
+  const initialSpeedCommand = mission.items[1];
+  const initialSpeed =
+    initialSpeedCommand?.commandID === MissionCommandID.CHANGE_SPEED &&
+    initialSpeedCommand.params[ChangeSpeedCommandParam.TYPE] ===
+      Number(SpeedType.GROUNDSPEED)
+      ? initialSpeedCommand.params[ChangeSpeedCommandParam.SPEED]
+      : undefined;
+  const planningSpeed =
+    initialSpeed !== undefined &&
+    Number.isFinite(initialSpeed) &&
+    initialSpeed > 0
+      ? initialSpeed
+      : undefined;
+
   const items = mission.items.map((item): PlanSimpleItem => {
     const frame = getMissionItemFrame(item);
     const planItem: PlanSimpleItem = {
@@ -117,8 +133,8 @@ export function exportPlanFile(mission: Mission): string {
       version: 2,
       firmwareType: PLAN_FIRMWARE_PX4,
       vehicleType: PLAN_VEHICLE_QUADROTOR,
-      cruiseSpeed: PLAN_DEFAULT_CRUISE_SPEED_METERS_PER_SECOND,
-      hoverSpeed: PLAN_DEFAULT_HOVER_SPEED_METERS_PER_SECOND,
+      cruiseSpeed: planningSpeed ?? PLAN_DEFAULT_CRUISE_SPEED_METERS_PER_SECOND,
+      hoverSpeed: planningSpeed ?? PLAN_DEFAULT_HOVER_SPEED_METERS_PER_SECOND,
       globalPlanAltitudeMode: PLAN_ALTITUDE_MODE_RELATIVE,
       plannedHomePosition: [
         takeoff.params[PositionCommandParam.LATITUDE],
