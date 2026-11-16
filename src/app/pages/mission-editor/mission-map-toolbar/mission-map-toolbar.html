@@ -5,7 +5,12 @@
 >
   <button
     type="button"
-    class="map-tool-button map-tool-primary"
+    class="map-tool-button"
+    [class.map-tool-primary]="elementsExpanded()"
+    #elementsButton
+    [attr.aria-expanded]="elementsExpanded()"
+    aria-controls="mission-elements-panel"
+    (click)="elementsToggled.emit()"
     title="Añadir elemento"
     aria-label="Añadir elemento"
   >
@@ -22,6 +27,8 @@
   <button
     type="button"
     class="map-tool-button"
+    [disabled]="!canUndo()"
+    (click)="undoRequested.emit()"
     title="Deshacer"
     aria-label="Deshacer"
   >
@@ -45,7 +52,10 @@
 
   <button
     type="button"
-    class="map-tool-button map-tool-danger"
+    class="map-tool-button"
+    [class.map-tool-primary]="deletionActive()"
+    [attr.aria-pressed]="deletionActive()"
+    (click)="deletionToggled.emit()"
     title="Eliminar elemento"
     aria-label="Eliminar elemento"
   >
@@ -54,6 +64,73 @@
         d="M4 7H20M10 11V17M14 11V17M6 7L7 20H17L18 7M9 7V4H15V7"
         stroke="currentColor"
         stroke-width="1.6"
+        stroke-linecap="round"
+        stroke-linejoin="round"
+      />
+    </svg>
+  </button>
+  <button
+    type="button"
+    class="map-tool-button"
+    [class.map-tool-primary]="itemsExpanded()"
+    #itemsButton
+    [attr.aria-expanded]="itemsExpanded()"
+    aria-controls="mission-items-panel"
+    (click)="itemsToggled.emit()"
+    title="Items"
+    aria-label="Items"
+  >
+    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M9 6h11M9 12h11M9 18h11M4 6h1M4 12h1M4 18h1"
+        stroke="currentColor"
+        stroke-width="1.8"
+        stroke-linecap="round"
+      />
+    </svg>
+  </button>
+  <button
+    type="button"
+    class="map-tool-button"
+    title="Validar misión"
+    aria-label="Validar misión"
+    data-mission-validation
+    (click)="validationRequested.emit()"
+  >
+    <span
+      aria-hidden="true"
+      class="material-icon text-xl"
+      style="--icon-url: url('/assets/icons/material/check_circle.svg');"
+    ></span>
+  </button>
+  <button
+    type="button"
+    class="map-tool-button"
+    title="Exportar .plan"
+    aria-label="Exportar .plan"
+  >
+    <span
+      aria-hidden="true"
+      class="material-icon text-xl"
+      style="--icon-url: url('/assets/icons/material/download_2.svg');"
+    ></span>
+  </button>
+  <button
+    type="button"
+    class="map-tool-button"
+    [class.map-tool-primary]="configurationExpanded()"
+    #configurationButton
+    [attr.aria-expanded]="configurationExpanded()"
+    aria-controls="mission-configuration-panel"
+    (click)="configurationToggled.emit()"
+    title="Ajustes de misión"
+    aria-label="Ajustes de misión"
+  >
+    <svg class="h-5 w-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+      <path
+        d="M4 7h16M4 17h16M8 4v6M16 14v6"
+        stroke="currentColor"
+        stroke-width="1.8"
         stroke-linecap="round"
         stroke-linejoin="round"
       />

@@ -34,7 +34,7 @@
     transform 150ms ease;
 }
 
-.map-tool-button:hover {
+.map-tool-button:hover:not(:disabled) {
   background: rgb(0 0 0 / 85%);
 }
 
@@ -43,7 +43,7 @@
   outline-offset: 2px;
 }
 
-.map-tool-button:active {
+.map-tool-button:active:not(:disabled) {
   transform: scale(0.95);
 }
 
@@ -57,10 +57,11 @@
   background: #c2410c;
 }
 
-.map-tool-danger:hover {
-  border-color: #f87171;
-  color: #fecaca;
-  background: rgb(127 29 29 / 85%);
+.map-tool-button:disabled {
+  cursor: not-allowed;
+  color: rgb(255 255 255 / 35%);
+  background: rgb(0 0 0 / 40%);
+  box-shadow: none;
 }
 
 .map-tool-button svg {

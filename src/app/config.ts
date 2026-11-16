@@ -27,8 +27,7 @@ export interface AppConfig {
 
 /**
  * Type guard for {@link AppConfig}. Extend this to validate every field once
- * {@link AppConfig} has a concrete shape, so a malformed `static.json` fails
- * loudly at startup instead of surfacing as a runtime error later.
+ * {@link AppConfig} has a concrete shape.
  */
 export function isAppConfig(_value: unknown): _value is AppConfig {
   // TODO: validate against AppConfig once its shape is defined
@@ -53,27 +52,19 @@ const CONFIG_PATH = "assets/config/static.json";
  * The path is resolved against the document's `<base href>` (via
  * `document.baseURI`) so the application keeps working when deployed under a
  * sub-path (e.g. `https://host/my-app/`) rather than the domain root.
+ * Returns `undefined` when fetching, parsing, or validation fails.
  *
  * Intended to be awaited in `main.ts` before `bootstrapApplication`, so the
  * configuration is available synchronously through {@link APP_CONFIG}.
  */
-export async function loadAppConfig(): Promise<AppConfig> {
-  const url = new URL(CONFIG_PATH, document.baseURI);
+export async function loadAppConfig(): Promise<AppConfig | undefined> {
+  try {
+    const response = await fetch(new URL(CONFIG_PATH, document.baseURI));
+    if (!response.ok) return undefined;
 
-  const response = await fetch(url);
-  if (!response.ok) {
-    throw new Error(
-      `Could not load configuration from ${url.pathname}: ` +
-        `${response.status} ${response.statusText}`,
-    );
+    const config: unknown = await response.json();
+    return isAppConfig(config) ? config : undefined;
+  } catch {
+    return undefined;
   }
-
-  const config: unknown = await response.json();
-  if (!isAppConfig(config)) {
-    throw new Error(
-      `Invalid application configuration: ${JSON.stringify(config)}`,
-    );
-  }
-
-  return config;
 }

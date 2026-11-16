@@ -1,10 +1,12 @@
-import { Component, signal, output, computed, inject } from "@angular/core";
+import { computed, inject, output, signal, Component } from "@angular/core";
 
 import { Step } from "../../core/components/stepper/step";
 import { Stepper } from "../../core/components/stepper/stepper";
 import { StepperButton } from "../../core/components/stepper/stepper-button";
 import { MapService } from "../../services/map-service/map-service";
+import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
+  Mission,
   MissionParams,
   MissionTemplate,
 } from "../../services/mission-service/mission-models";
@@ -14,8 +16,8 @@ import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/m
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
 
 import {
-  MissionButtonId,
   MISSION_BUTTON_LABELS,
+  MissionButtonId,
   MissionStep,
 } from "./mission-creation-stepper.models";
 
@@ -27,42 +29,39 @@ import {
   styleUrl: "./mission-creation-stepper.scss",
 })
 export class MissionCreationStepper {
+  readonly editRequested = output<void>();
+
   readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
-  missionService = inject(MissionService);
-  mapService = inject(MapService);
+  readonly missionService = inject(MissionService);
+  readonly mapService = inject(MapService);
   readonly steps: readonly Step<MissionStep>[] = [
     { number: MissionStep.TYPE, title: "Elegir misión" },
     { number: MissionStep.PARAMS, title: "Configurar" },
     { number: MissionStep.VALIDATION, title: "Previsualizar" },
   ];
 
-  selectedTemplate = signal<MissionTemplate | undefined>(undefined);
+  readonly selectedTemplate = signal<MissionTemplate | undefined>(undefined);
   readonly missionParams = signal<MissionParams | undefined>(undefined);
 
   readonly buttons = computed<StepperButton<MissionButtonId>[]>(() => {
     switch (this.currentStep()) {
       case MissionStep.TYPE:
         return [
-          MissionCreationStepper.createMissionButton(MissionButtonId.CANCEL),
-          MissionCreationStepper.createMissionButton(
-            MissionButtonId.NEXT,
-            this.selectedTemplate() === undefined,
-          ),
+          this.createMissionButton(MissionButtonId.CANCEL),
+          this.createMissionButton(MissionButtonId.NEXT),
         ];
 
       case MissionStep.PARAMS:
         return [
-          MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
-          MissionCreationStepper.createMissionButton(
-            MissionButtonId.NEXT,
-            this.missionParams() === undefined,
-          ),
+          this.createMissionButton(MissionButtonId.PREVIOUS),
+          this.createMissionButton(MissionButtonId.NEXT),
         ];
 
       case MissionStep.VALIDATION:
         return [
-          MissionCreationStepper.createMissionButton(MissionButtonId.PREVIOUS),
-          MissionCreationStepper.createMissionButton(MissionButtonId.ACCEPT),
+          this.createMissionButton(MissionButtonId.PREVIOUS),
+          this.createMissionButton(MissionButtonId.EDIT),
+          this.createMissionButton(MissionButtonId.SAVE),
         ];
 
       default:
@@ -75,65 +74,18 @@ export class MissionCreationStepper {
   readonly creationError = signal<string | undefined>(undefined);
   protected readonly MissionStep = MissionStep;
 
-  private static createMissionButton(
-    id: MissionButtonId,
-    disabled = false,
-  ): StepperButton<MissionButtonId> {
-    return {
-      id,
-      label: MISSION_BUTTON_LABELS[id],
-      variant:
-        id === MissionButtonId.NEXT || id === MissionButtonId.ACCEPT
-          ? "primary"
-          : "secondary",
-      disabled,
-    };
-  }
+  private readonly editorState = inject(MissionEditorState);
+  private readonly generatedMission = signal<Mission | undefined>(undefined);
 
   protected goNext(): void {
     this.creationError.set(undefined);
-    if (this.currentStep() === MissionStep.PARAMS) {
-      const params = this.missionParams();
-      if (!params) return;
-
-      if (params.type === "rectangular") {
-        try {
-          const mission = this.missionService.createRectangularMission(params);
-          this.mapService.setMission(mission);
-          this.mapService.setRectangularArea(params);
-        } catch (error) {
-          this.creationError.set(
-            error instanceof Error
-              ? error.message
-              : "Failed to create mission.",
-          );
-          return;
-        }
-      }
-    }
-    const currentIndex = this.steps.findIndex(
-      (step) => step.number === this.currentStep(),
-    );
-
-    const nextStep = this.steps[currentIndex + 1];
-
-    if (nextStep) {
-      this.currentStep.set(nextStep.number);
-      this.stepChanged.emit(nextStep.number);
-    }
+    if (this.currentStep() === MissionStep.PARAMS && !this.prepareMission())
+      return;
+    this.moveStep(1);
   }
 
   protected goPrevious(): void {
-    const currentIndex = this.steps.findIndex(
-      (step) => step.number === this.currentStep(),
-    );
-
-    const previousStep = this.steps[currentIndex - 1];
-
-    if (previousStep) {
-      this.currentStep.set(previousStep.number);
-      this.stepChanged.emit(previousStep.number);
-    }
+    this.moveStep(-1);
   }
 
   protected cancel(): void {
@@ -154,18 +106,98 @@ export class MissionCreationStepper {
         this.cancel();
         break;
 
-      case MissionButtonId.ACCEPT:
+      case MissionButtonId.EDIT: {
+        const mission = this.generatedMission();
+        const params = this.missionParams();
+        if (
+          this.currentStep() !== MissionStep.VALIDATION ||
+          !mission ||
+          !params
+        )
+          return;
+        if (!this.editorState.startEditing(mission, params)) {
+          this.creationError.set(this.editorState.loadError());
+          return;
+        }
+        this.creationError.set(undefined);
+        this.editRequested.emit();
+        break;
+      }
+
+      case MissionButtonId.SAVE:
         break;
     }
   }
 
   protected selectTemplate(template: MissionTemplate): void {
+    this.generatedMission.set(undefined);
     this.mapService.clearPath();
     this.missionParams.set(undefined);
     this.selectedTemplate.set(template);
   }
 
   protected onParamsChanged(params: MissionParams | undefined): void {
+    this.generatedMission.set(undefined);
     this.missionParams.set(params);
+  }
+
+  private moveStep(offset: -1 | 1): void {
+    const targetNumber = this.currentStep() + offset;
+    const targetStep = this.steps.find((step) => step.number === targetNumber);
+    if (!targetStep) return;
+
+    this.currentStep.set(targetStep.number);
+    this.stepChanged.emit(targetStep.number);
+  }
+
+  private prepareMission(): boolean {
+    const params = this.missionParams();
+    if (!params) return false;
+
+    this.generatedMission.set(undefined);
+    if (params.type === "blank") {
+      this.generatedMission.set({ name: params.name.trim(), items: [] });
+      return true;
+    }
+    if (params.type !== "rectangular") return true;
+
+    const mission = this.missionService.createRectangularMission(params);
+    if (!mission) {
+      this.creationError.set("Los parámetros no generan una misión válida.");
+      return false;
+    }
+
+    this.mapService.setMission(mission, params);
+    this.generatedMission.set(mission);
+    return true;
+  }
+
+  private createMissionButton(
+    id: MissionButtonId,
+  ): StepperButton<MissionButtonId> {
+    return {
+      id,
+      label: MISSION_BUTTON_LABELS[id],
+      variant:
+        id === MissionButtonId.NEXT || id === MissionButtonId.EDIT
+          ? "primary"
+          : "secondary",
+      disabled: this.isMissionButtonDisabled(id),
+    };
+  }
+
+  private isMissionButtonDisabled(id: MissionButtonId): boolean {
+    switch (id) {
+      case MissionButtonId.NEXT:
+        return this.currentStep() === MissionStep.TYPE
+          ? this.selectedTemplate() === undefined
+          : this.missionParams() === undefined;
+      case MissionButtonId.EDIT:
+        return this.generatedMission() === undefined;
+      case MissionButtonId.SAVE:
+        return true;
+      default:
+        return false;
+    }
   }
 }

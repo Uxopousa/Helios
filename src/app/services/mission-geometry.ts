@@ -1,6 +1,7 @@
+import { Coordinate, GeoCoordinate } from "./coordinates";
 import type {
-  GeoCoordinate,
   LocalPoint,
+  RectangularSurveyParams,
 } from "./mission-service/mission-models";
 
 const EARTH_RADIUS_METERS = 6_371_008.8;
@@ -55,4 +56,44 @@ export function toGeoCoordinates(
       altitude: center.altitude,
     };
   });
+}
+
+export function rectangularMissionArea(
+  params: RectangularSurveyParams,
+): GeoCoordinate[] {
+  const halfWidth = params.width / 2;
+  const halfLength = params.length / 2;
+  const corners: LocalPoint[] = [
+    { x: -halfWidth, y: halfLength },
+    { x: halfWidth, y: halfLength },
+    { x: halfWidth, y: -halfLength },
+    { x: -halfWidth, y: -halfLength },
+  ];
+  const coordinates = toGeoCoordinates(
+    rotatePoints(corners, params.orientation),
+    params,
+  );
+  return [...coordinates, coordinates[0]];
+}
+
+export function distanceBetweenCoordinates(
+  first: Coordinate,
+  second: Coordinate,
+): number {
+  const firstLatitude = first.latitude * DEGREES_TO_RADIANS;
+  const secondLatitude = second.latitude * DEGREES_TO_RADIANS;
+  const latitudeDelta = secondLatitude - firstLatitude;
+  const longitudeDelta =
+    (second.longitude - first.longitude) * DEGREES_TO_RADIANS;
+  const haversine =
+    Math.sin(latitudeDelta / 2) ** 2 +
+    Math.cos(firstLatitude) *
+      Math.cos(secondLatitude) *
+      Math.sin(longitudeDelta / 2) ** 2;
+  const bounded = Math.min(1, Math.max(0, haversine));
+  return (
+    2 *
+    EARTH_RADIUS_METERS *
+    Math.atan2(Math.sqrt(bounded), Math.sqrt(1 - bounded))
+  );
 }

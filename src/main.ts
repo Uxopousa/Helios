@@ -6,17 +6,23 @@ import { AppComponent } from "app/app.component";
 import { appConfig } from "app/app.config";
 import { APP_CONFIG, loadAppConfig } from "app/config";
 
-// Load the runtime configuration before bootstrapping so it is available
-// synchronously through APP_CONFIG. If it fails to load, the application does
-// not start — surface the error instead of running in a half-configured state.
+// Load runtime configuration before bootstrapping so it is available through
+// APP_CONFIG. Do not start the application without a valid configuration.
 loadAppConfig()
-  .then((config) =>
-    bootstrapApplication(AppComponent, {
+  .then((config) => {
+    if (!config) {
+      displayBootstrapError(
+        "Could not load a valid application configuration.",
+      );
+      return;
+    }
+
+    return bootstrapApplication(AppComponent, {
       ...appConfig,
       providers: [
         ...appConfig.providers,
         { provide: APP_CONFIG, useValue: config },
       ],
-    }),
-  )
+    });
+  })
   .catch(displayBootstrapError);

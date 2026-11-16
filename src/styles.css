@@ -1,5 +1,6 @@
 /* Global entry point: imports, theme, base, shared components, utilities and compatibility overrides. */
 
+@layer cdk-resets;
 @import "tailwindcss";
 @import "maplibre-gl/dist/maplibre-gl.css";
 

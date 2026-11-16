@@ -1,0 +1,31 @@
+@if (definition().description; as description) {
+  <p class="mb-3 text-xs text-slate-500 dark:text-slate-400">
+    {{ description }}
+  </p>
+}
+<div
+  [formGroup]="form"
+  class="app-form-grid"
+  role="group"
+  aria-label="Parámetros del item"
+>
+  @for (field of definition().fields; track field.parameter) {
+    <app-map-command-field
+      [definition]="field"
+      [control]="form.controls[field.parameter]"
+      [idPrefix]="idPrefix()"
+      [custom]="customParameters().has(field.parameter)"
+      [enabled]="enabledParameters().has(field.parameter)"
+      (modeChanged)="setFieldMode(field, $event)"
+      (enabledChanged)="setFieldEnabled(field, $event)"
+      (flagChoiceChanged)="setFlagChoice(field, $event)"
+      (flagToggled)="toggleFlag(field.parameter, $event.flag, $event.checked)"
+    />
+  }
+</div>
+
+@if (error() && form.dirty && !hasInvalidFields()) {
+  <p role="alert" class="mt-2 text-xs text-red-600 dark:text-red-400">
+    {{ error() }}
+  </p>
+}

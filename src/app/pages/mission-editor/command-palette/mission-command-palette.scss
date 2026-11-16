@@ -1,0 +1,17 @@
+.mission-editor-elements {
+  position: absolute;
+  z-index: 6;
+  top: 1rem;
+  left: 4.5rem;
+
+  width: min(240px, calc(100% - 5.5rem));
+  max-height: calc(100% - 2rem);
+}
+
+@media (width <= 640px) {
+  .mission-editor-elements {
+    top: 0.75rem;
+    left: 4.5rem;
+    max-height: calc(100% - 1.5rem);
+  }
+}

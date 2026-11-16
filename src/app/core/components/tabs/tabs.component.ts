@@ -1,15 +1,36 @@
 import {
-  Component,
-  ElementRef,
   input,
   model,
   viewChildren,
+  Component,
+  ElementRef,
 } from "@angular/core";
 
 export interface TabItem {
   id: string;
   label: string;
   disabled?: boolean;
+}
+
+function nextEnabledTabPosition(
+  key: string,
+  currentPosition: number,
+  enabledTabCount: number,
+): number | undefined {
+  switch (key) {
+    case "ArrowRight":
+    case "ArrowDown":
+      return (currentPosition + 1) % enabledTabCount;
+    case "ArrowLeft":
+    case "ArrowUp":
+      return (currentPosition - 1 + enabledTabCount) % enabledTabCount;
+    case "Home":
+      return 0;
+    case "End":
+      return enabledTabCount - 1;
+    default:
+      return undefined;
+  }
 }
 
 @Component({
@@ -34,41 +55,26 @@ export class TabsComponent {
   }
 
   onTabKeydown(event: KeyboardEvent, index: number): void {
-    const enabledIndexes = this.tabs()
-      .map((tab, tabIndex) => ({ tab, tabIndex }))
-      .filter(({ tab }) => !tab.disabled)
-      .map(({ tabIndex }) => tabIndex);
+    const tabs = this.tabs();
+    const enabledIndexes = tabs.flatMap((tab, tabIndex) =>
+      tab.disabled ? [] : [tabIndex],
+    );
 
     if (enabledIndexes.length === 0) return;
 
     const currentPosition = enabledIndexes.indexOf(index);
     if (currentPosition < 0) return;
 
-    let nextPosition = currentPosition;
-
-    switch (event.key) {
-      case "ArrowRight":
-      case "ArrowDown":
-        nextPosition = (currentPosition + 1) % enabledIndexes.length;
-        break;
-      case "ArrowLeft":
-      case "ArrowUp":
-        nextPosition =
-          (currentPosition - 1 + enabledIndexes.length) % enabledIndexes.length;
-        break;
-      case "Home":
-        nextPosition = 0;
-        break;
-      case "End":
-        nextPosition = enabledIndexes.length - 1;
-        break;
-      default:
-        return;
-    }
+    const nextPosition = nextEnabledTabPosition(
+      event.key,
+      currentPosition,
+      enabledIndexes.length,
+    );
+    if (nextPosition === undefined) return;
 
     event.preventDefault();
     const nextIndex = enabledIndexes[nextPosition];
-    const nextTab = this.tabs()[nextIndex];
+    const nextTab = tabs[nextIndex];
 
     if (!nextTab) return;
 

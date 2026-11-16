@@ -1,0 +1,16 @@
+:host {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+}
+
+.floating-panel {
+  padding: 1rem;
+}
+
+@media (width <= 640px) {
+  .floating-panel {
+    padding: 0.75rem;
+  }
+}

@@ -1,4 +1,5 @@
-export interface Coordinate {
-  longitude: number;
-  latitude: number;
+import { Coordinate } from "../../services/coordinates";
+
+export interface MissionItemPosition extends Coordinate {
+  seq: number;
 }

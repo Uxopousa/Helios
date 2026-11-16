@@ -124,7 +124,7 @@ export default defineConfig([
       "@typescript-eslint/no-deprecated": "warn",
       "@typescript-eslint/member-ordering": "error",
 
-      "class-methods-use-this": "warn",
+      "class-methods-use-this": ["warn", { ignoreOverrideMethods: true }],
     },
   },
 
