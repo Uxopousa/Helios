@@ -1,5 +1,5 @@
 import { DOCUMENT } from "@angular/common";
-import { Component, inject, signal } from "@angular/core";
+import { inject, signal, Component } from "@angular/core";
 import { RouterOutlet } from "@angular/router";
 
 import { ToastHostComponent } from "./core/components/toast/toast-host.component";

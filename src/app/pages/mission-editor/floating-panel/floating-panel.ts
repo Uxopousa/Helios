@@ -1,14 +1,14 @@
 import { CdkDrag, CdkDragHandle } from "@angular/cdk/drag-drop";
 import {
   afterRenderEffect,
-  Component,
   effect,
-  ElementRef,
   inject,
   input,
   model,
-  OnDestroy,
   viewChild,
+  Component,
+  ElementRef,
+  OnDestroy,
 } from "@angular/core";
 
 const VISIBILITY_ANIMATION_DURATION_MS = 240;

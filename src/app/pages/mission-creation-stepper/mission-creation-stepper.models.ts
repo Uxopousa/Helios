@@ -13,8 +13,9 @@ export const MISSION_BUTTON_LABELS: Record<MissionButtonId, string> = {
   [MissionButtonId.EDIT]: "Editar",
   [MissionButtonId.SAVE]: "Guardar misión",
 };
-export enum MissionStep {
-  TYPE = 1,
-  PARAMS = 2,
-  VALIDATION = 3,
-}
+export const MissionStep = {
+  TYPE: 1,
+  PARAMS: 2,
+  VALIDATION: 3,
+} as const;
+export type MissionStep = (typeof MissionStep)[keyof typeof MissionStep];

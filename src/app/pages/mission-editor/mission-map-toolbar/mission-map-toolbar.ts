@@ -1,4 +1,4 @@
-import { Component, ElementRef, input, output, viewChild } from "@angular/core";
+import { input, output, viewChild, Component, ElementRef } from "@angular/core";
 
 @Component({
   selector: "app-mission-map-toolbar",

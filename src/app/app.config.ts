@@ -1,6 +1,6 @@
 import {
-  ApplicationConfig,
   provideZonelessChangeDetection,
+  ApplicationConfig,
 } from "@angular/core";
 import { provideRouter } from "@angular/router";
 

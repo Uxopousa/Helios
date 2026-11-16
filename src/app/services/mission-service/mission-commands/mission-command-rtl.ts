@@ -1,6 +1,7 @@
-import { MissionItemForm, MissionCommandID } from "../mission-models";
+import { MissionCommandID } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
+import { MissionItemForm } from "./mission-command-form.models";
 
 export class MissionCommandRtl extends MissionCommand {
   override readonly commandID = MissionCommandID.RTL;

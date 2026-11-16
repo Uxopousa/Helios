@@ -1,5 +1,5 @@
 import { NgClass } from "@angular/common";
-import { Component, computed, inject } from "@angular/core";
+import { computed, inject, Component } from "@angular/core";
 
 import { ToastService, ToastVariant } from "./toast.service";
 

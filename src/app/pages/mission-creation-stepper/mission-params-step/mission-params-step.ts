@@ -1,11 +1,11 @@
 import {
-  Component,
   input,
   isDevMode,
-  OnInit,
   output,
   signal,
   viewChild,
+  Component,
+  OnInit,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
@@ -107,33 +107,46 @@ export class MissionParamsStep implements OnInit {
         break;
 
       case "circular": {
-        const radius = this.radius();
-
-        this.params.emit(
-          radius !== undefined && Number.isFinite(radius) && radius > 0
-            ? { type: "circular", name, radius }
-            : undefined,
-        );
-        break;
+        this.emitCircularParams(name);
+        return;
       }
 
       case "rectangular": {
-        const survey = this.surveyParams();
-        this.params.emit(
-          survey ? { ...survey, type: "rectangular", name } : undefined,
-        );
-        break;
+        this.emitRectangularParams(name);
+        return;
       }
     }
   }
 
   protected getInitialRadius(): number | undefined {
     const params = this.initialParams();
-    return params?.type === "circular" ? params.radius : undefined;
+    if (params?.type !== "circular") return undefined;
+    return params.radius;
   }
 
   protected getInitialSurveyParams(): RectangularSurveyParams | undefined {
     const params = this.initialParams();
-    return params?.type === "rectangular" ? params : undefined;
+    if (params?.type !== "rectangular") return undefined;
+    return params;
+  }
+
+  private emitCircularParams(name: string): void {
+    const radius = this.radius();
+    if (radius === undefined || !Number.isFinite(radius) || radius <= 0) {
+      this.params.emit(undefined);
+      return;
+    }
+
+    this.params.emit({ type: "circular", name, radius });
+  }
+
+  private emitRectangularParams(name: string): void {
+    const survey = this.surveyParams();
+    if (!survey) {
+      this.params.emit(undefined);
+      return;
+    }
+
+    this.params.emit({ ...survey, type: "rectangular", name });
   }
 }

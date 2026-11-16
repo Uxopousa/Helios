@@ -1,4 +1,4 @@
-import { Component, input, output } from "@angular/core";
+import { input, output, Component } from "@angular/core";
 
 import { Step } from "./step";
 import { StepperButton } from "./stepper-button";

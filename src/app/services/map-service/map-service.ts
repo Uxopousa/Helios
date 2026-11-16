@@ -1,8 +1,8 @@
 import {
   computed,
   inject,
-  Injectable,
   signal,
+  Injectable,
   type Signal,
 } from "@angular/core";
 
@@ -12,6 +12,34 @@ import * as MissionModels from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
 import { MapMissionItem } from "./map-models";
+
+const MAP_ITEM_PRESENTATION: Partial<
+  Record<
+    MissionModels.MissionCommandID,
+    Pick<MapMissionItem, "kind" | "label" | "icon">
+  >
+> = {
+  [MissionModels.MissionCommandID.WAYPOINT]: {
+    kind: "waypoint",
+    label: "Waypoint",
+    icon: "location_on",
+  },
+  [MissionModels.MissionCommandID.TAKEOFF]: {
+    kind: "takeoff",
+    label: "Despegue",
+    icon: "flight_takeoff",
+  },
+  [MissionModels.MissionCommandID.LAND]: {
+    kind: "land",
+    label: "Aterrizaje",
+    icon: "location_on",
+  },
+  [MissionModels.MissionCommandID.LOITER_TIME]: {
+    kind: "loiter",
+    label: "Espera",
+    icon: "blur_circular",
+  },
+};
 
 @Injectable()
 export class MapService {
@@ -75,50 +103,18 @@ export class MapService {
     this.areaState.set([]);
   }
   private toMapItems(mission: MissionModels.Mission): MapMissionItem[] {
-    const presentation: Partial<
-      Record<
-        MissionModels.MissionCommandID,
-        Pick<MapMissionItem, "kind" | "label" | "icon">
-      >
-    > = {
-      [MissionModels.MissionCommandID.WAYPOINT]: {
-        kind: "waypoint",
-        label: "Waypoint",
-        icon: "location_on",
-      },
-      [MissionModels.MissionCommandID.TAKEOFF]: {
-        kind: "takeoff",
-        label: "Despegue",
-        icon: "flight_takeoff",
-      },
-      [MissionModels.MissionCommandID.LAND]: {
-        kind: "land",
-        label: "Aterrizaje",
-        icon: "location_on",
-      },
-      [MissionModels.MissionCommandID.LOITER_TIME]: {
-        kind: "loiter",
-        label: "Espera",
-        icon: "blur_circular",
-      },
-    };
     return mission.items.flatMap((item) => {
-      const appearance = presentation[item.commandID];
+      const appearance = MAP_ITEM_PRESENTATION[item.commandID];
       if (!appearance || !this.missionService.isValidMissionItem(item))
         return [];
-      const {
-        [MissionModels.PositionCommandParam.LATITUDE]: latitude,
-        [MissionModels.PositionCommandParam.LONGITUDE]: longitude,
-        [MissionModels.PositionCommandParam.ALTITUDE]: altitude,
-      } = item.params;
       return [
         {
           ...appearance,
           seq: item.seq,
           number: item.seq + 1,
-          latitude,
-          longitude,
-          altitude,
+          latitude: item.params[MissionModels.PositionCommandParam.LATITUDE],
+          longitude: item.params[MissionModels.PositionCommandParam.LONGITUDE],
+          altitude: item.params[MissionModels.PositionCommandParam.ALTITUDE],
         },
       ];
     });

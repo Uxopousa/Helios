@@ -1,5 +1,5 @@
 import { DOCUMENT } from "@angular/common";
-import { Component, inject, signal } from "@angular/core";
+import { inject, signal, Component } from "@angular/core";
 import { RouterLink, RouterLinkActive } from "@angular/router";
 
 interface SectionItem {

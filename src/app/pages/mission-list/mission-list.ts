@@ -1,4 +1,4 @@
-import { Component, computed, inject, signal } from "@angular/core";
+import { computed, inject, signal, Component } from "@angular/core";
 import { Router } from "@angular/router";
 
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";

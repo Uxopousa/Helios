@@ -63,36 +63,12 @@
       </section>
 
       @if (editorState.mission()) {
-        <app-floating-panel
-          id="mission-elements-panel"
-          class="mission-editor-elements"
-          [draggable]="true"
-          [minimizable]="true"
+        <app-mission-command-palette
+          [selectedCommand]="selectedCommand()"
           [(minimized)]="elementsMinimized"
           [minimizeTarget]="mapToolbar.elementsButton()?.nativeElement"
-          cdkDragBoundary=".mission-editor-layout"
-          aria-label="Añadir elementos"
-        >
-          <div
-            class="app-scroll flex flex-col gap-1 p-1"
-            role="group"
-            aria-label="Tipos de elemento"
-          >
-            @for (command of availableCommands; track command.id) {
-              <button
-                type="button"
-                class="app-btn shrink-0 disabled:opacity-40 disabled:saturate-0"
-                [class.app-btn-secondary]="selectedCommand() !== command.id"
-                [attr.aria-pressed]="selectedCommand() === command.id"
-                [disabled]="commandPlacement[command.id] === 'fixed' || command.id === MissionCommandID.LAND"
-                [title]="command.id === MissionCommandID.LAND ? 'No disponible: la misión termina con RTL' : commandPlacement[command.id] === 'fixed' ? 'Ya forma parte de la misión' : command.label"
-                (click)="selectCommand(command.id)"
-              >
-                {{ command.label }}
-              </button>
-            }
-          </div>
-        </app-floating-panel>
+          (commandSelected)="selectCommand($event)"
+        />
 
         <app-floating-panel
           id="mission-configuration-panel"

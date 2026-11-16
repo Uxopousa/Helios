@@ -1,7 +1,7 @@
-import { Component, input, output } from "@angular/core";
+import { input, output, Component } from "@angular/core";
 import { FormControl, ReactiveFormsModule } from "@angular/forms";
 
-import { MissionItemFormField } from "../../../services/mission-service/mission-models";
+import { MissionItemFormField } from "../../../services/mission-service/mission-commands/mission-command-form.models";
 
 @Component({
   selector: "app-map-command-field",

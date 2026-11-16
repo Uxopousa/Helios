@@ -3,18 +3,18 @@ import {
   isNonNegativeInteger,
 } from "../../../core/validation/code-validation";
 import {
-  MissionItemForm,
-  MissionCommandID,
-  ImageCaptureCommandParam,
-  PHOTO_CAPTURE_SINGLE_IMAGE_COUNT,
   PHOTO_CAPTURE_CONTINUOUS_COUNT,
   PHOTO_CAPTURE_FIRST_SEQUENCE,
+  PHOTO_CAPTURE_SINGLE_IMAGE_COUNT,
   PHOTO_CAPTURE_UNUSED_SEQUENCE,
-  MAVLINK_ID_MAX,
-  MAVLINK_ID_MIN,
+  ImageCaptureCommandParam,
+  MissionCommandEditContext,
+  MissionCommandID,
+  MissionCommandParams,
 } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
+import { MissionItemForm } from "./mission-command-form.models";
 
 export class MissionCommandImageStartCapture extends MissionCommand {
   override readonly commandID = MissionCommandID.IMAGE_START_CAPTURE;
@@ -27,13 +27,17 @@ export class MissionCommandImageStartCapture extends MissionCommand {
       PHOTO_CAPTURE_FIRST_SEQUENCE;
   }
 
-  private static hasValidCaptureSequence(
-    imageCount: number,
-    sequenceNumber: number,
-  ): boolean {
-    return imageCount === PHOTO_CAPTURE_SINGLE_IMAGE_COUNT
-      ? sequenceNumber >= PHOTO_CAPTURE_FIRST_SEQUENCE
-      : sequenceNumber === PHOTO_CAPTURE_UNUSED_SEQUENCE;
+  override applyChanges(
+    changes: Partial<MissionCommandParams>,
+    context: MissionCommandEditContext = {},
+  ): this {
+    const previousCount = this.params[ImageCaptureCommandParam.COUNT];
+    const previousSequence = this.params[ImageCaptureCommandParam.SEQUENCE];
+    super.applyChanges(changes);
+
+    this.params[ImageCaptureCommandParam.SEQUENCE] =
+      this.captureSequenceAfterEdit(previousCount, previousSequence, context);
+    return this;
   }
 
   override getIcon(): string {
@@ -47,16 +51,7 @@ export class MissionCommandImageStartCapture extends MissionCommand {
   override getFormValues(): MissionItemForm {
     return {
       fields: [
-        this.formField(ImageCaptureCommandParam.CAMERA_ID, "ID de cámara", {
-          min: 1,
-          max: MAVLINK_ID_MAX,
-          integer: true,
-          step: 1,
-          specialOptions: [
-            { value: MAVLINK_ID_MIN, label: "Todas las cámaras" },
-          ],
-          customLabel: "Especificar ID",
-        }),
+        this.cameraIdField(ImageCaptureCommandParam.CAMERA_ID),
         this.formField(
           ImageCaptureCommandParam.INTERVAL,
           "Intervalo entre fotos",
@@ -84,22 +79,44 @@ export class MissionCommandImageStartCapture extends MissionCommand {
 
   override validateCurrentParams(): boolean {
     if (!this.hasNumericParams()) return false;
+    if (!this.hasValidMavlinkID(ImageCaptureCommandParam.CAMERA_ID))
+      return false;
+    return this.hasValidCaptureTiming() && this.hasValidCaptureSequence();
+  }
 
-    const {
-      [ImageCaptureCommandParam.CAMERA_ID]: cameraId,
-      [ImageCaptureCommandParam.INTERVAL]: interval,
-      [ImageCaptureCommandParam.COUNT]: imageCount,
-      [ImageCaptureCommandParam.SEQUENCE]: sequenceNumber,
-    } = this.params;
+  private captureSequenceAfterEdit(
+    previousCount: number,
+    previousSequence: number,
+    context: MissionCommandEditContext,
+  ): number {
+    if (
+      this.params[ImageCaptureCommandParam.COUNT] !==
+      PHOTO_CAPTURE_SINGLE_IMAGE_COUNT
+    )
+      return PHOTO_CAPTURE_UNUSED_SEQUENCE;
+    if (
+      previousCount === PHOTO_CAPTURE_SINGLE_IMAGE_COUNT &&
+      previousSequence >= PHOTO_CAPTURE_FIRST_SEQUENCE
+    )
+      return previousSequence;
+    return context.nextCaptureSequence?.() ?? PHOTO_CAPTURE_FIRST_SEQUENCE;
+  }
+
+  private hasValidCaptureTiming(): boolean {
     return (
-      MissionCommand.isValidMavlinkID(cameraId) &&
-      isNonNegative(interval) &&
-      isNonNegativeInteger(imageCount) &&
-      isNonNegativeInteger(sequenceNumber) &&
-      MissionCommandImageStartCapture.hasValidCaptureSequence(
-        imageCount,
-        sequenceNumber,
-      )
+      isNonNegative(this.params[ImageCaptureCommandParam.INTERVAL]) &&
+      isNonNegativeInteger(this.params[ImageCaptureCommandParam.COUNT])
     );
+  }
+
+  private hasValidCaptureSequence(): boolean {
+    const sequence = this.params[ImageCaptureCommandParam.SEQUENCE];
+    if (!isNonNegativeInteger(sequence)) return false;
+    if (
+      this.params[ImageCaptureCommandParam.COUNT] ===
+      PHOTO_CAPTURE_SINGLE_IMAGE_COUNT
+    )
+      return sequence >= PHOTO_CAPTURE_FIRST_SEQUENCE;
+    return sequence === PHOTO_CAPTURE_UNUSED_SEQUENCE;
   }
 }

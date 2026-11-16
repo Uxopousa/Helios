@@ -1,4 +1,4 @@
-import { Component, input, OnInit, output } from "@angular/core";
+import { input, output, Component, OnInit } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 

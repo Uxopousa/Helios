@@ -1,4 +1,4 @@
-import { Component, input, inject } from "@angular/core";
+import { inject, input, Component } from "@angular/core";
 
 import { MapService } from "../../../services/map-service/map-service";
 import { MissionParams } from "../../../services/mission-service/mission-models";

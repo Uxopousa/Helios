@@ -4,33 +4,39 @@ import {
 } from "../../../core/validation/code-validation";
 import {
   COORDINATE_INPUT_STEP,
-  DEFAULT_SYSTEM_ID,
   DEFAULT_COMPONENT_ID,
-  MAVLINK_ID_MIN,
+  DEFAULT_SYSTEM_ID,
   MAVLINK_ID_MAX,
+  MAVLINK_ID_MIN,
   MISSION_COMMAND_PARAM_COUNT,
+  MISSION_COMMAND_PARAM_INDICES,
   MISSION_SEQUENCE_START,
+  MissionCommandEditContext,
   MissionCommandID,
-  PositionCommandParam,
+  MissionCommandParamIndex,
   MissionCommandParams,
   MissionItem,
-  MissionItemForm,
-  MissionItemFormField,
+  MissionSurveyChanges,
+  PositionCommandParam,
 } from "../mission-models";
 
+import {
+  MissionItemForm,
+  MissionItemFormField,
+} from "./mission-command-form.models";
+
 const DEFAULT_PARAM_VALUE = 0;
-const PARAMETER_NAMES: (keyof MissionCommandParams)[] = [
-  "1",
-  "2",
-  "3",
-  "4",
-  "5",
-  "6",
-  "7",
-];
+const MAX_ABSOLUTE_LATITUDE_DEGREES = 90;
+const MAX_ABSOLUTE_LONGITUDE_DEGREES = 180;
 
 export interface IMissionCommand extends MissionItem {
   buildFromParams(params: MissionCommandParams): this;
+  applyChanges(
+    changes: Partial<MissionCommandParams>,
+    context?: MissionCommandEditContext,
+  ): this;
+  applySurveyChanges(changes: MissionSurveyChanges): this;
+  toMissionItem(): MissionItem;
   validateCurrentParams(): boolean;
   getFormValues(): MissionItemForm;
   getIcon(): string;
@@ -42,24 +48,42 @@ export abstract class MissionCommand implements IMissionCommand {
   systemID = DEFAULT_SYSTEM_ID;
   componentID = DEFAULT_COMPONENT_ID;
   params: MissionCommandParams = {
-    "1": DEFAULT_PARAM_VALUE,
-    "2": DEFAULT_PARAM_VALUE,
-    "3": DEFAULT_PARAM_VALUE,
-    "4": DEFAULT_PARAM_VALUE,
-    "5": DEFAULT_PARAM_VALUE,
-    "6": DEFAULT_PARAM_VALUE,
-    "7": DEFAULT_PARAM_VALUE,
+    1: DEFAULT_PARAM_VALUE,
+    2: DEFAULT_PARAM_VALUE,
+    3: DEFAULT_PARAM_VALUE,
+    4: DEFAULT_PARAM_VALUE,
+    5: DEFAULT_PARAM_VALUE,
+    6: DEFAULT_PARAM_VALUE,
+    7: DEFAULT_PARAM_VALUE,
   };
 
   abstract readonly commandID: MissionCommandID;
 
-  protected static isValidMavlinkID(value: number): boolean {
-    return isIntegerInRange(value, MAVLINK_ID_MIN, MAVLINK_ID_MAX);
-  }
-
   buildFromParams(params: MissionCommandParams): this {
     this.params = { ...params };
     return this;
+  }
+
+  applyChanges(
+    changes: Partial<MissionCommandParams>,
+    _context?: MissionCommandEditContext,
+  ): this {
+    this.params = { ...this.params, ...changes };
+    return this;
+  }
+
+  applySurveyChanges(_changes: MissionSurveyChanges): this {
+    return this;
+  }
+
+  toMissionItem(): MissionItem {
+    return {
+      seq: this.seq,
+      commandID: this.commandID,
+      systemID: this.systemID,
+      componentID: this.componentID,
+      params: { ...this.params },
+    };
   }
 
   protected formField(
@@ -68,6 +92,39 @@ export abstract class MissionCommand implements IMissionCommand {
     metadata: Omit<MissionItemFormField, "parameter" | "label" | "value"> = {},
   ): MissionItemFormField {
     return { parameter, label, value: this.params[parameter], ...metadata };
+  }
+
+  protected cameraIdField(
+    parameter: MissionCommandParamIndex,
+  ): MissionItemFormField {
+    return this.deviceIdField(parameter, "ID de cámara", "Todas las cámaras");
+  }
+
+  protected deviceIdField(
+    parameter: MissionCommandParamIndex,
+    label: string,
+    allDevicesLabel: string,
+  ): MissionItemFormField {
+    return this.formField(parameter, label, {
+      min: 1,
+      max: MAVLINK_ID_MAX,
+      integer: true,
+      step: 1,
+      specialOptions: [{ value: MAVLINK_ID_MIN, label: allDevicesLabel }],
+      customLabel: "Especificar ID",
+    });
+  }
+
+  protected streamIdField(
+    parameter: MissionCommandParamIndex,
+  ): MissionItemFormField {
+    return this.formField(parameter, "ID del flujo de vídeo", {
+      min: 1,
+      integer: true,
+      step: 1,
+      specialOptions: [{ value: 0, label: "Todos los flujos" }],
+      customLabel: "Especificar ID",
+    });
   }
 
   protected positionFields(): MissionItemFormField[] {
@@ -92,30 +149,38 @@ export abstract class MissionCommand implements IMissionCommand {
   }
 
   protected yawField(): MissionItemFormField {
-    return this.formField("4", "Orientación", {
+    return this.formField(4, "Orientación", {
       unit: "°",
       step: "any",
       allowUnset: true,
     });
   }
 
+  protected hasValidMavlinkID(parameter: MissionCommandParamIndex): boolean {
+    return isIntegerInRange(
+      this.params[parameter],
+      MAVLINK_ID_MIN,
+      MAVLINK_ID_MAX,
+    );
+  }
+
   protected hasNumericParams(): boolean {
-    return (
-      !!this.params &&
-      typeof this.params === "object" &&
-      !Array.isArray(this.params) &&
-      Object.keys(this.params).length === MISSION_COMMAND_PARAM_COUNT &&
-      PARAMETER_NAMES.every(
-        (name) =>
-          Object.hasOwn(this.params, name) &&
-          typeof this.params[name] === "number",
-      )
+    if (
+      !this.params ||
+      typeof this.params !== "object" ||
+      Array.isArray(this.params)
+    )
+      return false;
+    if (Object.keys(this.params).length !== MISSION_COMMAND_PARAM_COUNT)
+      return false;
+    return MISSION_COMMAND_PARAM_INDICES.every(
+      (parameter) =>
+        Object.hasOwn(this.params, parameter) &&
+        typeof this.params[parameter] === "number",
     );
   }
 
   protected hasExplicitPosition(): boolean {
-    const MAX_ABSOLUTE_LATITUDE_DEGREES = 90;
-    const MAX_ABSOLUTE_LONGITUDE_DEGREES = 180;
     const {
       [PositionCommandParam.LATITUDE]: latitude,
       [PositionCommandParam.LONGITUDE]: longitude,

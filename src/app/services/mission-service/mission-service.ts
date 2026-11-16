@@ -4,6 +4,7 @@ import {
   hasText,
   isIntegerInRange,
 } from "../../core/validation/code-validation";
+import { Coordinate } from "../coordinates";
 import { rotatePoints, toGeoCoordinates } from "../mission-geometry";
 
 import { IMissionCommand } from "./mission-commands/mission-command";
@@ -21,18 +22,22 @@ import { MissionCommandWaypoint } from "./mission-commands/mission-command-waypo
 import {
   DEFAULT_COMPONENT_ID,
   DEFAULT_SYSTEM_ID,
-  LocalPoint,
-  MAVLINK_ID_MIN,
   MAVLINK_ID_MAX,
+  MAVLINK_ID_MIN,
   MISSION_COMMAND_PARAM_COUNT,
-  MISSION_SEQUENCE_START,
+  MISSION_COMMAND_PARAM_INDICES,
   MISSION_SEQUENCE_MAX,
-  Mission,
-  MissionCommandID,
-  PositionCommandParam,
+  MISSION_SEQUENCE_START,
   ChangeSpeedCommandParam,
+  LocalPoint,
+  Mission,
+  MissionCommandEditContext,
+  MissionCommandID,
   MissionCommandParams,
   MissionItem,
+  MissionItemInput,
+  MissionSurveyChanges,
+  PositionCommandParam,
   RectangularMissionParams,
   SpeedType,
 } from "./mission-models";
@@ -47,7 +52,71 @@ const MIN_PASS_INTERVALS = 1;
 const POINTS_PER_PASS = 2;
 const ADDITIONAL_MISSION_COMMANDS = 3;
 const KEEP_CURRENT_THROTTLE = -1;
-const DEFAULT_COMMAND_PARAM = 0;
+
+function hasPositiveSurveyDimensions(
+  params: RectangularMissionParams,
+): boolean {
+  return [
+    params.width,
+    params.length,
+    params.spacing,
+    params.altitude,
+    params.speed,
+  ].every((value) => Number.isFinite(value) && value > MIN_SURVEY_VALUE);
+}
+
+function hasValidSurveyCenter(params: Coordinate): boolean {
+  return (
+    Number.isFinite(params.latitude) &&
+    Math.abs(params.latitude) <= MAX_LATITUDE_DEGREES &&
+    Number.isFinite(params.longitude) &&
+    Math.abs(params.longitude) <= MAX_LONGITUDE_DEGREES
+  );
+}
+
+function hasValidOrientation(orientation: number): boolean {
+  return (
+    Number.isFinite(orientation) &&
+    orientation >= MIN_ORIENTATION_DEGREES &&
+    orientation <= FULL_ROTATION_DEGREES
+  );
+}
+
+function hasValidRectangularParams(params: RectangularMissionParams): boolean {
+  return (
+    hasText(params.name) &&
+    hasPositiveSurveyDimensions(params) &&
+    hasValidSurveyCenter(params) &&
+    hasValidOrientation(params.orientation)
+  );
+}
+
+function hasValidMissionItemShape(item: MissionItem): boolean {
+  return (
+    !!item &&
+    !!item.params &&
+    typeof item.params === "object" &&
+    !Array.isArray(item.params) &&
+    Object.keys(item.params).length === MISSION_COMMAND_PARAM_COUNT
+  );
+}
+
+function hasValidMissionItemIdentifiers(item: MissionItemInput): boolean {
+  return (
+    isIntegerInRange(item.seq, MISSION_SEQUENCE_START, MISSION_SEQUENCE_MAX) &&
+    isIntegerInRange(item.systemID, MAVLINK_ID_MIN, MAVLINK_ID_MAX) &&
+    isIntegerInRange(item.componentID, MAVLINK_ID_MIN, MAVLINK_ID_MAX)
+  );
+}
+
+function hasValidMissionHeader(mission: Mission): boolean {
+  return (
+    !!mission &&
+    hasText(mission.name) &&
+    Array.isArray(mission.items) &&
+    mission.items.length >= 2
+  );
+}
 
 @Injectable({ providedIn: "root" })
 export class MissionService {
@@ -68,22 +137,40 @@ export class MissionService {
     [MissionCommandID.VIDEO_STOP_CAPTURE]: MissionCommandVideoStopCapture,
   };
 
+  static isValidRectangularParams(params: RectangularMissionParams): boolean {
+    if (!hasValidRectangularParams(params)) return false;
+    const passCount =
+      Math.max(MIN_PASS_INTERVALS, Math.ceil(params.width / params.spacing)) +
+      1;
+    const itemCount = POINTS_PER_PASS * passCount + ADDITIONAL_MISSION_COMMANDS;
+    const maxItemCount = MISSION_SEQUENCE_MAX - MISSION_SEQUENCE_START + 1;
+    if (itemCount > maxItemCount) return false;
+    if (!params.takeoffPosition) return true;
+    return hasValidSurveyCenter(params.takeoffPosition);
+  }
+
+  private static finishItemEdit(
+    item: MissionItem,
+    command: IMissionCommand,
+  ): MissionItem | undefined {
+    if (!command.validateCurrentParams()) return undefined;
+    const unchanged = MISSION_COMMAND_PARAM_INDICES.every((parameter) =>
+      Object.is(item.params[parameter], command.params[parameter]),
+    );
+    if (unchanged) return item;
+    return command.toMissionItem();
+  }
+
   private static generateZigzag(
     width: number,
     length: number,
     spacing: number,
   ): LocalPoint[] {
-    const points: LocalPoint[] = [];
     const halfWidth = width * HALF_DIMENSION_FACTOR;
     const halfLength = length * HALF_DIMENSION_FACTOR;
     const intervals = Math.max(MIN_PASS_INTERVALS, Math.ceil(width / spacing));
 
-    const passCount = intervals + 1;
-    const itemCount = POINTS_PER_PASS * passCount + ADDITIONAL_MISSION_COMMANDS;
-    const maxItemCount = MISSION_SEQUENCE_MAX - MISSION_SEQUENCE_START + 1;
-    if (itemCount > maxItemCount) {
-      throw new Error("The spacing generates too many points for a mission.");
-    }
+    const points: LocalPoint[] = [];
     const separation = width / intervals;
     for (let i = 0; i <= intervals; i++) {
       const x = -halfWidth + i * separation;
@@ -100,49 +187,45 @@ export class MissionService {
     commandID: MissionCommandID,
     params: Partial<MissionCommandParams> = {},
   ): IMissionCommand | undefined {
-    if (
-      typeof commandID !== "number" ||
-      !Object.hasOwn(this.commandConstructors, commandID)
-    ) {
-      return undefined;
-    }
-    if (!params || typeof params !== "object" || Array.isArray(params))
-      return undefined;
-
-    const Command = this.commandConstructors[commandID];
-    const command = new Command();
-    command.buildFromParams({ ...command.params, ...params });
-    return command.validateCurrentParams() ? command : undefined;
+    const command = this.instantiateCommand(commandID, params);
+    if (!command?.validateCurrentParams()) return undefined;
+    return command;
   }
 
   buildMissionItem(item: MissionItem): IMissionCommand | undefined {
-    if (
-      !item ||
-      !item.params ||
-      typeof item.params !== "object" ||
-      Array.isArray(item.params) ||
-      Object.keys(item.params).length !== MISSION_COMMAND_PARAM_COUNT ||
-      !isIntegerInRange(
-        item.seq,
-        MISSION_SEQUENCE_START,
-        MISSION_SEQUENCE_MAX,
-      ) ||
-      !isIntegerInRange(item.systemID, MAVLINK_ID_MIN, MAVLINK_ID_MAX) ||
-      !isIntegerInRange(item.componentID, MAVLINK_ID_MIN, MAVLINK_ID_MAX)
-    ) {
-      return undefined;
-    }
-
-    const command = this.buildMissionCommandFromParams(
-      item.commandID,
-      item.params,
-    );
-    if (!command) return undefined;
-
-    command.seq = item.seq;
-    command.systemID = item.systemID;
-    command.componentID = item.componentID;
+    if (!hasValidMissionItemShape(item)) return undefined;
+    const command = this.buildCommandWithMetadata(item);
+    if (!command?.validateCurrentParams()) return undefined;
     return command;
+  }
+
+  createMissionItem(input: MissionItemInput): MissionItem | undefined {
+    const command = this.buildCommandWithMetadata(input);
+    if (!command?.validateCurrentParams()) return undefined;
+    return command.toMissionItem();
+  }
+
+  updateMissionItem(
+    item: MissionItem,
+    changes: Partial<MissionCommandParams>,
+    context: MissionCommandEditContext = {},
+  ): MissionItem | undefined {
+    if (!hasValidMissionItemShape(item)) return undefined;
+    const command = this.buildCommandWithMetadata(item);
+    if (!command) return undefined;
+    command.applyChanges(changes, context);
+    return MissionService.finishItemEdit(item, command);
+  }
+
+  updateMissionItemFromSurvey(
+    item: MissionItem,
+    changes: MissionSurveyChanges,
+  ): MissionItem | undefined {
+    if (!hasValidMissionItemShape(item)) return undefined;
+    const command = this.buildCommandWithMetadata(item);
+    if (!command) return undefined;
+    command.applySurveyChanges(changes);
+    return MissionService.finishItemEdit(item, command);
   }
 
   isValidMissionItem(item: MissionItem): boolean {
@@ -150,14 +233,7 @@ export class MissionService {
   }
 
   isValidMission(mission: Mission): boolean {
-    const MINIMUM_MISSION_ITEMS = 2;
-    if (
-      !mission ||
-      !hasText(mission.name) ||
-      !Array.isArray(mission.items) ||
-      mission.items.length < MINIMUM_MISSION_ITEMS
-    )
-      return false;
+    if (!hasValidMissionHeader(mission)) return false;
 
     for (const [index, item] of mission.items.entries()) {
       if (!this.isValidMissionItem(item) || item.seq !== index) return false;
@@ -178,88 +254,110 @@ export class MissionService {
     return startsWithTakeoff && endsWithRtl && hasValidIntermediateCommands;
   }
 
-  createRectangularMission(params: RectangularMissionParams): Mission {
-    const positiveValues = [
-      params.width,
-      params.length,
-      params.spacing,
-      params.altitude,
-      params.speed,
-    ];
-    if (
-      !hasText(params.name) ||
-      !positiveValues.every(
-        (value) => Number.isFinite(value) && value > MIN_SURVEY_VALUE,
-      ) ||
-      !Number.isFinite(params.latitude) ||
-      Math.abs(params.latitude) > MAX_LATITUDE_DEGREES ||
-      !Number.isFinite(params.longitude) ||
-      Math.abs(params.longitude) > MAX_LONGITUDE_DEGREES ||
-      !Number.isFinite(params.orientation) ||
-      params.orientation < MIN_ORIENTATION_DEGREES ||
-      params.orientation > FULL_ROTATION_DEGREES
-    ) {
-      throw new Error("Invalid rectangular mission parameters.");
-    }
+  createRectangularMission(
+    params: RectangularMissionParams,
+  ): Mission | undefined {
+    if (!MissionService.isValidRectangularParams(params)) return undefined;
 
     const points = MissionService.generateZigzag(
       params.width,
       params.length,
       params.spacing,
     );
-    const rotatedPoints = rotatePoints(points, params.orientation);
-    const coordinates = toGeoCoordinates(rotatedPoints, params);
+    const coordinates = toGeoCoordinates(
+      rotatePoints(points, params.orientation),
+      params,
+    );
+    const items = this.buildRectangularMissionItems(params, coordinates);
+    if (!items) return undefined;
+
+    return { name: params.name.trim(), items };
+  }
+
+  private buildRectangularMissionItems(
+    params: RectangularMissionParams,
+    coordinates: ReturnType<typeof toGeoCoordinates>,
+  ): MissionItem[] | undefined {
     const items: MissionItem[] = [];
     const addItem = (
       commandID: MissionCommandID,
       commandParams: Partial<MissionCommandParams> = {},
-    ): void => {
-      const item = this.buildMissionItem({
+    ): boolean => {
+      const item = this.createMissionItem({
         seq: MISSION_SEQUENCE_START + items.length,
         systemID: DEFAULT_SYSTEM_ID,
         componentID: DEFAULT_COMPONENT_ID,
         commandID,
-        params: {
-          "1": DEFAULT_COMMAND_PARAM,
-          "2": DEFAULT_COMMAND_PARAM,
-          "3": DEFAULT_COMMAND_PARAM,
-          "4": DEFAULT_COMMAND_PARAM,
-          "5": DEFAULT_COMMAND_PARAM,
-          "6": DEFAULT_COMMAND_PARAM,
-          "7": DEFAULT_COMMAND_PARAM,
-          ...commandParams,
-        },
+        params: commandParams,
       });
-      if (!item) {
-        throw new Error("Failed to build a mission item.");
-      }
+      if (!item) return false;
+
       items.push(item);
+      return true;
     };
 
     const takeoffPosition = params.takeoffPosition ?? params;
-    addItem(MissionCommandID.TAKEOFF, {
-      [PositionCommandParam.LATITUDE]: takeoffPosition.latitude,
-      [PositionCommandParam.LONGITUDE]: takeoffPosition.longitude,
-      [PositionCommandParam.ALTITUDE]: params.altitude,
-    });
-    addItem(MissionCommandID.CHANGE_SPEED, {
-      [ChangeSpeedCommandParam.TYPE]: SpeedType.GROUNDSPEED,
-      [ChangeSpeedCommandParam.SPEED]: params.speed,
-      [ChangeSpeedCommandParam.THROTTLE]: KEEP_CURRENT_THROTTLE,
-    });
+    if (
+      !addItem(MissionCommandID.TAKEOFF, {
+        [PositionCommandParam.LATITUDE]: takeoffPosition.latitude,
+        [PositionCommandParam.LONGITUDE]: takeoffPosition.longitude,
+        [PositionCommandParam.ALTITUDE]: params.altitude,
+      })
+    )
+      return undefined;
+    if (
+      !addItem(MissionCommandID.CHANGE_SPEED, {
+        [ChangeSpeedCommandParam.TYPE]: SpeedType.GROUNDSPEED,
+        [ChangeSpeedCommandParam.SPEED]: params.speed,
+        [ChangeSpeedCommandParam.THROTTLE]: KEEP_CURRENT_THROTTLE,
+      })
+    )
+      return undefined;
     for (const coordinate of coordinates) {
-      addItem(MissionCommandID.WAYPOINT, {
-        [PositionCommandParam.LATITUDE]: coordinate.latitude,
-        [PositionCommandParam.LONGITUDE]: coordinate.longitude,
-        [PositionCommandParam.ALTITUDE]: coordinate.altitude,
-      });
+      if (
+        !addItem(MissionCommandID.WAYPOINT, {
+          [PositionCommandParam.LATITUDE]: coordinate.latitude,
+          [PositionCommandParam.LONGITUDE]: coordinate.longitude,
+          [PositionCommandParam.ALTITUDE]: coordinate.altitude,
+        })
+      )
+        return undefined;
     }
-    addItem(MissionCommandID.RTL);
+    if (!addItem(MissionCommandID.RTL)) return undefined;
 
-    const mission: Mission = { name: params.name.trim(), items };
-    if (!this.isValidMission(mission)) {
-      throw new Error("Failed to generate a valid mission.");
-    }
-    return mission;
+    return items;
+  }
+
+  private instantiateCommand(
+    commandID: MissionCommandID,
+    params: Partial<MissionCommandParams> = {},
+  ): IMissionCommand | undefined {
+    if (!this.hasCommandConstructor(commandID)) return undefined;
+    if (!params || typeof params !== "object" || Array.isArray(params))
+      return undefined;
+    const Command = this.commandConstructors[commandID];
+    const command = new Command();
+    return command.buildFromParams({ ...command.params, ...params });
+  }
+
+  private buildCommandWithMetadata(
+    input: MissionItemInput,
+  ): IMissionCommand | undefined {
+    if (!input || !hasValidMissionItemIdentifiers(input)) return undefined;
+    const command = this.instantiateCommand(input.commandID, input.params);
+    if (!command) return undefined;
+    command.seq = input.seq;
+    command.systemID = input.systemID;
+    command.componentID = input.componentID;
+    return command;
+  }
+
+  private hasCommandConstructor(
+    commandID: number,
+  ): commandID is MissionCommandID {
+    return (
+      Number.isInteger(commandID) &&
+      Object.hasOwn(this.commandConstructors, commandID)
+    );
   }
 }

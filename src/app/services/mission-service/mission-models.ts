@@ -10,28 +10,28 @@ export const MISSION_SEQUENCE_START = 0;
 export const MISSION_SEQUENCE_MAX = 65535;
 export const MISSION_FRAME_GLOBAL_RELATIVE_ALT = 3;
 
-export type MissionCommandParams = Record<
-  `${1 | 2 | 3 | 4 | 5 | 6 | 7}`,
-  number
->;
+export const MISSION_COMMAND_PARAM_INDICES = [1, 2, 3, 4, 5, 6, 7] as const;
+export type MissionCommandParamIndex =
+  (typeof MISSION_COMMAND_PARAM_INDICES)[number];
+export type MissionCommandParams = Record<MissionCommandParamIndex, number>;
 
 export enum PositionCommandParam {
-  LATITUDE = "5",
-  LONGITUDE = "6",
-  ALTITUDE = "7",
+  LATITUDE = 5,
+  LONGITUDE = 6,
+  ALTITUDE = 7,
 }
 
 export enum ChangeSpeedCommandParam {
-  TYPE = "1",
-  SPEED = "2",
-  THROTTLE = "3",
+  TYPE = 1,
+  SPEED = 2,
+  THROTTLE = 3,
 }
 
 export enum ImageCaptureCommandParam {
-  CAMERA_ID = "1",
-  INTERVAL = "2",
-  COUNT = "3",
-  SEQUENCE = "4",
+  CAMERA_ID = 1,
+  INTERVAL = 2,
+  COUNT = 3,
+  SEQUENCE = 4,
 }
 
 export const SPEED_CHANGE_VALUE = {
@@ -59,12 +59,13 @@ export enum MissionCommandID {
   VIDEO_STOP_CAPTURE = 2501,
 }
 
-export enum SpeedType {
-  AIRSPEED = 0,
-  GROUNDSPEED = 1,
-  CLIMB_SPEED = 2,
-  DESCENT_SPEED = 3,
-}
+export const SpeedType = {
+  AIRSPEED: 0,
+  GROUNDSPEED: 1,
+  CLIMB_SPEED: 2,
+  DESCENT_SPEED: 3,
+} as const;
+export type SpeedType = (typeof SpeedType)[keyof typeof SpeedType];
 
 export enum PrecisionLandMode {
   DISABLED = 0,
@@ -99,39 +100,18 @@ export interface MissionItem {
   params: MissionCommandParams;
 }
 
-export interface MissionItemFormOption {
-  value: number;
-  label: string;
-  hidden?: boolean;
+export type MissionItemInput = Omit<MissionItem, "params"> & {
+  params?: Partial<MissionCommandParams>;
+};
+
+export interface MissionCommandEditContext {
+  nextCaptureSequence?: () => number;
 }
 
-export interface MissionItemFormField {
-  parameter: keyof MissionCommandParams;
-  label: string;
-  value: number;
-  unit?: string;
-  min?: number;
-  max?: number;
-  step?: number | "any";
-  allowUnset?: boolean;
-  enableLabel?: string;
-  control?: "number" | "select" | "flags";
-  options?: readonly MissionItemFormOption[];
-  flagChoice?: {
-    label: string;
-    automaticLabel: string;
-    options: readonly MissionItemFormOption[];
-    automaticOnlyFlag?: number;
-  };
-  integer?: boolean;
-  specialOptions?: readonly MissionItemFormOption[];
-  customLabel?: string;
-  hint?: string;
-}
-
-export interface MissionItemForm {
-  description?: string;
-  fields: MissionItemFormField[];
+export interface MissionSurveyChanges {
+  altitude?: number;
+  speed?: number;
+  takeoffPosition?: Coordinate;
 }
 
 export interface Mission {

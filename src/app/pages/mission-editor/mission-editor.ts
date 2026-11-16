@@ -2,17 +2,17 @@ import { CdkTrapFocus } from "@angular/cdk/a11y";
 import { CdkDrag, CdkDragHandle, CdkDropList } from "@angular/cdk/drag-drop";
 import {
   afterNextRender,
+  computed,
+  effect,
+  inject,
+  output,
+  signal,
+  untracked,
+  viewChild,
   Component,
   ElementRef,
   Injector,
   OnDestroy,
-  computed,
-  effect,
-  inject,
-  signal,
-  output,
-  untracked,
-  viewChild,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
@@ -21,15 +21,20 @@ import { Router, RouterLink } from "@angular/router";
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
 import { ToastService } from "../../core/components/toast/toast.service";
 import { hasText } from "../../core/validation/code-validation";
-import { Coordinate, Coordinates } from "../../services/coordinates";
+import { Coordinate } from "../../services/coordinates";
 import { MapService } from "../../services/map-service/map-service";
-import { MISSION_COMMAND_PLACEMENT } from "../../services/mission-editor-state/mission-command-placement";
+import {
+  MISSION_COMMAND_PLACEMENT,
+  MISSION_EDITOR_COMMANDS,
+  missionCommandLabel,
+} from "../../services/mission-editor-state/mission-editor-command-catalog";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
+import { haveSameSurveyParams } from "../../services/mission-editor-state/mission-editor-survey";
 import {
   MissionCommandID,
-  PositionCommandParam,
-  MissionItem,
   MissionCommandParams,
+  MissionItem,
+  PositionCommandParam,
   RectangularSurveyParams,
 } from "../../services/mission-service/mission-models";
 import { MissionService } from "../../services/mission-service/mission-service";
@@ -40,12 +45,12 @@ import { MissionMap } from "../mission-map/mission-map";
 import { MissionItemPosition } from "../mission-map/mission-map.models";
 import { MissionTable } from "../mission-table/mission-table";
 
+import { MissionCommandPalette } from "./command-palette/mission-command-palette";
 import { FloatingPanel } from "./floating-panel/floating-panel";
 import { MapCommandForm } from "./map-command-form/map-command-form";
 import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
 
 const MISSION_VALIDATION_TOAST_DURATION_MS = 6000;
-
 @Component({
   selector: "app-mission-editor",
   standalone: true,
@@ -55,6 +60,7 @@ const MISSION_VALIDATION_TOAST_DURATION_MS = 6000;
     CdkDragHandle,
     CdkDropList,
     FloatingPanel,
+    MissionCommandPalette,
     MapCommandForm,
     MissionCreationStepper,
     RouterLink,
@@ -83,23 +89,21 @@ export class MissionEditor implements OnDestroy {
   readonly missionItems = computed(
     () => this.editorState.mission()?.items ?? [],
   );
-  readonly missionItemViews = computed(() =>
-    this.missionItems().map((item) => {
-      const command = this.missionService.buildMissionItem(item);
+  readonly missionItemViews = computed(() => {
+    const commands = this.missionCommands();
+    return this.missionItems().map((item) => {
+      const command = commands.get(item);
       return {
         item,
         label: this.commandLabel(item.commandID),
         icon: command?.getIcon() ?? "info",
         description: command?.getDescription() ?? "Acción de misión",
       };
-    }),
-  );
+    });
+  });
   readonly selectedItemForm = computed(() => {
     const item = this.editorState.selectedItem();
-    const form = item
-      ? this.missionService.buildMissionItem(item)?.getFormValues()
-      : undefined;
-    return form;
+    return item ? this.missionCommands().get(item)?.getFormValues() : undefined;
   });
   readonly deletingItems = signal(false);
   readonly pendingDeletion = signal<MissionItem | undefined>(undefined);
@@ -120,28 +124,10 @@ export class MissionEditor implements OnDestroy {
       !this.deletingItems() &&
       this.commandPlacement[this.selectedCommand()] === "map",
   );
-  readonly availableCommands = [
-    { id: MissionCommandID.WAYPOINT, label: "Waypoint" },
-    { id: MissionCommandID.LOITER_TIME, label: "Espera" },
-    { id: MissionCommandID.TAKEOFF, label: "Despegue" },
-    { id: MissionCommandID.LAND, label: "Aterrizaje" },
-    { id: MissionCommandID.RTL, label: "Volver al inicio" },
-    { id: MissionCommandID.CHANGE_SPEED, label: "Cambiar velocidad" },
-    { id: MissionCommandID.GIMBAL_PITCHYAW, label: "Orientar gimbal" },
-    {
-      id: MissionCommandID.IMAGE_START_CAPTURE,
-      label: "Iniciar captura de fotos",
-    },
-    {
-      id: MissionCommandID.IMAGE_STOP_CAPTURE,
-      label: "Detener captura de fotos",
-    },
-    { id: MissionCommandID.VIDEO_START_CAPTURE, label: "Iniciar grabación" },
-    { id: MissionCommandID.VIDEO_STOP_CAPTURE, label: "Detener grabación" },
-  ] as const;
+  readonly availableCommands = MISSION_EDITOR_COMMANDS;
 
-  showTemplateDialog = signal<boolean>(false);
-  showImportDialog = signal<boolean>(false);
+  readonly showTemplateDialog = signal(false);
+  readonly showImportDialog = signal(false);
 
   readonly selectedTemplate = computed(() => this.editorState.params()?.type);
 
@@ -157,6 +143,8 @@ export class MissionEditor implements OnDestroy {
   readonly surveyParams = signal<RectangularSurveyParams | undefined>(
     undefined,
   );
+
+  readonly commandLabel = missionCommandLabel;
 
   protected readonly DialogSize = DialogSize;
   protected readonly MissionCommandID = MissionCommandID;
@@ -175,6 +163,16 @@ export class MissionEditor implements OnDestroy {
   private readonly itemForm = viewChild(MapCommandForm);
   private readonly surveyForm = viewChild(RectangularMissionForm);
 
+  private readonly missionCommands = computed(
+    () =>
+      new Map(
+        this.missionItems().map((item) => [
+          item,
+          this.missionService.buildMissionItem(item),
+        ]),
+      ),
+  );
+
   private readonly initialSurveyParams = computed(
     () => {
       const params = this.editorState.params();
@@ -192,21 +190,7 @@ export class MissionEditor implements OnDestroy {
           }
         : undefined;
     },
-    {
-      equal: (previous, next) =>
-        previous === next ||
-        (!!previous &&
-          !!next &&
-          (Object.keys(previous) as (keyof RectangularSurveyParams)[]).every(
-            (key) =>
-              key === "takeoffPosition"
-                ? Coordinates.equalCoordinates(
-                    previous.takeoffPosition,
-                    next.takeoffPosition,
-                  )
-                : previous[key] === next[key],
-          )),
-    },
+    { equal: haveSameSurveyParams },
   );
 
   private readonly currentMissionName = computed(
@@ -268,45 +252,35 @@ export class MissionEditor implements OnDestroy {
 
   updateSurveyParams(params: RectangularSurveyParams | undefined): void {
     this.surveyParams.set(params);
-    const applied = params && this.editorState.updateRectangularParams(params);
+    if (!params) {
+      this.settingsError.set(undefined);
+      return;
+    }
+
     this.settingsError.set(
-      params && !applied
-        ? "No se puede generar la misión con estos ajustes."
-        : undefined,
+      this.editorState.updateRectangularParams(params)
+        ? undefined
+        : "No se puede generar la misión con estos ajustes.",
     );
   }
 
   validateMission(): void {
-    const itemForm = this.itemForm();
-    if (itemForm?.form.invalid || this.itemFormError()) {
-      itemForm?.form.markAllAsTouched();
+    if (!this.validateItemForm()) return;
+    if (!this.validateMissionSettings()) return;
+
+    if (this.editorState.isCurrentMissionValid()) {
       this.toast.show(
-        "Hay parámetros pendientes de corregir en el item.",
+        "La misión es válida.",
         MISSION_VALIDATION_TOAST_DURATION_MS,
-        "warning",
+        "success",
       );
       return;
     }
-    if (
-      this.missionName.invalid ||
-      this.surveyForm()?.form.invalid ||
-      this.settingsError() ||
-      (this.selectedTemplate() === "rectangular" && !this.surveyParams())
-    ) {
-      this.missionName.markAsTouched();
-      this.surveyForm()?.form.markAllAsTouched();
-      this.toast.show(
-        "Hay parámetros pendientes de corregir en los ajustes de misión.",
-        MISSION_VALIDATION_TOAST_DURATION_MS,
-        "warning",
-      );
-      return;
-    }
-    const valid = this.editorState.isCurrentMissionValid();
+
     this.toast.show(
-      valid ? "La misión es válida." : "La misión no es válida.",
+      "La misión no es válida.",
       MISSION_VALIDATION_TOAST_DURATION_MS,
-      valid ? "success" : "error",
+      "error",
     );
   }
 
@@ -428,13 +402,6 @@ export class MissionEditor implements OnDestroy {
     this.editorState.selectItem(undefined);
   }
 
-  commandLabel(commandID: MissionCommandID): string {
-    return (
-      this.availableCommands.find((command) => command.id === commandID)
-        ?.label ?? "Elemento de misión"
-    );
-  }
-
   openImportDialog(): void {
     this.showImportDialog.set(true);
   }
@@ -471,5 +438,38 @@ export class MissionEditor implements OnDestroy {
       },
       { injector: this.injector },
     );
+  }
+
+  private validateItemForm(): boolean {
+    const itemForm = this.itemForm();
+    if (!itemForm?.form.invalid && !this.itemFormError()) return true;
+
+    itemForm?.form.markAllAsTouched();
+    this.toast.show(
+      "Hay parámetros pendientes de corregir en el item.",
+      MISSION_VALIDATION_TOAST_DURATION_MS,
+      "warning",
+    );
+    return false;
+  }
+
+  private validateMissionSettings(): boolean {
+    const surveyForm = this.surveyForm();
+    const needsSurveyParams = this.selectedTemplate() === "rectangular";
+    const hasInvalidSettings =
+      this.missionName.invalid ||
+      !!surveyForm?.form.invalid ||
+      !!this.settingsError() ||
+      (needsSurveyParams && !this.surveyParams());
+    if (!hasInvalidSettings) return true;
+
+    this.missionName.markAsTouched();
+    surveyForm?.form.markAllAsTouched();
+    this.toast.show(
+      "Hay parámetros pendientes de corregir en los ajustes de misión.",
+      MISSION_VALIDATION_TOAST_DURATION_MS,
+      "warning",
+    );
+    return false;
   }
 }

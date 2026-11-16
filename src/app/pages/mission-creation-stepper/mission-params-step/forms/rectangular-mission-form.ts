@@ -1,4 +1,4 @@
-import { Component, input, output, OnChanges } from "@angular/core";
+import { input, output, Component, OnChanges } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   FormControl,
@@ -31,6 +31,21 @@ interface RectangularMissionField {
   takeoffOnly?: boolean;
 }
 
+type SurveyNumberValues = {
+  width: number | undefined;
+  length: number | undefined;
+  latitude: number | undefined;
+  longitude: number | undefined;
+  orientation: number | undefined;
+  altitude: number | undefined;
+  spacing: number | undefined;
+  speed: number | undefined;
+};
+
+type FiniteSurveyNumberValues = {
+  [Key in keyof SurveyNumberValues]: number;
+};
+
 function numberControl(
   min: number,
   max: number,
@@ -47,6 +62,21 @@ function numberControl(
 
 function isFiniteNumber(value: unknown): value is number {
   return typeof value === "number" && Number.isFinite(value);
+}
+
+function hasFiniteSurveyValues(
+  values: SurveyNumberValues,
+): values is FiniteSurveyNumberValues {
+  return [
+    values.width,
+    values.length,
+    values.latitude,
+    values.longitude,
+    values.orientation,
+    values.altitude,
+    values.spacing,
+    values.speed,
+  ].every(isFiniteNumber);
 }
 
 @Component({
@@ -192,6 +222,9 @@ export class RectangularMissionForm implements OnChanges {
   private readValidParams(): RectangularSurveyParams | undefined {
     if (!this.form.valid) return undefined;
 
+    const values = this.form.getRawValue();
+    if (!hasFiniteSurveyValues(values)) return undefined;
+
     const {
       width,
       length,
@@ -204,30 +237,9 @@ export class RectangularMissionForm implements OnChanges {
       takeoffAtCenter,
       takeoffLatitude,
       takeoffLongitude,
-    } = this.form.getRawValue();
-    if (
-      !isFiniteNumber(width) ||
-      !isFiniteNumber(length) ||
-      !isFiniteNumber(latitude) ||
-      !isFiniteNumber(longitude) ||
-      !isFiniteNumber(orientation) ||
-      !isFiniteNumber(altitude) ||
-      !isFiniteNumber(spacing) ||
-      !isFiniteNumber(speed)
-    )
-      return undefined;
+    } = values;
 
-    let takeoffPosition: RectangularSurveyParams["takeoffPosition"];
-    if (!takeoffAtCenter) {
-      if (!isFiniteNumber(takeoffLatitude) || !isFiniteNumber(takeoffLongitude))
-        return undefined;
-      takeoffPosition = {
-        latitude: takeoffLatitude,
-        longitude: takeoffLongitude,
-      };
-    }
-
-    return {
+    const surveyParams = {
       width,
       length,
       latitude,
@@ -236,7 +248,17 @@ export class RectangularMissionForm implements OnChanges {
       altitude,
       spacing,
       speed,
-      takeoffPosition,
+    };
+    if (takeoffAtCenter) return surveyParams;
+    if (!isFiniteNumber(takeoffLatitude) || !isFiniteNumber(takeoffLongitude))
+      return undefined;
+
+    return {
+      ...surveyParams,
+      takeoffPosition: {
+        latitude: takeoffLatitude,
+        longitude: takeoffLongitude,
+      },
     };
   }
 

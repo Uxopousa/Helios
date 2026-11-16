@@ -1,24 +1,24 @@
 import {
+  input,
+  output,
   AfterViewInit,
   Component,
   ElementRef,
-  OnDestroy,
   OnChanges,
-  input,
-  output,
+  OnDestroy,
   SimpleChanges,
   ViewChild,
 } from "@angular/core";
 import {
-  Map as MapLibreMap,
-  LngLatBounds,
-  NavigationControl,
   AttributionControl,
-  Marker,
-  type MapMouseEvent,
-  type StyleSpecification,
   type GeoJSONSource,
   type GeoJSONSourceSpecification,
+  LngLatBounds,
+  Map as MapLibreMap,
+  type MapMouseEvent,
+  Marker,
+  NavigationControl,
+  type StyleSpecification,
 } from "maplibre-gl";
 
 import { Coordinate, Coordinates } from "../../services/coordinates";
@@ -75,11 +75,9 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   readonly positionSelected = output<Coordinate>();
   readonly allowItemDragging = input(false);
   readonly itemMoved = output<MissionItemPosition>();
-
   readonly path = input<readonly Coordinate[]>([]);
-
   readonly area = input<readonly Coordinate[]>([]);
-  isEditable = input<boolean>(false);
+  readonly isEditable = input<boolean>(false);
 
   private map?: MapLibreMap;
   private preserveViewportOnUpdate = false;
@@ -238,8 +236,9 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     const map = this.map;
     if (!map) return;
 
-    const groups = MissionMap.groupItemsByPosition(this.items());
-    for (const group of groups.values()) {
+    for (const group of MissionMap.groupItemsByPosition(
+      this.items(),
+    ).values()) {
       this.renderMarkerGroup(map, group);
     }
     this.updateMarkerSelection();

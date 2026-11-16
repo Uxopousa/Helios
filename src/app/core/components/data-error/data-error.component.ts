@@ -1,4 +1,4 @@
-import { Component, input } from "@angular/core";
+import { input, Component } from "@angular/core";
 
 @Component({
   selector: "helios-data-error",

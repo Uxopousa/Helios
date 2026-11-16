@@ -1,4 +1,4 @@
-import { Injectable, signal } from "@angular/core";
+import { signal, Injectable } from "@angular/core";
 
 export type ToastVariant = "default" | "success" | "error" | "warning";
 

@@ -1,4 +1,4 @@
-import { Component, output, input } from "@angular/core";
+import { input, output, Component } from "@angular/core";
 
 import { MissionTemplate } from "../../../services/mission-service/mission-models";
 

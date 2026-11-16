@@ -1,0 +1,30 @@
+<app-floating-panel
+  id="mission-elements-panel"
+  class="mission-editor-elements"
+  [draggable]="true"
+  [minimizable]="true"
+  [(minimized)]="minimized"
+  [minimizeTarget]="minimizeTarget()"
+  cdkDragBoundary=".mission-editor-layout"
+  aria-label="Añadir elementos"
+>
+  <div
+    class="app-scroll flex flex-col gap-1 p-1"
+    role="group"
+    aria-label="Tipos de elemento"
+  >
+    @for (command of commands; track command.id) {
+      <button
+        type="button"
+        class="app-btn shrink-0 disabled:opacity-40 disabled:saturate-0"
+        [class.app-btn-secondary]="selectedCommand() !== command.id"
+        [attr.aria-pressed]="selectedCommand() === command.id"
+        [disabled]="isDisabled(command.id)"
+        [title]="commandTitle(command.id, command.label)"
+        (click)="selectCommand(command.id)"
+      >
+        {{ command.label }}
+      </button>
+    }
+  </div>
+</app-floating-panel>

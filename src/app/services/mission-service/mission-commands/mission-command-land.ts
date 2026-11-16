@@ -4,20 +4,20 @@ import {
   isNonNegative,
 } from "../../../core/validation/code-validation";
 import {
-  MissionItemForm,
   MissionCommandID,
   PositionCommandParam,
   PrecisionLandMode,
 } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
+import { MissionItemForm } from "./mission-command-form.models";
 
 export class MissionCommandLand extends MissionCommand {
   override readonly commandID = MissionCommandID.LAND;
 
   constructor() {
     super();
-    this.params["4"] = NaN;
+    this.params[4] = NaN;
   }
 
   override getIcon(): string {
@@ -31,14 +31,14 @@ export class MissionCommandLand extends MissionCommand {
   override getFormValues(): MissionItemForm {
     return {
       fields: [
-        this.formField("1", "Altitud de aborto", {
+        this.formField(1, "Altitud de aborto", {
           unit: "m",
           min: 0,
           specialOptions: [{ value: 0, label: "Usar altitud predeterminada" }],
           customLabel: "Definir altitud",
           step: "any",
         }),
-        this.formField("2", "Aterrizaje de precisión", {
+        this.formField(2, "Aterrizaje de precisión", {
           control: "select",
           options: [
             { value: PrecisionLandMode.DISABLED, label: "Deshabilitado" },
@@ -57,18 +57,16 @@ export class MissionCommandLand extends MissionCommand {
 
   override validateCurrentParams(): boolean {
     if (!this.hasNumericParams()) return false;
+    if (!this.hasExplicitPosition()) return false;
 
-    const { "1": abortAltitude, "2": landMode, "4": yaw } = this.params;
+    const { 1: abortAltitude, 2: landMode, 4: yaw } = this.params;
     const hasValidLandMode = isIntegerInRange(
       landMode,
       PrecisionLandMode.DISABLED,
       PrecisionLandMode.REQUIRED,
     );
     return (
-      this.hasExplicitPosition() &&
-      isNonNegative(abortAltitude) &&
-      hasValidLandMode &&
-      isFiniteOrUnset(yaw)
+      isNonNegative(abortAltitude) && hasValidLandMode && isFiniteOrUnset(yaw)
     );
   }
 }

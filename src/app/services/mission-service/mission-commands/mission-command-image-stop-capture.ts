@@ -1,10 +1,7 @@
-import {
-  MissionItemForm,
-  MissionCommandID,
-  ImageCaptureCommandParam,
-} from "../mission-models";
+import { ImageCaptureCommandParam, MissionCommandID } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
+import { MissionItemForm } from "./mission-command-form.models";
 
 export class MissionCommandImageStopCapture extends MissionCommand {
   override readonly commandID = MissionCommandID.IMAGE_STOP_CAPTURE;
@@ -19,24 +16,13 @@ export class MissionCommandImageStopCapture extends MissionCommand {
 
   override getFormValues(): MissionItemForm {
     return {
-      fields: [
-        this.formField(ImageCaptureCommandParam.CAMERA_ID, "ID de cámara", {
-          min: 1,
-          max: 255,
-          integer: true,
-          step: 1,
-          specialOptions: [{ value: 0, label: "Todas las cámaras" }],
-          customLabel: "Especificar ID",
-        }),
-      ],
+      fields: [this.cameraIdField(ImageCaptureCommandParam.CAMERA_ID)],
     };
   }
 
   override validateCurrentParams(): boolean {
     if (!this.hasNumericParams()) return false;
 
-    return MissionCommand.isValidMavlinkID(
-      this.params[ImageCaptureCommandParam.CAMERA_ID],
-    );
+    return this.hasValidMavlinkID(ImageCaptureCommandParam.CAMERA_ID);
   }
 }

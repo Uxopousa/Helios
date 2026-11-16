@@ -1,4 +1,4 @@
-import { Component, inject } from "@angular/core";
+import { inject, Component } from "@angular/core";
 import { Router } from "@angular/router";
 
 import { MISSION_SEED } from "../../../seed/missions.seed";

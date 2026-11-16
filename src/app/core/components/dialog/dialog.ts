@@ -1,5 +1,5 @@
 import { NgClass } from "@angular/common";
-import { Component, input, output } from "@angular/core";
+import { input, output, Component } from "@angular/core";
 
 export const DialogSize = {
   DEFAULT: "default",

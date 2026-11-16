@@ -1,4 +1,4 @@
-import { Component, signal, output, computed, inject } from "@angular/core";
+import { computed, inject, output, signal, Component } from "@angular/core";
 
 import { Step } from "../../core/components/stepper/step";
 import { Stepper } from "../../core/components/stepper/stepper";
@@ -16,8 +16,8 @@ import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/m
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
 
 import {
-  MissionButtonId,
   MISSION_BUTTON_LABELS,
+  MissionButtonId,
   MissionStep,
 } from "./mission-creation-stepper.models";
 
@@ -32,15 +32,15 @@ export class MissionCreationStepper {
   readonly editRequested = output<void>();
 
   readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
-  missionService = inject(MissionService);
-  mapService = inject(MapService);
+  readonly missionService = inject(MissionService);
+  readonly mapService = inject(MapService);
   readonly steps: readonly Step<MissionStep>[] = [
     { number: MissionStep.TYPE, title: "Elegir misión" },
     { number: MissionStep.PARAMS, title: "Configurar" },
     { number: MissionStep.VALIDATION, title: "Previsualizar" },
   ];
 
-  selectedTemplate = signal<MissionTemplate | undefined>(undefined);
+  readonly selectedTemplate = signal<MissionTemplate | undefined>(undefined);
   readonly missionParams = signal<MissionParams | undefined>(undefined);
 
   readonly buttons = computed<StepperButton<MissionButtonId>[]>(() => {
@@ -81,29 +81,11 @@ export class MissionCreationStepper {
     this.creationError.set(undefined);
     if (this.currentStep() === MissionStep.PARAMS && !this.prepareMission())
       return;
-    const currentIndex = this.steps.findIndex(
-      (step) => step.number === this.currentStep(),
-    );
-
-    const nextStep = this.steps[currentIndex + 1];
-
-    if (!nextStep) return;
-
-    this.currentStep.set(nextStep.number);
-    this.stepChanged.emit(nextStep.number);
+    this.moveStep(1);
   }
 
   protected goPrevious(): void {
-    const currentIndex = this.steps.findIndex(
-      (step) => step.number === this.currentStep(),
-    );
-
-    const previousStep = this.steps[currentIndex - 1];
-
-    if (!previousStep) return;
-
-    this.currentStep.set(previousStep.number);
-    this.stepChanged.emit(previousStep.number);
+    this.moveStep(-1);
   }
 
   protected cancel(): void {
@@ -159,6 +141,15 @@ export class MissionCreationStepper {
     this.missionParams.set(params);
   }
 
+  private moveStep(offset: -1 | 1): void {
+    const targetNumber = this.currentStep() + offset;
+    const targetStep = this.steps.find((step) => step.number === targetNumber);
+    if (!targetStep) return;
+
+    this.currentStep.set(targetStep.number);
+    this.stepChanged.emit(targetStep.number);
+  }
+
   private prepareMission(): boolean {
     const params = this.missionParams();
     if (!params) return false;
@@ -170,17 +161,15 @@ export class MissionCreationStepper {
     }
     if (params.type !== "rectangular") return true;
 
-    try {
-      const mission = this.missionService.createRectangularMission(params);
-      this.mapService.setMission(mission, params);
-      this.generatedMission.set(mission);
-      return true;
-    } catch (error) {
-      this.creationError.set(
-        error instanceof Error ? error.message : "Failed to create mission.",
-      );
+    const mission = this.missionService.createRectangularMission(params);
+    if (!mission) {
+      this.creationError.set("Los parámetros no generan una misión válida.");
       return false;
     }
+
+    this.mapService.setMission(mission, params);
+    this.generatedMission.set(mission);
+    return true;
   }
 
   private createMissionButton(
