@@ -11,6 +11,7 @@ import {
   MISSION_COMMAND_PARAM_COUNT,
   MISSION_SEQUENCE_START,
   MissionCommandID,
+  PositionCommandParam,
   MissionCommandParams,
   MissionItem,
   MissionItemForm,
@@ -71,19 +72,22 @@ export abstract class MissionCommand implements IMissionCommand {
 
   protected positionFields(): MissionItemFormField[] {
     return [
-      this.formField("5", "Latitud", {
+      this.formField(PositionCommandParam.LATITUDE, "Latitud", {
         unit: "°",
         min: -90,
         max: 90,
         step: COORDINATE_INPUT_STEP,
       }),
-      this.formField("6", "Longitud", {
+      this.formField(PositionCommandParam.LONGITUDE, "Longitud", {
         unit: "°",
         min: -180,
         max: 180,
         step: COORDINATE_INPUT_STEP,
       }),
-      this.formField("7", "Altitud", { unit: "m", step: "any" }),
+      this.formField(PositionCommandParam.ALTITUDE, "Altitud", {
+        unit: "m",
+        step: "any",
+      }),
     ];
   }
 
@@ -112,7 +116,11 @@ export abstract class MissionCommand implements IMissionCommand {
   protected hasExplicitPosition(): boolean {
     const MAX_ABSOLUTE_LATITUDE_DEGREES = 90;
     const MAX_ABSOLUTE_LONGITUDE_DEGREES = 180;
-    const { "5": latitude, "6": longitude, "7": altitude } = this.params;
+    const {
+      [PositionCommandParam.LATITUDE]: latitude,
+      [PositionCommandParam.LONGITUDE]: longitude,
+      [PositionCommandParam.ALTITUDE]: altitude,
+    } = this.params;
     return (
       inRange(
         latitude,

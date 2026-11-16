@@ -27,6 +27,7 @@ import { MISSION_COMMAND_PLACEMENT } from "../../services/mission-editor-state/m
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
   MissionCommandID,
+  PositionCommandParam,
   MissionItem,
   MissionCommandParams,
   RectangularSurveyParams,
@@ -36,6 +37,7 @@ import { MissionCreationStepper } from "../mission-creation-stepper/mission-crea
 import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
 import { MissionMap } from "../mission-map/mission-map";
+import { MissionItemPosition } from "../mission-map/mission-map.models";
 import { MissionTable } from "../mission-table/mission-table";
 
 import { FloatingPanel } from "./floating-panel/floating-panel";
@@ -333,6 +335,13 @@ export class MissionEditor implements OnDestroy {
 
   addMapItem(position: Coordinate): void {
     if (this.placingMapItem()) this.addSelectedItem(position);
+  }
+
+  moveMapItem(position: MissionItemPosition): void {
+    this.editorState.updateItemParams(position.seq, {
+      [PositionCommandParam.LATITUDE]: position.latitude,
+      [PositionCommandParam.LONGITUDE]: position.longitude,
+    });
   }
 
   toggleElements(): void {

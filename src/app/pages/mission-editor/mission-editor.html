@@ -41,12 +41,7 @@
             [selectedItemSeq]="editorState.selectedItem()?.seq"
             (itemSelected)="mapItemClicked($event)"
             [allowItemDragging]="!deletingItems() && !placingMapItem()"
-            (itemMoved)="
-              editorState.updateItemParams($event.seq, {
-                '5': $event.latitude,
-                '6': $event.longitude,
-              })
-            "
+            (itemMoved)="moveMapItem($event)"
           ></app-mission-map>
           <app-mission-map-toolbar
             #mapToolbar

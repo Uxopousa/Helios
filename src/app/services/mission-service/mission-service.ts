@@ -30,6 +30,7 @@ import {
   Mission,
   MissionCommandID,
   PositionCommandParam,
+  ChangeSpeedCommandParam,
   MissionCommandParams,
   MissionItem,
   RectangularMissionParams,
@@ -242,15 +243,15 @@ export class MissionService {
       [PositionCommandParam.ALTITUDE]: params.altitude,
     });
     addItem(MissionCommandID.CHANGE_SPEED, {
-      "1": SpeedType.GROUNDSPEED,
-      "2": params.speed,
-      "3": KEEP_CURRENT_THROTTLE,
+      [ChangeSpeedCommandParam.TYPE]: SpeedType.GROUNDSPEED,
+      [ChangeSpeedCommandParam.SPEED]: params.speed,
+      [ChangeSpeedCommandParam.THROTTLE]: KEEP_CURRENT_THROTTLE,
     });
     for (const coordinate of coordinates) {
       addItem(MissionCommandID.WAYPOINT, {
-        "5": coordinate.latitude,
-        "6": coordinate.longitude,
-        "7": coordinate.altitude,
+        [PositionCommandParam.LATITUDE]: coordinate.latitude,
+        [PositionCommandParam.LONGITUDE]: coordinate.longitude,
+        [PositionCommandParam.ALTITUDE]: coordinate.altitude,
       });
     }
     addItem(MissionCommandID.RTL);

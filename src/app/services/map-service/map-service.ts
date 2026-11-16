@@ -106,7 +106,11 @@ export class MapService {
       const appearance = presentation[item.commandID];
       if (!appearance || !this.missionService.isValidMissionItem(item))
         return [];
-      const { "5": latitude, "6": longitude, "7": altitude } = item.params;
+      const {
+        [MissionModels.PositionCommandParam.LATITUDE]: latitude,
+        [MissionModels.PositionCommandParam.LONGITUDE]: longitude,
+        [MissionModels.PositionCommandParam.ALTITUDE]: altitude,
+      } = item.params;
       return [
         {
           ...appearance,
