@@ -17,7 +17,7 @@ import { MapMissionItem } from "./map-models";
 export class MapService {
   readonly path: Signal<readonly GeoCoordinate[]>;
   readonly area: Signal<readonly GeoCoordinate[]>;
-  readonly items = computed(() => this.itemsState());
+  readonly items: Signal<readonly MapMissionItem[]>;
 
   private readonly itemsState = signal<readonly MapMissionItem[]>([], {
     equal: (first, second) =>
@@ -38,6 +38,7 @@ export class MapService {
   private readonly missionService = inject(MissionService);
 
   constructor() {
+    this.items = this.itemsState.asReadonly();
     this.path = computed(
       () =>
         this.items().map(({ latitude, longitude, altitude }) => ({
