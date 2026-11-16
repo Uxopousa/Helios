@@ -22,6 +22,10 @@ export enum PositionCommandParam {
   ALTITUDE = 7,
 }
 
+export enum YawCommandParam {
+  YAW = 4,
+}
+
 export enum ChangeSpeedCommandParam {
   TYPE = 1,
   SPEED = 2,

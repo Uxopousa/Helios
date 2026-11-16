@@ -7,6 +7,7 @@ import {
   MissionSurveyChanges,
   NavTakeoffFlags,
   PositionCommandParam,
+  YawCommandParam,
 } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
@@ -45,7 +46,7 @@ export class MissionCommandTakeoff extends MissionCommand {
     if (!this.hasNumericParams()) return false;
     if (!this.hasExplicitPosition()) return false;
 
-    const { 1: pitch, 3: flags, 4: yaw } = this.params;
+    const { 1: pitch, 3: flags, [YawCommandParam.YAW]: yaw } = this.params;
     return (
       Number.isFinite(pitch) &&
       hasValidFlags(flags, NavTakeoffFlags.HORIZONTAL_POSITION_NOT_REQUIRED) &&

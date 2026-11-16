@@ -38,6 +38,7 @@ import {
   MissionItemInput,
   MissionSurveyChanges,
   PositionCommandParam,
+  YawCommandParam,
   RectangularMissionParams,
   SpeedType,
 } from "./mission-models";
@@ -299,6 +300,7 @@ export class MissionService {
     const takeoffPosition = params.takeoffPosition ?? params;
     if (
       !addItem(MissionCommandID.TAKEOFF, {
+        [YawCommandParam.YAW]: NaN,
         [PositionCommandParam.LATITUDE]: takeoffPosition.latitude,
         [PositionCommandParam.LONGITUDE]: takeoffPosition.longitude,
         [PositionCommandParam.ALTITUDE]: params.altitude,
@@ -316,6 +318,7 @@ export class MissionService {
     for (const coordinate of coordinates) {
       if (
         !addItem(MissionCommandID.WAYPOINT, {
+          [YawCommandParam.YAW]: NaN,
           [PositionCommandParam.LATITUDE]: coordinate.latitude,
           [PositionCommandParam.LONGITUDE]: coordinate.longitude,
           [PositionCommandParam.ALTITUDE]: coordinate.altitude,

@@ -6,6 +6,7 @@ import {
   MissionCommandID,
   MissionSurveyChanges,
   PositionCommandParam,
+  YawCommandParam,
 } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
@@ -55,7 +56,7 @@ export class MissionCommandWaypoint extends MissionCommand {
       1: holdTime,
       2: acceptanceRadius,
       3: passRadius,
-      4: yaw,
+      [YawCommandParam.YAW]: yaw,
     } = this.params;
     return (
       isNonNegative(holdTime) &&

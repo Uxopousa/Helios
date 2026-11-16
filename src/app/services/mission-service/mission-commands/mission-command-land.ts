@@ -7,6 +7,7 @@ import {
   MissionCommandID,
   PositionCommandParam,
   PrecisionLandMode,
+  YawCommandParam,
 } from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
@@ -17,7 +18,7 @@ export class MissionCommandLand extends MissionCommand {
 
   constructor() {
     super();
-    this.params[4] = NaN;
+    this.params[YawCommandParam.YAW] = NaN;
   }
 
   override getIcon(): string {
@@ -59,7 +60,11 @@ export class MissionCommandLand extends MissionCommand {
     if (!this.hasNumericParams()) return false;
     if (!this.hasExplicitPosition()) return false;
 
-    const { 1: abortAltitude, 2: landMode, 4: yaw } = this.params;
+    const {
+      1: abortAltitude,
+      2: landMode,
+      [YawCommandParam.YAW]: yaw,
+    } = this.params;
     const hasValidLandMode = isIntegerInRange(
       landMode,
       PrecisionLandMode.DISABLED,

@@ -18,6 +18,7 @@ import {
   MissionItem,
   MissionSurveyChanges,
   PositionCommandParam,
+  YawCommandParam,
 } from "../mission-models";
 
 import {
@@ -149,7 +150,7 @@ export abstract class MissionCommand implements IMissionCommand {
   }
 
   protected yawField(): MissionItemFormField {
-    return this.formField(4, "Orientación", {
+    return this.formField(YawCommandParam.YAW, "Orientación", {
       unit: "°",
       step: "any",
       allowUnset: true,
