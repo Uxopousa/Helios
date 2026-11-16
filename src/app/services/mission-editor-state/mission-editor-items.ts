@@ -20,7 +20,9 @@ export function canEditItem(
 ): boolean {
   if (!Number.isInteger(seq) || seq <= 0 || seq >= items.length - 1)
     return false;
+
   const item = items[seq];
+
   if (!item || item.seq !== seq) return false;
   return MISSION_COMMAND_PLACEMENT[item.commandID] !== "fixed";
 }
@@ -33,22 +35,38 @@ export function sequenceAfterRemoval(
   return seq > removedSeq ? seq - 1 : seq;
 }
 
-export function sequenceAfterMove(
+type DragPositions = {
+  seqs: readonly number[];
+  from: number;
+  to: number;
+};
+
+export function calculateSelectedPointAfterDrag({
+  seq,
+  from,
+  to,
+}: {
+  seq: number | undefined;
+  from: number;
+  to: number;
+}): number | undefined {
+  if (seq === undefined) return undefined;
+  return calculatePositionAfterDrag(seq, from, to);
+}
+
+export function calculateNewCommandPositionAfterDrag({
+  seqs,
+  from,
+  to,
+}: DragPositions): number[] {
+  return seqs.map((seq) => calculatePositionAfterDrag(seq, from, to));
+}
+
+function calculatePositionAfterDrag(
   seq: number,
   from: number,
   to: number,
-): number;
-export function sequenceAfterMove(
-  seq: number | undefined,
-  from: number,
-  to: number,
-): number | undefined;
-export function sequenceAfterMove(
-  seq: number | undefined,
-  from: number,
-  to: number,
-): number | undefined {
-  if (seq === undefined) return undefined;
+): number {
   if (seq === from) return to;
   if (from < to && seq > from && seq <= to) return seq - 1;
   if (to < from && seq >= to && seq < from) return seq + 1;

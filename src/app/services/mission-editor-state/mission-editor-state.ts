@@ -25,11 +25,12 @@ import {
   canPlaceItem,
   insertionSequence,
   resequenceItems,
-  sequenceAfterMove,
+  calculateSelectedPointAfterDrag,
   sequenceAfterRemoval,
   supportsSpeedType,
   updateTakeoffPosition,
   updateWaypointSurveyArea,
+  calculateNewCommandPositionAfterDrag,
 } from "./mission-editor-items";
 import { EditingSession } from "./mission-editor-state.models";
 import {
@@ -241,10 +242,16 @@ export class MissionEditorState {
         ...session.mission,
         items: resequenceItems(items),
       },
-      selectedItemSeq: sequenceAfterMove(session.selectedItemSeq, from, to),
-      manualItemSeqs: session.manualItemSeqs.map((seq) =>
-        sequenceAfterMove(seq, from, to),
-      ),
+      manualItemSeqs: calculateNewCommandPositionAfterDrag({
+        seqs: session.manualItemSeqs,
+        from,
+        to,
+      }),
+      selectedItemSeq: calculateSelectedPointAfterDrag({
+        seq: session.selectedItemSeq,
+        from,
+        to,
+      }),
     });
   }
 
