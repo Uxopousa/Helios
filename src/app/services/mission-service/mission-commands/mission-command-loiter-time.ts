@@ -12,6 +12,14 @@ export class MissionCommandLoiterTime extends MissionCommand {
     this.params["4"] = NaN;
   }
 
+  override getIcon(): string {
+    return "location_on";
+  }
+
+  override getDescription(): string {
+    return `Espera: ${this.params["1"]} s`;
+  }
+
   override getFormValues(): MissionItemForm {
     return {
       fields: [

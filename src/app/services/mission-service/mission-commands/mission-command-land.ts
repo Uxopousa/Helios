@@ -6,6 +6,7 @@ import {
 import {
   MissionItemForm,
   MissionCommandID,
+  PositionCommandParam,
   PrecisionLandMode,
 } from "../mission-models";
 
@@ -17,6 +18,14 @@ export class MissionCommandLand extends MissionCommand {
   constructor() {
     super();
     this.params["4"] = NaN;
+  }
+
+  override getIcon(): string {
+    return "location_on";
+  }
+
+  override getDescription(): string {
+    return `Altitud: ${this.params[PositionCommandParam.ALTITUDE]} m`;
   }
 
   override getFormValues(): MissionItemForm {

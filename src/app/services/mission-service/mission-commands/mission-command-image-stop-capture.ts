@@ -5,6 +5,14 @@ import { MissionCommand } from "./mission-command";
 export class MissionCommandImageStopCapture extends MissionCommand {
   override readonly commandID = MissionCommandID.IMAGE_STOP_CAPTURE;
 
+  override getIcon(): string {
+    return "info";
+  }
+
+  override getDescription(): string {
+    return "Acción de misión";
+  }
+
   override getFormValues(): MissionItemForm {
     return {
       fields: [

@@ -36,6 +36,14 @@ export class MissionCommandImageStartCapture extends MissionCommand {
       : sequenceNumber === PHOTO_CAPTURE_UNUSED_SEQUENCE;
   }
 
+  override getIcon(): string {
+    return "info";
+  }
+
+  override getDescription(): string {
+    return "Acción de misión";
+  }
+
   override getFormValues(): MissionItemForm {
     return {
       fields: [

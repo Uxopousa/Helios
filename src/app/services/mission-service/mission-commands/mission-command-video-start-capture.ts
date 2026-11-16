@@ -9,6 +9,14 @@ import { MissionCommand } from "./mission-command";
 export class MissionCommandVideoStartCapture extends MissionCommand {
   override readonly commandID = MissionCommandID.VIDEO_START_CAPTURE;
 
+  override getIcon(): string {
+    return "info";
+  }
+
+  override getDescription(): string {
+    return "Acción de misión";
+  }
+
   override getFormValues(): MissionItemForm {
     return {
       fields: [

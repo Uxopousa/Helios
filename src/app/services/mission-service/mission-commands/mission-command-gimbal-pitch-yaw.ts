@@ -38,6 +38,14 @@ export class MissionCommandGimbalPitchYaw extends MissionCommand {
     );
   }
 
+  override getIcon(): string {
+    return "info";
+  }
+
+  override getDescription(): string {
+    return "Acción de misión";
+  }
+
   override getFormValues(): MissionItemForm {
     const referenceOptions = [
       { value: GimbalManagerFlags.YAW_IN_VEHICLE_FRAME, label: "Vehículo" },

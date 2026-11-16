@@ -2,12 +2,24 @@ import {
   isFiniteOrUnset,
   isNonNegative,
 } from "../../../core/validation/code-validation";
-import { MissionCommandID, MissionItemForm } from "../mission-models";
+import {
+  MissionCommandID,
+  MissionItemForm,
+  PositionCommandParam,
+} from "../mission-models";
 
 import { MissionCommand } from "./mission-command";
 
 export class MissionCommandWaypoint extends MissionCommand {
   override readonly commandID = MissionCommandID.WAYPOINT;
+
+  override getIcon(): string {
+    return "location_on";
+  }
+
+  override getDescription(): string {
+    return `Altitud: ${this.params[PositionCommandParam.ALTITUDE]} m`;
+  }
 
   override getFormValues(): MissionItemForm {
     return {

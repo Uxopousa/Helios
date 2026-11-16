@@ -26,8 +26,6 @@ import { MISSION_COMMAND_PLACEMENT } from "../../services/mission-editor-state/m
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
   MissionCommandID,
-  ChangeSpeedCommandParam,
-  SPEED_CHANGE_VALUE,
   MissionItem,
   MissionCommandParams,
   RectangularSurveyParams,
@@ -82,6 +80,17 @@ export class MissionEditor implements OnDestroy {
   readonly mapService = inject(MapService);
   readonly missionItems = computed(
     () => this.editorState.mission()?.items ?? [],
+  );
+  readonly missionItemViews = computed(() =>
+    this.missionItems().map((item) => {
+      const command = this.missionService.buildMissionItem(item);
+      return {
+        item,
+        label: this.commandLabel(item.commandID),
+        icon: command?.getIcon() ?? "info",
+        description: command?.getDescription() ?? "Acción de misión",
+      };
+    }),
   );
   readonly selectedItemForm = computed(() => {
     const item = this.editorState.selectedItem();
@@ -415,48 +424,6 @@ export class MissionEditor implements OnDestroy {
       this.availableCommands.find((command) => command.id === commandID)
         ?.label ?? "Elemento de misión"
     );
-  }
-
-  commandIcon(commandID: MissionCommandID): string {
-    switch (commandID) {
-      case this.MissionCommandID.TAKEOFF:
-        return "flight_takeoff";
-      case this.MissionCommandID.WAYPOINT:
-      case this.MissionCommandID.LOITER_TIME:
-      case this.MissionCommandID.LAND:
-        return "location_on";
-      case this.MissionCommandID.RTL:
-        return "undo";
-      default:
-        return "info";
-    }
-  }
-
-  itemDescription(item: MissionItem): string {
-    switch (item.commandID) {
-      case this.MissionCommandID.TAKEOFF:
-      case this.MissionCommandID.WAYPOINT:
-      case this.MissionCommandID.LAND:
-        return `Altitud: ${item.params["7"]} m`;
-      case this.MissionCommandID.LOITER_TIME:
-        return `Espera: ${item.params["1"]} s`;
-      case this.MissionCommandID.CHANGE_SPEED:
-        if (
-          item.params[ChangeSpeedCommandParam.SPEED] ===
-          SPEED_CHANGE_VALUE.KEEP_CURRENT
-        )
-          return "Mantener velocidad actual";
-        if (
-          item.params[ChangeSpeedCommandParam.SPEED] ===
-          SPEED_CHANGE_VALUE.VEHICLE_DEFAULT
-        )
-          return "Velocidad predeterminada";
-        return `Velocidad: ${item.params[ChangeSpeedCommandParam.SPEED]} m/s`;
-      case this.MissionCommandID.RTL:
-        return "Regreso al punto de inicio";
-      default:
-        return "Acción de misión";
-    }
   }
 
   openImportDialog(): void {

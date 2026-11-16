@@ -32,6 +32,8 @@ export interface IMissionCommand extends MissionItem {
   buildFromParams(params: MissionCommandParams): this;
   validateCurrentParams(): boolean;
   getFormValues(): MissionItemForm;
+  getIcon(): string;
+  getDescription(): string;
 }
 
 export abstract class MissionCommand implements IMissionCommand {
@@ -126,6 +128,8 @@ export abstract class MissionCommand implements IMissionCommand {
     );
   }
 
+  abstract getIcon(): string;
+  abstract getDescription(): string;
   abstract getFormValues(): MissionItemForm;
   abstract validateCurrentParams(): boolean;
 }

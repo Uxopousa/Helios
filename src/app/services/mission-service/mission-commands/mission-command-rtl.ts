@@ -5,7 +5,14 @@ import { MissionCommand } from "./mission-command";
 export class MissionCommandRtl extends MissionCommand {
   override readonly commandID = MissionCommandID.RTL;
 
-  // eslint-disable-next-line class-methods-use-this
+  override getIcon(): string {
+    return "undo";
+  }
+
+  override getDescription(): string {
+    return "Regreso al punto de inicio";
+  }
+
   override getFormValues(): MissionItemForm {
     return {
       description:

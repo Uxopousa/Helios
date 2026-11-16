@@ -179,23 +179,25 @@
               class="mission-items-list flex flex-col gap-2"
               aria-label="Items"
             >
-              @for (item of missionItems(); track item.seq) {
+              @for (row of missionItemViews(); track row.item.seq) {
                 <li
                   cdkDrag
-                  [cdkDragData]="item"
-                  [attr.data-item-seq]="item.seq"
+                  [cdkDragData]="row.item"
+                  [attr.data-item-seq]="row.item.seq"
                   [cdkDragPreviewClass]="[
                     'shadow-xl',
                     'ring-2',
                     'ring-primary-500',
                   ]"
-                  [cdkDragDisabled]="!editorState.canReorderItem(item.seq)"
+                  [cdkDragDisabled]="!editorState.canReorderItem(row.item.seq)"
                   [class.border-primary-500]="
-                    editorState.selectedItem()?.seq === item.seq
+                    editorState.selectedItem()?.seq === row.item.seq
                   "
-                  [class.ring-1]="editorState.selectedItem()?.seq === item.seq"
+                  [class.ring-1]="
+                    editorState.selectedItem()?.seq === row.item.seq
+                  "
                   [class.ring-primary-500]="
-                    editorState.selectedItem()?.seq === item.seq
+                    editorState.selectedItem()?.seq === row.item.seq
                   "
                   class="mission-item flex flex-col gap-3 rounded-xl border border-slate-200 bg-surface-light p-3 transition-colors dark:border-slate-700 dark:bg-surface-dark"
                 >
@@ -203,80 +205,84 @@
                     <span
                       cdkDragHandle
                       [cdkDragHandleDisabled]="
-                        !editorState.canReorderItem(item.seq)
+                        !editorState.canReorderItem(row.item.seq)
                       "
                       [title]="
-                        editorState.canReorderItem(item.seq)
+                        editorState.canReorderItem(row.item.seq)
                           ? 'Arrastrar para reordenar'
                           : 'Posición fija'
                       "
-                      [class.cursor-grab]="editorState.canReorderItem(item.seq)"
+                      [class.cursor-grab]="
+                        editorState.canReorderItem(row.item.seq)
+                      "
                       [class.active:cursor-grabbing]="
-                        editorState.canReorderItem(item.seq)
+                        editorState.canReorderItem(row.item.seq)
                       "
                       class="shrink-0 touch-none select-none text-sm font-semibold text-primary-900 dark:text-slate-100"
                     >
-                      {{ item.seq + 1 }}
+                      {{ row.item.seq + 1 }}
                     </span>
                     <button
                       type="button"
                       cdkDragHandle
                       [cdkDragHandleDisabled]="
-                        !editorState.canReorderItem(item.seq)
+                        !editorState.canReorderItem(row.item.seq)
                       "
-                      [class.cursor-grab]="editorState.canReorderItem(item.seq)"
+                      [class.cursor-grab]="
+                        editorState.canReorderItem(row.item.seq)
+                      "
                       [class.active:cursor-grabbing]="
-                        editorState.canReorderItem(item.seq)
+                        editorState.canReorderItem(row.item.seq)
                       "
                       class="flex min-w-0 flex-1 touch-none select-none items-center gap-3 rounded-lg text-left focus-visible:outline-2 focus-visible:outline-primary-500"
                       [attr.aria-label]="
                         'Seleccionar item ' +
-                        (item.seq + 1) +
+                        (row.item.seq + 1) +
                         ': ' +
-                        commandLabel(item.commandID)
+                        row.label
                       "
                       [attr.aria-pressed]="
-                        editorState.selectedItem()?.seq === item.seq
+                        editorState.selectedItem()?.seq === row.item.seq
                       "
-                      (click)="itemClicked(item.seq)"
+                      (click)="itemClicked(row.item.seq)"
                     >
                       <span
                         aria-hidden="true"
                         class="material-icon"
                         [class.text-rose-500]="
-                          item.commandID !== MissionCommandID.TAKEOFF
+                          row.item.commandID !== MissionCommandID.TAKEOFF
                         "
                         [class.text-emerald-600]="
-                          item.commandID === MissionCommandID.TAKEOFF
+                          row.item.commandID === MissionCommandID.TAKEOFF
                         "
                         [class.dark:text-emerald-400]="
-                          item.commandID === MissionCommandID.TAKEOFF
+                          row.item.commandID === MissionCommandID.TAKEOFF
                         "
                         [style.--icon-url]="
-                          'url(/assets/icons/material/' +
-                          commandIcon(item.commandID) +
-                          '.svg)'
+                          'url(/assets/icons/material/' + row.icon + '.svg)'
                         "
                       ></span>
                       <div class="min-w-0 flex-1">
                         <p
                           class="truncate text-sm font-medium text-slate-900 dark:text-slate-100"
                         >
-                          {{ commandLabel(item.commandID) }}
+                          {{ row.label }}
                         </p>
                         <p
                           class="mt-1 text-xs text-slate-500 dark:text-slate-400"
                         >
-                          {{ itemDescription(item) }}
+                          {{ row.description }}
                         </p>
                       </div>
                     </button>
                     <button
                       type="button"
                       class="app-icon-button"
-                      [attr.aria-label]="'Acciones del item ' + (item.seq + 1)"
+                      [attr.aria-label]="
+                        'Acciones del item ' + (row.item.seq + 1)
+                      "
                       title="Acciones del item"
-                      (click)="itemActionsRequested.emit(item)"
+                      (click)="itemActionsRequested.emit(row.item)"
                     >
                       <span
                         aria-hidden="true"
@@ -287,23 +293,26 @@
                       ></span>
                     </button>
                   </div>
-                  @if (editorState.selectedItem()?.seq === item.seq && itemFormVisible()) {
+                  @if (
+                    editorState.selectedItem()?.seq === row.item.seq &&
+                    itemFormVisible()
+                  ) {
                     @if (selectedItemForm(); as itemForm) {
                       <app-map-command-form
                         [definition]="itemForm"
                         [error]="itemFormError()"
-                        [idPrefix]="'mission-item-' + item.seq"
-                        (paramsChanged)="
-                          updateItemParams(item.seq, $event)
-                        "
+                        [idPrefix]="'mission-item-' + row.item.seq"
+                        (paramsChanged)="updateItemParams(row.item.seq, $event)"
                       />
                       <div class="flex justify-end">
                         <button
                           type="button"
                           class="app-icon-button"
-                          [disabled]="!editorState.canDeleteItem(item.seq)"
-                          [attr.aria-label]="'Eliminar item ' + (item.seq + 1)"
-                          (click)="requestDeletion(item.seq)"
+                          [disabled]="!editorState.canDeleteItem(row.item.seq)"
+                          [attr.aria-label]="
+                            'Eliminar item ' + (row.item.seq + 1)
+                          "
+                          (click)="requestDeletion(row.item.seq)"
                         >
                           <span
                             aria-hidden="true"

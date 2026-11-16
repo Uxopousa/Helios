@@ -34,6 +34,19 @@ export class MissionCommandChangeSpeed extends MissionCommand {
     );
   }
 
+  override getIcon(): string {
+    return "info";
+  }
+
+  override getDescription(): string {
+    const speed = this.params[ChangeSpeedCommandParam.SPEED];
+    if (speed === SPEED_CHANGE_VALUE.KEEP_CURRENT)
+      return "Mantener velocidad actual";
+    if (speed === SPEED_CHANGE_VALUE.VEHICLE_DEFAULT)
+      return "Velocidad predeterminada";
+    return `Velocidad: ${speed} m/s`;
+  }
+
   override getFormValues(): MissionItemForm {
     return {
       description: "La velocidad se configura respecto al suelo.",

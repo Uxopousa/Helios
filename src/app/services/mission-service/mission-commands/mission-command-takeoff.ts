@@ -5,6 +5,7 @@ import {
 import {
   MissionItemForm,
   MissionCommandID,
+  PositionCommandParam,
   NavTakeoffFlags,
 } from "../mission-models";
 
@@ -12,6 +13,14 @@ import { MissionCommand } from "./mission-command";
 
 export class MissionCommandTakeoff extends MissionCommand {
   override readonly commandID = MissionCommandID.TAKEOFF;
+
+  override getIcon(): string {
+    return "flight_takeoff";
+  }
+
+  override getDescription(): string {
+    return `Altitud: ${this.params[PositionCommandParam.ALTITUDE]} m`;
+  }
 
   override getFormValues(): MissionItemForm {
     return {
