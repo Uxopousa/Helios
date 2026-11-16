@@ -6,36 +6,22 @@ import {
   type Signal,
 } from "@angular/core";
 
+import { Coordinates, GeoCoordinate } from "../coordinates";
 import { rectangularMissionArea } from "../mission-geometry";
 import * as MissionModels from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
 import { MapMissionItem } from "./map-models";
 
-function sameCoordinates(
-  first: readonly MissionModels.GeoCoordinate[],
-  second: readonly MissionModels.GeoCoordinate[],
-): boolean {
-  return (
-    first.length === second.length &&
-    first.every(
-      (point, index) =>
-        point.latitude === second[index].latitude &&
-        point.longitude === second[index].longitude &&
-        point.altitude === second[index].altitude,
-    )
-  );
-}
-
 @Injectable()
 export class MapService {
-  readonly path: Signal<readonly MissionModels.GeoCoordinate[]>;
-  readonly area: Signal<readonly MissionModels.GeoCoordinate[]>;
+  readonly path: Signal<readonly GeoCoordinate[]>;
+  readonly area: Signal<readonly GeoCoordinate[]>;
   readonly items = computed(() => this.itemsState());
 
   private readonly itemsState = signal<readonly MapMissionItem[]>([], {
     equal: (first, second) =>
-      sameCoordinates(first, second) &&
+      Coordinates.equalGeoCoordinateLists(first, second) &&
       first.every(
         (item, index) =>
           item.seq === second[index].seq &&
@@ -45,10 +31,9 @@ export class MapService {
           item.icon === second[index].icon,
       ),
   });
-  private readonly areaState = signal<readonly MissionModels.GeoCoordinate[]>(
-    [],
-    { equal: sameCoordinates },
-  );
+  private readonly areaState = signal<readonly GeoCoordinate[]>([], {
+    equal: Coordinates.equalGeoCoordinateLists,
+  });
 
   private readonly missionService = inject(MissionService);
 
@@ -60,7 +45,7 @@ export class MapService {
           longitude,
           altitude,
         })),
-      { equal: sameCoordinates },
+      { equal: Coordinates.equalGeoCoordinateLists },
     );
     this.area = this.areaState.asReadonly();
   }
@@ -68,7 +53,7 @@ export class MapService {
   setMission(
     mission: MissionModels.Mission,
     params?: MissionModels.MissionParams,
-    area?: readonly MissionModels.GeoCoordinate[],
+    area?: readonly GeoCoordinate[],
   ): void {
     this.itemsState.set(this.toMapItems(mission));
     if (area !== undefined) {

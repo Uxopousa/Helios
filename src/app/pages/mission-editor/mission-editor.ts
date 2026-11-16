@@ -21,6 +21,7 @@ import { Router, RouterLink } from "@angular/router";
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
 import { ToastService } from "../../core/components/toast/toast.service";
 import { hasText } from "../../core/validation/code-validation";
+import { Coordinate, Coordinates } from "../../services/coordinates";
 import { MapService } from "../../services/map-service/map-service";
 import { MISSION_COMMAND_PLACEMENT } from "../../services/mission-editor-state/mission-command-placement";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
@@ -35,7 +36,6 @@ import { MissionCreationStepper } from "../mission-creation-stepper/mission-crea
 import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
 import { MissionMap } from "../mission-map/mission-map";
-import { Coordinate } from "../mission-map/mission-map.models";
 import { MissionTable } from "../mission-table/mission-table";
 
 import { FloatingPanel } from "./floating-panel/floating-panel";
@@ -198,10 +198,10 @@ export class MissionEditor implements OnDestroy {
           (Object.keys(previous) as (keyof RectangularSurveyParams)[]).every(
             (key) =>
               key === "takeoffPosition"
-                ? previous.takeoffPosition?.latitude ===
-                    next.takeoffPosition?.latitude &&
-                  previous.takeoffPosition?.longitude ===
-                    next.takeoffPosition?.longitude
+                ? Coordinates.equalCoordinates(
+                    previous.takeoffPosition,
+                    next.takeoffPosition,
+                  )
                 : previous[key] === next[key],
           )),
     },

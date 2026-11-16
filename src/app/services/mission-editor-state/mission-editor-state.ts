@@ -1,12 +1,12 @@
 import { computed, inject, Injectable, signal } from "@angular/core";
 
 import { hasText } from "../../core/validation/code-validation";
+import { Coordinate, Coordinates, GeoCoordinate } from "../coordinates";
 import {
   rectangularMissionArea,
   distanceBetweenCoordinates,
 } from "../mission-geometry";
 import {
-  GeoCoordinate,
   Mission,
   MissionCommandID,
   PositionCommandParam,
@@ -225,10 +225,10 @@ export class MissionEditorState {
       if (
         Object.entries(changes).every(([key, value]) =>
           key === "takeoffPosition"
-            ? previous.takeoffPosition?.latitude ===
-                params.takeoffPosition?.latitude &&
-              previous.takeoffPosition?.longitude ===
-                params.takeoffPosition?.longitude
+            ? Coordinates.equalCoordinates(
+                previous.takeoffPosition,
+                params.takeoffPosition,
+              )
             : previous[key as keyof RectangularSurveyParams] === value,
         )
       )
@@ -416,14 +416,11 @@ export class MissionEditorState {
     return applied;
   }
 
-  addWaypoint(position: Pick<GeoCoordinate, "latitude" | "longitude">): void {
+  addWaypoint(position: Coordinate): void {
     this.addItem(MissionCommandID.WAYPOINT, position);
   }
 
-  addItem(
-    commandID: MissionCommandID,
-    position?: Pick<GeoCoordinate, "latitude" | "longitude">,
-  ): void {
+  addItem(commandID: MissionCommandID, position?: Coordinate): void {
     const placement = MISSION_COMMAND_PLACEMENT[commandID];
     if (
       !placement ||

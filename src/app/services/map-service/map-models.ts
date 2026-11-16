@@ -1,4 +1,4 @@
-import { GeoCoordinate } from "../mission-service/mission-models";
+import { GeoCoordinate } from "../coordinates";
 
 export interface MapMissionItem extends GeoCoordinate {
   seq: number;

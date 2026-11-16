@@ -20,25 +20,12 @@ import {
   type GeoJSONSourceSpecification,
 } from "maplibre-gl";
 
+import { Coordinate, Coordinates } from "../../services/coordinates";
 import { MapMissionItem } from "../../services/map-service/map-models";
 
-import { Coordinate, MissionItemPosition } from "./mission-map.models";
+import { MissionItemPosition } from "./mission-map.models";
 
 const MAX_MAP_ZOOM = 18;
-
-function sameCoordinates(
-  first: readonly Coordinate[],
-  second: readonly Coordinate[],
-): boolean {
-  return (
-    first.length === second.length &&
-    first.every(
-      (point, index) =>
-        point.latitude === second[index].latitude &&
-        point.longitude === second[index].longitude,
-    )
-  );
-}
 
 type MissionGeoJSON = Extract<
   GeoJSONSourceSpecification["data"],
@@ -158,8 +145,8 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
             | undefined) ?? [])
         : this.area();
       if (
-        !sameCoordinates(previousPath, this.path()) ||
-        !sameCoordinates(previousArea, this.area())
+        !Coordinates.equalCoordinateLists(previousPath, this.path()) ||
+        !Coordinates.equalCoordinateLists(previousArea, this.area())
       ) {
         this.map
           ?.getSource<GeoJSONSource>("mission")

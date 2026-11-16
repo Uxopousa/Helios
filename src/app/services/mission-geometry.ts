@@ -1,5 +1,5 @@
+import { Coordinate, GeoCoordinate } from "./coordinates";
 import type {
-  GeoCoordinate,
   LocalPoint,
   RectangularSurveyParams,
 } from "./mission-service/mission-models";
@@ -77,8 +77,8 @@ export function rectangularMissionArea(
 }
 
 export function distanceBetweenCoordinates(
-  first: Pick<GeoCoordinate, "latitude" | "longitude">,
-  second: Pick<GeoCoordinate, "latitude" | "longitude">,
+  first: Coordinate,
+  second: Coordinate,
 ): number {
   const firstLatitude = first.latitude * DEGREES_TO_RADIANS;
   const secondLatitude = second.latitude * DEGREES_TO_RADIANS;

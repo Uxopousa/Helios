@@ -1,3 +1,5 @@
+import { Coordinate } from "../coordinates";
+
 export const COORDINATE_INPUT_STEP = 0.00001;
 export const MISSION_COMMAND_PARAM_COUNT = 7;
 export const MAVLINK_ID_MIN = 0;
@@ -142,12 +144,6 @@ export interface LocalPoint {
   y: number;
 }
 
-export interface GeoCoordinate {
-  latitude: number;
-  longitude: number;
-  altitude: number;
-}
-
 export type MissionTemplate = "circular" | "rectangular" | "blank";
 
 export interface MissionBaseParams {
@@ -164,7 +160,7 @@ export interface CircularMissionParams extends MissionBaseParams {
 }
 
 export interface RectangularSurveyParams {
-  takeoffPosition?: Pick<GeoCoordinate, "latitude" | "longitude">;
+  takeoffPosition?: Coordinate;
   width: number;
   length: number;
   latitude: number;
