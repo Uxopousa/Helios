@@ -8,6 +8,7 @@ export const DEFAULT_SYSTEM_ID = 1;
 export const DEFAULT_COMPONENT_ID = 1;
 export const MISSION_SEQUENCE_START = 0;
 export const MISSION_SEQUENCE_MAX = 65535;
+export const MISSION_FRAME_MISSION = 2;
 export const MISSION_FRAME_GLOBAL_RELATIVE_ALT = 3;
 
 export const MISSION_COMMAND_PARAM_INDICES = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -19,6 +20,10 @@ export enum PositionCommandParam {
   LATITUDE = 5,
   LONGITUDE = 6,
   ALTITUDE = 7,
+}
+
+export enum YawCommandParam {
+  YAW = 4,
 }
 
 export enum ChangeSpeedCommandParam {

@@ -31,6 +31,10 @@ import {
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import { haveSameSurveyParams } from "../../services/mission-editor-state/mission-editor-survey";
 import {
+  exportPlanFile,
+  exportWaypointsFile,
+} from "../../services/mission-service/mission-export";
+import {
   MissionCommandID,
   MissionCommandParams,
   MissionItem,
@@ -107,6 +111,13 @@ export class MissionEditor implements OnDestroy {
   });
   readonly deletingItems = signal(false);
   readonly pendingDeletion = signal<MissionItem | undefined>(undefined);
+  readonly showExportDialog = signal(false);
+  readonly editorDisabled = computed(
+    () =>
+      !this.editorState.mission() ||
+      !!this.pendingDeletion() ||
+      this.showExportDialog(),
+  );
   readonly settingsError = signal<string | undefined>(undefined);
   readonly configurationMinimized = signal(true);
   readonly itemsMinimized = signal(false);
@@ -396,6 +407,10 @@ export class MissionEditor implements OnDestroy {
   }
 
   escapePressed(): void {
+    if (this.showExportDialog()) {
+      this.showExportDialog.set(false);
+      return;
+    }
     this.elementsMinimized.set(true);
     this.deletingItems.set(false);
     this.pendingDeletion.set(undefined);
@@ -411,6 +426,33 @@ export class MissionEditor implements OnDestroy {
   }
   protected cancelCreation(): void {
     void this.router.navigateByUrl("/mission-list");
+  }
+  protected downloadMission(format: "waypoints" | "plan"): void {
+    const mission = this.editorState.mission();
+    if (!mission) return;
+
+    const content =
+      format === "plan"
+        ? exportPlanFile(mission)
+        : exportWaypointsFile(mission);
+    const type =
+      format === "plan"
+        ? "application/json;charset=utf-8"
+        : "text/plain;charset=utf-8";
+    const blob = new Blob([content], { type });
+    const url = URL.createObjectURL(blob);
+
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `${mission.name}.${format}`;
+    document.body.appendChild(link);
+    try {
+      link.click();
+      this.showExportDialog.set(false);
+    } finally {
+      link.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 0);
+    }
   }
   private addSelectedItem(position?: Coordinate): void {
     const previous = this.editorState.mission();

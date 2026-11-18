@@ -25,4 +25,5 @@ export class MissionMapToolbar {
   readonly configurationButton = viewChild<ElementRef<HTMLButtonElement>>(
     "configurationButton",
   );
+  readonly exportRequested = output<void>();
 }
