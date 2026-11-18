@@ -112,6 +112,12 @@ export class MissionEditor implements OnDestroy {
   readonly deletingItems = signal(false);
   readonly pendingDeletion = signal<MissionItem | undefined>(undefined);
   readonly showExportDialog = signal(false);
+  readonly editorDisabled = computed(
+    () =>
+      !this.editorState.mission() ||
+      !!this.pendingDeletion() ||
+      this.showExportDialog(),
+  );
   readonly settingsError = signal<string | undefined>(undefined);
   readonly configurationMinimized = signal(true);
   readonly itemsMinimized = signal(false);

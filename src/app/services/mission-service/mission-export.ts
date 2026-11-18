@@ -1,5 +1,4 @@
 import {
-  WaypointFileItem,
   PlanSimpleItem,
   PlanFile,
   PLAN_FILE_VERSION,
@@ -15,6 +14,7 @@ import {
   MISSION_FRAME_GLOBAL_RELATIVE_ALT,
   MISSION_FRAME_MISSION,
   MISSION_SEQUENCE_START,
+  MISSION_COMMAND_PARAM_INDICES,
   PositionCommandParam,
   ChangeSpeedCommandParam,
   SpeedType,
@@ -28,9 +28,10 @@ const PLAN_ALTITUDE_MODE_RELATIVE = 1;
 const PLAN_PROVISIONAL_HOME_ALTITUDE_AMSL = 0;
 const PLAN_UNKNOWN_ALTITUDE_AMSL = Number.NaN;
 const WAYPOINTS_FILE_HEADER = "QGC WPL 110";
+const WAYPOINTS_AUTOCONTINUE_ENABLED = 1;
 
 function getOrderedParams(params: MissionCommandParams): number[] {
-  return Object.values(params);
+  return MISSION_COMMAND_PARAM_INDICES.map((parameter) => params[parameter]);
 }
 
 function getMissionItemFrame(item: MissionItem): number {
@@ -45,28 +46,34 @@ function getMissionItemFrame(item: MissionItem): number {
   }
 }
 
+function getInitialPlanningSpeed(mission: Mission): number | undefined {
+  const speedCommand = mission.items[1];
+  if (speedCommand?.commandID !== MissionCommandID.CHANGE_SPEED)
+    return undefined;
+  if (
+    speedCommand.params[ChangeSpeedCommandParam.TYPE] !== SpeedType.GROUNDSPEED
+  )
+    return undefined;
+
+  const speed = speedCommand.params[ChangeSpeedCommandParam.SPEED];
+  if (!Number.isFinite(speed) || speed <= 0) return undefined;
+  return speed;
+}
+
 export function exportWaypointsFile(mission: Mission): string {
-  let waypoints = WAYPOINTS_FILE_HEADER + "\n";
-  mission.items.forEach((item) => {
-    const row: WaypointFileItem = {
-      INDEX: item.seq,
-      CURRENT: item.seq === MISSION_SEQUENCE_START ? 1 : 0,
-      COORD_FRAME: getMissionItemFrame(item),
-      COMMAND: item.commandID,
-      PARAMS: getOrderedParams(item.params),
-      AUTOCONTINUE: 1,
-    };
+  const lines = [WAYPOINTS_FILE_HEADER];
+  for (const item of mission.items) {
     const line = [
-      row.INDEX,
-      row.CURRENT,
-      row.COORD_FRAME,
-      row.COMMAND,
-      ...row.PARAMS,
-      row.AUTOCONTINUE,
+      item.seq,
+      item.seq === MISSION_SEQUENCE_START ? 1 : 0,
+      getMissionItemFrame(item),
+      item.commandID,
+      ...getOrderedParams(item.params),
+      WAYPOINTS_AUTOCONTINUE_ENABLED,
     ].join("\t");
-    waypoints += line + "\n";
-  });
-  return waypoints;
+    lines.push(line);
+  }
+  return lines.join("\n") + "\n";
 }
 
 export function exportPlanFile(mission: Mission): string {
@@ -75,19 +82,7 @@ export function exportPlanFile(mission: Mission): string {
     throw new Error("The mission must start with a takeoff to export a plan.");
   }
 
-  const initialSpeedCommand = mission.items[1];
-  const initialSpeed =
-    initialSpeedCommand?.commandID === MissionCommandID.CHANGE_SPEED &&
-    initialSpeedCommand.params[ChangeSpeedCommandParam.TYPE] ===
-      Number(SpeedType.GROUNDSPEED)
-      ? initialSpeedCommand.params[ChangeSpeedCommandParam.SPEED]
-      : undefined;
-  const planningSpeed =
-    initialSpeed !== undefined &&
-    Number.isFinite(initialSpeed) &&
-    initialSpeed > 0
-      ? initialSpeed
-      : undefined;
+  const planningSpeed = getInitialPlanningSpeed(mission);
 
   const items = mission.items.map((item): PlanSimpleItem => {
     const frame = getMissionItemFrame(item);

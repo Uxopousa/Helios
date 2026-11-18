@@ -5,15 +5,6 @@ export const PLAN_MISSION_VERSION = 2;
 export const PLAN_GEOFENCE_VERSION = 2;
 export const PLAN_RALLY_POINTS_VERSION = 2;
 
-export interface WaypointFileItem {
-  INDEX: number;
-  CURRENT: 0 | 1;
-  COORD_FRAME: number;
-  COMMAND: MissionCommandID;
-  PARAMS: number[];
-  AUTOCONTINUE: 0 | 1;
-}
-
 export interface PlanSimpleItem {
   type: "SimpleItem";
   command: MissionCommandID;
