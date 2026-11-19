@@ -4,7 +4,7 @@ import {
   hasText,
   isIntegerInRange,
 } from "../../core/validation/code-validation";
-import { Coordinate } from "../coordinates";
+import { Coordinate, Coordinates } from "../coordinates";
 import { rotatePoints, toGeoCoordinates } from "../mission-geometry";
 
 import { IMissionCommand } from "./mission-commands/mission-command";
@@ -43,8 +43,6 @@ import {
   SpeedType,
 } from "./mission-models";
 
-const MAX_LATITUDE_DEGREES = 90;
-const MAX_LONGITUDE_DEGREES = 180;
 const FULL_ROTATION_DEGREES = 360;
 const MIN_ORIENTATION_DEGREES = 0;
 const MIN_SURVEY_VALUE = 0;
@@ -67,12 +65,7 @@ function hasPositiveSurveyDimensions(
 }
 
 function hasValidSurveyCenter(params: Coordinate): boolean {
-  return (
-    Number.isFinite(params.latitude) &&
-    Math.abs(params.latitude) <= MAX_LATITUDE_DEGREES &&
-    Number.isFinite(params.longitude) &&
-    Math.abs(params.longitude) <= MAX_LONGITUDE_DEGREES
-  );
+  return Coordinates.isValidCoordinate(params);
 }
 
 function hasValidOrientation(orientation: number): boolean {
