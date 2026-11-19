@@ -41,7 +41,7 @@ function normalizeLongitude(longitude: number): number {
   );
 }
 
-function openPolygonVertices(
+export function openPolygonVertices(
   vertices: readonly Coordinate[],
 ): readonly Coordinate[] {
   if (vertices.length < 2) return vertices;
