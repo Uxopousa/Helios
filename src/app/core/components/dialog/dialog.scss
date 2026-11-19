@@ -1,0 +1,64 @@
+:host {
+  display: block;
+}
+
+.dialog-size-default,
+.dialog-size-sm,
+.dialog-size-md,
+.dialog-size-lg,
+.dialog-size-xl,
+.dialog-size-xxl {
+  max-width: 92vw;
+}
+
+@media (width >= 768px) {
+  .dialog-size-default {
+    max-width: 72vw;
+  }
+
+  .dialog-size-sm {
+    max-width: 55vw;
+  }
+
+  .dialog-size-md {
+    max-width: 78vw;
+  }
+
+  .dialog-size-lg {
+    max-width: 84vw;
+  }
+
+  .dialog-size-xl {
+    max-width: 88vw;
+  }
+
+  .dialog-size-xxl {
+    max-width: 92vw;
+  }
+}
+
+@media (width >= 1280px) {
+  .dialog-size-default {
+    max-width: 40vw;
+  }
+
+  .dialog-size-sm {
+    max-width: 40vw;
+  }
+
+  .dialog-size-md {
+    max-width: 68vw;
+  }
+
+  .dialog-size-lg {
+    max-width: 76vw;
+  }
+
+  .dialog-size-xl {
+    max-width: 84vw;
+  }
+
+  .dialog-size-xxl {
+    max-width: 92vw;
+  }
+}

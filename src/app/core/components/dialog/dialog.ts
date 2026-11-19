@@ -25,11 +25,11 @@ export class Dialog {
   closed = output<void>();
 
   protected readonly sizeClasses: Record<DialogSize, string> = {
-    [DialogSize.DEFAULT]: "max-w-2xl",
-    [DialogSize.SM]: "max-w-sm",
-    [DialogSize.MD]: "max-w-lg",
-    [DialogSize.LG]: "max-w-3xl",
-    [DialogSize.XL]: "max-w-5xl",
-    [DialogSize.XXL]: "max-w-7xl",
+    [DialogSize.DEFAULT]: "dialog-size-default",
+    [DialogSize.SM]: "dialog-size-sm",
+    [DialogSize.MD]: "dialog-size-md",
+    [DialogSize.LG]: "dialog-size-lg",
+    [DialogSize.XL]: "dialog-size-xl",
+    [DialogSize.XXL]: "dialog-size-xxl",
   };
 }
