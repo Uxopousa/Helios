@@ -28,6 +28,9 @@ import { MissionItemPosition } from "./mission-map.models";
 
 const MAX_MAP_ZOOM = 18;
 const MARKER_SPACING_PX = 42;
+const INITIAL_MAP_CENTER: [number, number] = [
+  -1.5460786528864026, 42.81874930010408,
+];
 
 type MissionGeoJSON = Extract<
   GeoJSONSourceSpecification["data"],
@@ -72,7 +75,9 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   readonly selectedItemSeq = input<number>();
   readonly itemSelected = output<number>();
   readonly allowPointInsertion = input(false);
+  readonly allowPositionSelection = input(false);
   readonly positionSelected = output<Coordinate>();
+  readonly positionPreview = input<Coordinate>();
   readonly allowItemDragging = input(false);
   readonly itemMoved = output<MissionItemPosition>();
   readonly path = input<readonly Coordinate[]>([]);
@@ -83,6 +88,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   private preserveViewportOnUpdate = false;
   private readonly markers: Marker[] = [];
   private readonly markerElements = new Map<number, HTMLElement>();
+  private positionPreviewMarker?: Marker;
   private resizeObserver?: ResizeObserver;
 
   private static groupItemsByPosition(
@@ -102,6 +108,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     const map = new MapLibreMap({
       container: this.mapHost.nativeElement,
       style: createInitialStyle(),
+      center: INITIAL_MAP_CENTER,
       zoom: 14,
       maxZoom: MAX_MAP_ZOOM,
       attributionControl: false,
@@ -114,6 +121,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.updateCursor();
     this.registerMapEvents(map);
     this.renderMarkers();
+    this.updatePositionPreviewMarker();
     this.observeMapResize();
   }
 
@@ -121,13 +129,16 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.updateCursorOnChanges(changes);
     this.updateGeometryOnChanges(changes);
     this.updateMarkersOnChanges(changes);
+    if (changes["positionPreview"]) this.updatePositionPreviewMarker();
   }
 
   ngOnDestroy(): void {
     this.clearMarkers();
+    this.positionPreviewMarker?.remove();
     this.resizeObserver?.disconnect();
     this.map?.remove();
 
+    this.positionPreviewMarker = undefined;
     this.resizeObserver = undefined;
     this.map = undefined;
   }
@@ -138,7 +149,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private onMapClicked(event: MapMouseEvent): void {
-    if (!this.isEditable() || !this.allowPointInsertion()) return;
+    if (!this.isPositionSelectionEnabled()) return;
 
     const target = event.originalEvent.target;
     if (target instanceof Element && target.closest(".maplibregl-marker"))
@@ -163,7 +174,12 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private updateCursorOnChanges(changes: SimpleChanges): void {
-    if (!changes["allowPointInsertion"] && !changes["isEditable"]) return;
+    if (
+      !changes["allowPointInsertion"] &&
+      !changes["allowPositionSelection"] &&
+      !changes["isEditable"]
+    )
+      return;
 
     this.updateCursor();
   }
@@ -221,14 +237,43 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   private updateCursor(): void {
     if (!this.map) return;
 
-    this.map.getCanvas().style.cursor =
-      this.isEditable() && this.allowPointInsertion() ? "crosshair" : "";
+    this.map.getCanvas().style.cursor = this.isPositionSelectionEnabled()
+      ? "crosshair"
+      : "";
+  }
+
+  private isPositionSelectionEnabled(): boolean {
+    return (
+      this.allowPositionSelection() ||
+      (this.isEditable() && this.allowPointInsertion())
+    );
   }
 
   private clearMarkers(): void {
     this.markers.forEach((marker) => marker.remove());
     this.markers.length = 0;
     this.markerElements.clear();
+  }
+
+  private updatePositionPreviewMarker(): void {
+    const map = this.map;
+    const position = this.positionPreview();
+    if (!map || !position) {
+      this.positionPreviewMarker?.remove();
+      this.positionPreviewMarker = undefined;
+      return;
+    }
+
+    const coordinates: [number, number] = [
+      position.longitude,
+      position.latitude,
+    ];
+    if (this.positionPreviewMarker) {
+      this.positionPreviewMarker.setLngLat(coordinates);
+      return;
+    }
+
+    this.positionPreviewMarker = new Marker().setLngLat(coordinates).addTo(map);
   }
 
   private renderMarkers(): void {

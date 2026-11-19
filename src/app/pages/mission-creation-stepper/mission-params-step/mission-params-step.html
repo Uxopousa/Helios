@@ -23,6 +23,26 @@
     />
   </div>
 
+  @if (selectedTemplate() === "rectangular") {
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        type="button"
+        class="app-btn"
+        [disabled]="isTakeoffSelectionActive()"
+        (click)="takeoffSelectionRequested.emit()"
+      >
+        Fijar punto de despegue
+      </button>
+
+      @if (takeoffPosition(); as position) {
+        <span role="status" class="text-sm text-slate-600 dark:text-slate-300">
+          Fijado: {{ position.latitude.toFixed(6) }},
+          {{ position.longitude.toFixed(6) }}
+        </span>
+      }
+    </div>
+  }
+
   @switch (selectedTemplate()) {
     @case ("blank") {
       <p class="text-sm text-gray-500">

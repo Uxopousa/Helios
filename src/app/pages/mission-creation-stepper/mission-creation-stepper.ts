@@ -3,6 +3,7 @@ import { computed, inject, output, signal, Component } from "@angular/core";
 import { Step } from "../../core/components/stepper/step";
 import { Stepper } from "../../core/components/stepper/stepper";
 import { StepperButton } from "../../core/components/stepper/stepper-button";
+import type { Coordinate } from "../../services/coordinates";
 import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
@@ -49,6 +50,9 @@ export class MissionCreationStepper {
 
   readonly selectedTemplate = signal<MissionTemplate | undefined>(undefined);
   readonly missionParams = signal<MissionParams | undefined>(undefined);
+  readonly takeoffSelectionActive = signal(false);
+  readonly takeoffPositionPreview = signal<Coordinate | undefined>(undefined);
+  readonly confirmedTakeoffPosition = signal<Coordinate | undefined>(undefined);
 
   readonly buttons = computed<StepperButton<MissionButtonId>[]>(() => {
     switch (this.currentStep()) {
@@ -137,15 +141,51 @@ export class MissionCreationStepper {
   }
 
   protected selectTemplate(template: MissionTemplate): void {
+    this.takeoffSelectionActive.set(false);
+    this.takeoffPositionPreview.set(undefined);
+    this.confirmedTakeoffPosition.set(undefined);
     this.generatedMission.set(undefined);
     this.mapService.clearPath();
     this.missionParams.set(undefined);
     this.selectedTemplate.set(template);
   }
 
+  protected beginTakeoffPositionSelection(): void {
+    this.takeoffPositionPreview.set(undefined);
+    this.takeoffSelectionActive.set(true);
+  }
+
+  protected onTakeoffPositionSelected(position: Coordinate): void {
+    this.takeoffPositionPreview.set(position);
+  }
+
+  protected confirmTakeoffPosition(): void {
+    const position = this.takeoffPositionPreview();
+    if (!position) return;
+
+    this.confirmedTakeoffPosition.set(position);
+    this.takeoffPositionPreview.set(undefined);
+    this.takeoffSelectionActive.set(false);
+
+    const params = this.missionParams();
+    if (params?.type === "rectangular") {
+      this.missionParams.set({ ...params, takeoffPosition: position });
+    }
+  }
+
+  protected cancelTakeoffPositionSelection(): void {
+    this.takeoffPositionPreview.set(undefined);
+    this.takeoffSelectionActive.set(false);
+  }
+
   protected onParamsChanged(params: MissionParams | undefined): void {
     this.generatedMission.set(undefined);
-    this.missionParams.set(params);
+    const takeoffPosition = this.confirmedTakeoffPosition();
+    this.missionParams.set(
+      params?.type === "rectangular" && takeoffPosition
+        ? { ...params, takeoffPosition }
+        : params,
+    );
   }
 
   private moveStep(offset: -1 | 1): void {
@@ -195,10 +235,17 @@ export class MissionCreationStepper {
 
   private isMissionButtonDisabled(id: MissionButtonId): boolean {
     switch (id) {
-      case MissionButtonId.NEXT:
-        return this.currentStep() === MissionStep.TYPE
-          ? this.selectedTemplate() === undefined
-          : this.missionParams() === undefined;
+      case MissionButtonId.NEXT: {
+        if (this.currentStep() === MissionStep.TYPE)
+          return this.selectedTemplate() === undefined;
+
+        const params = this.missionParams();
+        return (
+          params === undefined ||
+          (params.type === "rectangular" &&
+            this.confirmedTakeoffPosition() === undefined)
+        );
+      }
       case MissionButtonId.EDIT:
         return this.generatedMission() === undefined;
       case MissionButtonId.SAVE:

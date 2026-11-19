@@ -11,6 +11,7 @@ import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../../seed/mission-params.seed";
+import type { Coordinate } from "../../../services/coordinates";
 import {
   MissionParams,
   MissionTemplate,
@@ -29,7 +30,10 @@ import { RectangularMissionForm } from "./forms/rectangular-mission-form";
 export class MissionParamsStep implements OnInit {
   readonly selectedTemplate = input.required<MissionTemplate>();
   readonly initialParams = input<MissionParams | undefined>(undefined);
+  readonly takeoffPosition = input<Coordinate | undefined>(undefined);
+  readonly isTakeoffSelectionActive = input(false);
   readonly params = output<MissionParams | undefined>();
+  readonly takeoffSelectionRequested = output<void>();
 
   protected readonly isDevelopment = isDevMode();
 
@@ -77,7 +81,6 @@ export class MissionParamsStep implements OnInit {
     this.name.setValue(RECTANGULAR_MISSION_SEED.name, { emitEvent: false });
     rectangularForm.form.patchValue({
       ...RECTANGULAR_MISSION_SEED,
-      takeoffAtCenter: true,
     });
   }
 
