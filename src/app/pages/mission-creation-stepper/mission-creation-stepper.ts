@@ -14,6 +14,7 @@ import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionParamsStep } from "../mission-creation-stepper/mission-params-step/mission-params-step";
 import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/mission-type-step";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
+import { MissionMap } from "../mission-map/mission-map";
 
 import {
   MISSION_BUTTON_LABELS,
@@ -23,7 +24,13 @@ import {
 
 @Component({
   selector: "app-mission-creation-stepper",
-  imports: [Stepper, MissionTypeStep, MissionParamsStep, MissionValidationStep],
+  imports: [
+    Stepper,
+    MissionTypeStep,
+    MissionParamsStep,
+    MissionValidationStep,
+    MissionMap,
+  ],
   providers: [MapService],
   templateUrl: "./mission-creation-stepper.html",
   styleUrl: "./mission-creation-stepper.scss",

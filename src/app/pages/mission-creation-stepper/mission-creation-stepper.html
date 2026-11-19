@@ -1,36 +1,51 @@
-<app-stepper
-  [currentStep]="currentStep()"
-  [steps]="steps"
-  [buttons]="buttons()"
-  (buttonClicked)="onButtonClicked($event)"
+<div
+  class="mission-creation-layout"
+  [class.mission-creation-layout-with-map]="currentStep() === MissionStep.PARAMS"
 >
-  @if (creationError(); as message) {
-    <p role="alert" class="mb-4 text-center text-red-600 dark:text-red-400">
-      {{ message }}
-    </p>
-  }
-  @switch (currentStep()) {
-    @case (MissionStep.TYPE) {
-      <app-mission-type-step
-        [selectedTemplate]="selectedTemplate()"
-        (templateSelected)="selectTemplate($event)"
-      />
+  <app-stepper
+    [currentStep]="currentStep()"
+    [steps]="steps"
+    [buttons]="buttons()"
+    (buttonClicked)="onButtonClicked($event)"
+  >
+    @if (creationError(); as message) {
+      <p role="alert" class="mb-4 text-center text-red-600 dark:text-red-400">
+        {{ message }}
+      </p>
     }
-
-    @case (MissionStep.PARAMS) {
-      @if (selectedTemplate(); as template) {
-        <app-mission-params-step
-          [selectedTemplate]="template"
-          [initialParams]="missionParams()"
-          (params)="onParamsChanged($event)"
+    @switch (currentStep()) {
+      @case (MissionStep.TYPE) {
+        <app-mission-type-step
+          [selectedTemplate]="selectedTemplate()"
+          (templateSelected)="selectTemplate($event)"
         />
       }
-    }
 
-    @case (MissionStep.VALIDATION) {
-      @if (missionParams(); as params) {
-        <app-mission-validation-step [params]="params" />
+      @case (MissionStep.PARAMS) {
+        @if (selectedTemplate(); as template) {
+          <app-mission-params-step
+            [selectedTemplate]="template"
+            [initialParams]="missionParams()"
+            (params)="onParamsChanged($event)"
+          />
+        }
+      }
+
+      @case (MissionStep.VALIDATION) {
+        @if (missionParams(); as params) {
+          <app-mission-validation-step [params]="params" />
+        }
       }
     }
+  </app-stepper>
+
+  @if (currentStep() === MissionStep.PARAMS) {
+    <div class="mission-creation-map">
+      <app-mission-map
+        [path]="mapService.path()"
+        [area]="mapService.area()"
+        [items]="mapService.items()"
+      />
+    </div>
   }
-</app-stepper>
+</div>
