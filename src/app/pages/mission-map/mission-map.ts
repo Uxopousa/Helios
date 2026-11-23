@@ -28,6 +28,9 @@ import { MissionItemPosition } from "./mission-map.models";
 
 const MAX_MAP_ZOOM = 18;
 const MARKER_SPACING_PX = 42;
+const POLYGON_DRAFT_COLOR = "#0e7490";
+const VALID_POLYGON_COLOR = "#16A34A";
+const INVALID_POLYGON_COLOR = "#DC2626";
 const INITIAL_MAP_CENTER: [number, number] = [
   -1.5460786528864026, 42.81874930010408,
 ];
@@ -77,6 +80,14 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   readonly allowPointInsertion = input(false);
   readonly allowPositionSelection = input(false);
   readonly positionSelected = output<Coordinate>();
+  readonly polygonVertices = input<readonly Coordinate[]>([]);
+  readonly polygonValidity = input<boolean | undefined>(undefined);
+  readonly allowPolygonDrawing = input(false);
+  readonly polygonVertexAdded = output<Coordinate>();
+  readonly polygonVertexMoved = output<{
+    index: number;
+    position: Coordinate;
+  }>();
   readonly positionPreview = input<Coordinate>();
   readonly allowItemDragging = input(false);
   readonly itemMoved = output<MissionItemPosition>();
@@ -87,6 +98,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   private map?: MapLibreMap;
   private preserveViewportOnUpdate = false;
   private readonly markers: Marker[] = [];
+  private readonly polygonVertexMarkers: Marker[] = [];
   private readonly markerElements = new Map<number, HTMLElement>();
   private positionPreviewMarker?: Marker;
   private resizeObserver?: ResizeObserver;
@@ -121,6 +133,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.updateCursor();
     this.registerMapEvents(map);
     this.renderMarkers();
+    this.renderPolygonVertexMarkers();
     this.updatePositionPreviewMarker();
     this.observeMapResize();
   }
@@ -129,11 +142,13 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.updateCursorOnChanges(changes);
     this.updateGeometryOnChanges(changes);
     this.updateMarkersOnChanges(changes);
+    this.updatePolygonOnChanges(changes);
     if (changes["positionPreview"]) this.updatePositionPreviewMarker();
   }
 
   ngOnDestroy(): void {
     this.clearMarkers();
+    this.clearPolygonVertexMarkers();
     this.positionPreviewMarker?.remove();
     this.resizeObserver?.disconnect();
     this.map?.remove();
@@ -149,22 +164,29 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private onMapClicked(event: MapMouseEvent): void {
-    if (!this.isPositionSelectionEnabled()) return;
-
     const target = event.originalEvent.target;
     if (target instanceof Element && target.closest(".maplibregl-marker"))
       return;
 
-    this.positionSelected.emit({
+    const position = {
       latitude: event.lngLat.lat,
       longitude: event.lngLat.wrap().lng,
-    });
+    };
+    if (this.allowPolygonDrawing()) {
+      this.polygonVertexAdded.emit(position);
+      return;
+    }
+
+    if (!this.isPositionSelectionEnabled()) return;
+
+    this.positionSelected.emit(position);
   }
 
   private onMapLoaded(): void {
     if (!this.map) return;
 
     this.addMissionLayers(this.map);
+    this.addPolygonDraftLayers(this.map);
     this.fitToPath();
   }
 
@@ -177,11 +199,43 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     if (
       !changes["allowPointInsertion"] &&
       !changes["allowPositionSelection"] &&
+      !changes["allowPolygonDrawing"] &&
       !changes["isEditable"]
     )
       return;
 
     this.updateCursor();
+  }
+
+  private updatePolygonOnChanges(changes: SimpleChanges): void {
+    if (!changes["polygonVertices"] && !changes["polygonValidity"]) return;
+
+    if (changes["polygonVertices"]) {
+      this.map
+        ?.getSource<GeoJSONSource>("polygon-draft")
+        ?.setData(this.createPolygonDraftData());
+      this.renderPolygonVertexMarkers();
+    }
+    this.updatePolygonAppearance();
+  }
+
+  private updatePolygonAppearance(): void {
+    const map = this.map;
+    if (
+      !map?.getLayer("polygon-draft-fill") ||
+      !map.getLayer("polygon-draft-outline")
+    )
+      return;
+
+    const color = this.getPolygonColor();
+    map.setPaintProperty("polygon-draft-fill", "fill-color", color);
+    map.setPaintProperty("polygon-draft-outline", "line-color", color);
+  }
+
+  private getPolygonColor(): string {
+    const validity = this.polygonValidity();
+    if (validity === undefined) return POLYGON_DRAFT_COLOR;
+    return validity ? VALID_POLYGON_COLOR : INVALID_POLYGON_COLOR;
   }
 
   private updateGeometryOnChanges(changes: SimpleChanges): void {
@@ -237,9 +291,10 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   private updateCursor(): void {
     if (!this.map) return;
 
-    this.map.getCanvas().style.cursor = this.isPositionSelectionEnabled()
-      ? "crosshair"
-      : "";
+    this.map.getCanvas().style.cursor =
+      this.isPositionSelectionEnabled() || this.allowPolygonDrawing()
+        ? "crosshair"
+        : "";
   }
 
   private isPositionSelectionEnabled(): boolean {
@@ -253,6 +308,42 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.markers.forEach((marker) => marker.remove());
     this.markers.length = 0;
     this.markerElements.clear();
+  }
+
+  private clearPolygonVertexMarkers(): void {
+    this.polygonVertexMarkers.forEach((marker) => marker.remove());
+    this.polygonVertexMarkers.length = 0;
+  }
+
+  private renderPolygonVertexMarkers(): void {
+    this.clearPolygonVertexMarkers();
+    const map = this.map;
+    if (!map) return;
+
+    this.polygonVertices().forEach((position, index) => {
+      const element = document.createElement("button");
+      element.type = "button";
+      element.className =
+        "flex size-7 items-center justify-center rounded-full border-2 border-white bg-cyan-600 text-xs font-semibold text-white shadow";
+      element.textContent = String(index + 1);
+      element.setAttribute("aria-label", `Punto ${index + 1} del polígono`);
+      element.addEventListener("click", (event) => event.stopPropagation());
+
+      const marker = new Marker({ element, anchor: "center", draggable: true })
+        .setLngLat([position.longitude, position.latitude])
+        .addTo(map);
+      marker.on("dragend", () => {
+        const movedPosition = marker.getLngLat().wrap();
+        this.polygonVertexMoved.emit({
+          index,
+          position: {
+            latitude: movedPosition.lat,
+            longitude: movedPosition.lng,
+          },
+        });
+      });
+      this.polygonVertexMarkers.push(marker);
+    });
   }
 
   private updatePositionPreviewMarker(): void {
@@ -470,6 +561,69 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     }
 
     return { type: "FeatureCollection", features };
+  }
+
+  private createPolygonDraftData(): MissionGeoJSON {
+    const vertices = this.polygonVertices();
+    if (vertices.length < 2) return { type: "FeatureCollection", features: [] };
+
+    if (vertices.length < 3) {
+      return {
+        type: "FeatureCollection",
+        features: [
+          {
+            type: "Feature",
+            properties: {},
+            geometry: {
+              type: "LineString",
+              coordinates: vertices.map((point) => [
+                point.longitude,
+                point.latitude,
+              ]),
+            },
+          },
+        ],
+      };
+    }
+
+    const ring = vertices.map((point) => [point.longitude, point.latitude]);
+    ring.push(ring[0]);
+    return {
+      type: "FeatureCollection",
+      features: [
+        {
+          type: "Feature",
+          properties: {},
+          geometry: { type: "Polygon", coordinates: [ring] },
+        },
+      ],
+    };
+  }
+
+  private addPolygonDraftLayers(map: MapLibreMap): void {
+    map.addSource("polygon-draft", {
+      type: "geojson",
+      data: this.createPolygonDraftData(),
+    });
+    map.addLayer({
+      id: "polygon-draft-fill",
+      type: "fill",
+      source: "polygon-draft",
+      filter: ["==", ["geometry-type"], "Polygon"],
+      paint: {
+        "fill-color": this.getPolygonColor(),
+        "fill-opacity": 0.2,
+      },
+    });
+    map.addLayer({
+      id: "polygon-draft-outline",
+      type: "line",
+      source: "polygon-draft",
+      paint: {
+        "line-color": this.getPolygonColor(),
+        "line-width": 3,
+      },
+    });
   }
 
   private addMissionLayers(map: MapLibreMap): void {

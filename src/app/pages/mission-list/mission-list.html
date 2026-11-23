@@ -36,7 +36,7 @@
     title="Nueva misión"
     description="Selecciona una plantilla para comenzar"
     [size]="dialogSize()"
-    (closed)="closeDialog()"
+    (closed)="requestDialogClose()"
   >
     <app-mission-creation-stepper
       (stepChanged)="onStepChanged($event)"

@@ -1,15 +1,30 @@
-import { computed, inject, output, signal, Component } from "@angular/core";
+import {
+  computed,
+  effect,
+  inject,
+  output,
+  signal,
+  viewChild,
+  Component,
+} from "@angular/core";
 
 import { Step } from "../../core/components/stepper/step";
 import { Stepper } from "../../core/components/stepper/stepper";
 import { StepperButton } from "../../core/components/stepper/stepper-button";
-import type { Coordinate } from "../../services/coordinates";
+import type { Coordinate, GeoCoordinate } from "../../services/coordinates";
 import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
+import {
+  isValidSurveyPolygon,
+  polygonMissionArea,
+} from "../../services/mission-geometry";
 import {
   Mission,
   MissionParams,
   MissionTemplate,
+  PolygonMissionParams,
+  RectangularMissionParams,
+  SurveySettings,
 } from "../../services/mission-service/mission-models";
 import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionParamsStep } from "../mission-creation-stepper/mission-params-step/mission-params-step";
@@ -22,6 +37,12 @@ import {
   MissionButtonId,
   MissionStep,
 } from "./mission-creation-stepper.models";
+
+interface SurveyPreview {
+  mission: Mission;
+  params: RectangularMissionParams | PolygonMissionParams;
+  area?: readonly GeoCoordinate[];
+}
 
 @Component({
   selector: "app-mission-creation-stepper",
@@ -50,9 +71,24 @@ export class MissionCreationStepper {
 
   readonly selectedTemplate = signal<MissionTemplate | undefined>(undefined);
   readonly missionParams = signal<MissionParams | undefined>(undefined);
+  readonly polygonMissionName = signal<string | undefined>(undefined);
+  readonly polygonMissionParams = computed(() =>
+    this.createPolygonMissionParams(),
+  );
+  readonly polygonSettings = signal<SurveySettings | undefined>(undefined);
   readonly takeoffSelectionActive = signal(false);
   readonly takeoffPositionPreview = signal<Coordinate | undefined>(undefined);
   readonly confirmedTakeoffPosition = signal<Coordinate | undefined>(undefined);
+  readonly confirmedPolygon = signal<readonly Coordinate[]>([]);
+  readonly polygonDraft = signal<readonly Coordinate[]>([]);
+  readonly polygonDrawingActive = signal(false);
+  readonly polygonValidity = computed<boolean | undefined>(() => {
+    const vertices = this.polygonDrawingActive()
+      ? this.polygonDraft()
+      : this.confirmedPolygon();
+    if (vertices.length < 3) return undefined;
+    return isValidSurveyPolygon(vertices);
+  });
 
   readonly buttons = computed<StepperButton<MissionButtonId>[]>(() => {
     switch (this.currentStep()) {
@@ -83,24 +119,56 @@ export class MissionCreationStepper {
   readonly canceled = output<void>();
   readonly stepChanged = output<MissionStep>();
   readonly creationError = signal<string | undefined>(undefined);
+  protected readonly discardConfirmation = signal<"back" | "close" | undefined>(
+    undefined,
+  );
   protected readonly MissionStep = MissionStep;
 
   private readonly editorState = inject(MissionEditorState);
+  private readonly paramsStep = viewChild(MissionParamsStep);
   private readonly generatedMission = signal<Mission | undefined>(undefined);
+  private readonly surveyPreview = computed(() => this.createSurveyPreview());
+
+  constructor() {
+    effect(() => this.updateSurveyPreview());
+  }
+
+  requestClose(): void {
+    if (!this.hasModifiedValues()) {
+      this.canceled.emit();
+      return;
+    }
+    this.discardConfirmation.set("close");
+  }
 
   protected goNext(): void {
     this.creationError.set(undefined);
-    if (this.currentStep() === MissionStep.PARAMS && !this.prepareMission())
-      return;
+    if (!this.prepareCurrentStep()) return;
     this.moveStep(1);
   }
 
   protected goPrevious(): void {
+    if (this.currentStep() === MissionStep.PARAMS && this.hasModifiedValues()) {
+      this.discardConfirmation.set("back");
+      return;
+    }
     this.moveStep(-1);
   }
 
+  protected keepConfiguring(): void {
+    this.discardConfirmation.set(undefined);
+  }
+
+  protected confirmDiscard(): void {
+    const action = this.discardConfirmation();
+    this.discardConfirmation.set(undefined);
+    this.resetConfiguration();
+    if (action === "back") this.moveStep(-1);
+    if (action === "close") this.canceled.emit();
+  }
+
   protected cancel(): void {
-    this.canceled.emit();
+    this.requestClose();
   }
 
   protected onButtonClicked(buttonId: MissionButtonId): void {
@@ -144,13 +212,72 @@ export class MissionCreationStepper {
     this.takeoffSelectionActive.set(false);
     this.takeoffPositionPreview.set(undefined);
     this.confirmedTakeoffPosition.set(undefined);
+    this.confirmedPolygon.set([]);
+    this.polygonDraft.set([]);
+    this.polygonDrawingActive.set(false);
     this.generatedMission.set(undefined);
     this.mapService.clearPath();
     this.missionParams.set(undefined);
+    this.polygonMissionName.set(undefined);
+    this.polygonSettings.set(undefined);
     this.selectedTemplate.set(template);
   }
 
+  protected onPolygonSettingsChanged(
+    settings: SurveySettings | undefined,
+  ): void {
+    this.polygonSettings.set(settings);
+  }
+
+  protected onPolygonNameChanged(name: string | undefined): void {
+    this.polygonMissionName.set(name);
+  }
+
+  protected beginPolygonDrawing(): void {
+    if (!this.confirmedTakeoffPosition() || this.takeoffSelectionActive())
+      return;
+
+    this.polygonDraft.set([]);
+    this.polygonDrawingActive.set(true);
+  }
+
+  protected onPolygonVertexAdded(position: Coordinate): void {
+    if (!this.polygonDrawingActive()) return;
+    this.polygonDraft.update((vertices) => [...vertices, position]);
+  }
+
+  protected onPolygonVertexMoved(event: {
+    index: number;
+    position: Coordinate;
+  }): void {
+    const vertices = this.polygonDrawingActive()
+      ? this.polygonDraft
+      : this.confirmedPolygon;
+
+    vertices.update((current) =>
+      current.map((vertex, index) =>
+        index === event.index ? event.position : vertex,
+      ),
+    );
+  }
+
+  protected confirmPolygonDrawing(): void {
+    const draft = this.polygonDraft();
+    if (this.polygonValidity() !== true) return;
+
+    this.confirmedPolygon.set(draft);
+    this.polygonDraft.set([]);
+    this.polygonDrawingActive.set(false);
+  }
+
+  protected cancelPolygonDrawing(): void {
+    this.polygonDraft.set([]);
+    this.polygonDrawingActive.set(false);
+  }
+
   protected beginTakeoffPositionSelection(): void {
+    if (this.polygonDrawingActive()) return;
+
     this.takeoffPositionPreview.set(undefined);
     this.takeoffSelectionActive.set(true);
   }
@@ -188,6 +315,41 @@ export class MissionCreationStepper {
     );
   }
 
+  private hasModifiedValues(): boolean {
+    return (
+      this.paramsStep()?.hasModifiedValues() === true ||
+      this.confirmedTakeoffPosition() !== undefined ||
+      this.confirmedPolygon().length > 0 ||
+      this.polygonDraft().length > 0 ||
+      this.takeoffPositionPreview() !== undefined
+    );
+  }
+
+  private resetConfiguration(): void {
+    this.takeoffSelectionActive.set(false);
+    this.takeoffPositionPreview.set(undefined);
+    this.confirmedTakeoffPosition.set(undefined);
+    this.confirmedPolygon.set([]);
+    this.polygonDraft.set([]);
+    this.polygonDrawingActive.set(false);
+    this.generatedMission.set(undefined);
+    this.mapService.clearPath();
+    this.missionParams.set(undefined);
+    this.polygonMissionName.set(undefined);
+    this.polygonSettings.set(undefined);
+  }
+
+  private prepareCurrentStep(): boolean {
+    if (this.currentStep() !== MissionStep.PARAMS) return true;
+    if (!this.validatePolygonStep()) return false;
+    return this.prepareMission();
+  }
+
+  private validatePolygonStep(): boolean {
+    if (this.selectedTemplate() === "blank") return true;
+    return this.paramsStep()?.validateAndFocusCurrentTemplate() ?? false;
+  }
+
   private moveStep(offset: -1 | 1): void {
     const targetNumber = this.currentStep() + offset;
     const targetStep = this.steps.find((step) => step.number === targetNumber);
@@ -198,7 +360,10 @@ export class MissionCreationStepper {
   }
 
   private prepareMission(): boolean {
-    const params = this.missionParams();
+    const params =
+      this.selectedTemplate() === "polygon"
+        ? this.polygonMissionParams()
+        : this.missionParams();
     if (!params) return false;
 
     this.generatedMission.set(undefined);
@@ -206,17 +371,70 @@ export class MissionCreationStepper {
       this.generatedMission.set({ name: params.name.trim(), items: [] });
       return true;
     }
-    if (params.type !== "rectangular") return true;
+    if (params.type !== "rectangular" && params.type !== "polygon") return true;
+    return this.prepareSurveyMission(params);
+  }
 
-    const mission = this.missionService.createRectangularMission(params);
-    if (!mission) {
+  private prepareSurveyMission(
+    params: RectangularMissionParams | PolygonMissionParams,
+  ): boolean {
+    const preview = this.surveyPreview();
+    if (!preview) {
       this.creationError.set("Los parámetros no generan una misión válida.");
       return false;
     }
 
-    this.mapService.setMission(mission, params);
-    this.generatedMission.set(mission);
+    if (params.type === "polygon") this.missionParams.set(params);
+    this.mapService.setMission(preview.mission, params, preview.area);
+    this.generatedMission.set(preview.mission);
     return true;
+  }
+
+  private updateSurveyPreview(): void {
+    if (this.currentStep() !== MissionStep.PARAMS) return;
+    const template = this.selectedTemplate();
+    if (template !== "rectangular" && template !== "polygon") return;
+
+    const preview = this.surveyPreview();
+    if (!preview) {
+      this.mapService.clearPath();
+      return;
+    }
+
+    this.mapService.setMission(preview.mission, preview.params);
+  }
+
+  private createSurveyPreview(): SurveyPreview | undefined {
+    if (this.takeoffSelectionActive()) return undefined;
+    const params =
+      this.selectedTemplate() === "polygon"
+        ? this.polygonMissionParams()
+        : this.missionParams();
+
+    switch (params?.type) {
+      case "rectangular":
+        return this.createRectangularPreview(params);
+      case "polygon":
+        return this.createPolygonPreview(params);
+      default:
+        return undefined;
+    }
+  }
+
+  private createRectangularPreview(
+    params: RectangularMissionParams,
+  ): SurveyPreview | undefined {
+    if (!this.confirmedTakeoffPosition()) return undefined;
+    const mission = this.missionService.createRectangularMission(params);
+    return mission ? { mission, params } : undefined;
+  }
+
+  private createPolygonPreview(
+    params: PolygonMissionParams,
+  ): SurveyPreview | undefined {
+    const mission = this.missionService.createPolygonMission(params);
+    const area = polygonMissionArea(params.vertices, params.altitude);
+    return mission && area ? { mission, params, area } : undefined;
   }
 
   private createMissionButton(
@@ -239,19 +457,37 @@ export class MissionCreationStepper {
         if (this.currentStep() === MissionStep.TYPE)
           return this.selectedTemplate() === undefined;
 
-        const params = this.missionParams();
-        return (
-          params === undefined ||
-          (params.type === "rectangular" &&
-            this.confirmedTakeoffPosition() === undefined)
-        );
+        return this.takeoffSelectionActive() || this.polygonDrawingActive();
       }
       case MissionButtonId.EDIT:
-        return this.generatedMission() === undefined;
+        return (
+          this.generatedMission() === undefined ||
+          this.missionParams()?.type === "polygon"
+        );
       case MissionButtonId.SAVE:
         return true;
       default:
         return false;
     }
+  }
+
+  private createPolygonMissionParams(): PolygonMissionParams | undefined {
+    const name = this.polygonMissionName();
+    const takeoffPosition = this.confirmedTakeoffPosition();
+    const vertices = this.confirmedPolygon();
+    const settings = this.polygonSettings();
+
+    if (
+      this.selectedTemplate() !== "polygon" ||
+      !name ||
+      !takeoffPosition ||
+      !settings ||
+      this.polygonDrawingActive() ||
+      !isValidSurveyPolygon(vertices)
+    ) {
+      return undefined;
+    }
+
+    return { type: "polygon", name, takeoffPosition, vertices, ...settings };
   }
 }
