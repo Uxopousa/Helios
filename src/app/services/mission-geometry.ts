@@ -1,7 +1,9 @@
 import { Coordinate, Coordinates, GeoCoordinate } from "./coordinates";
-import type {
-  LocalPoint,
-  RectangularSurveyParams,
+import {
+  PositionCommandParam,
+  type MissionCommandParams,
+  type LocalPoint,
+  type RectangularSurveyParams,
 } from "./mission-service/mission-models";
 
 const EARTH_RADIUS_METERS = 6_371_008.8;
@@ -12,6 +14,13 @@ const MIN_SINE_VALUE = -1;
 const MAX_SINE_VALUE = 1;
 const MIN_POLYGON_VERTEX_COUNT = 3;
 const FLOATING_POINT_SAFETY_FACTOR = 32;
+
+export function itemPosition(params: MissionCommandParams): Coordinate {
+  return {
+    latitude: params[PositionCommandParam.LATITUDE],
+    longitude: params[PositionCommandParam.LONGITUDE],
+  };
+}
 
 interface GeometryTolerance {
   linear: number;
