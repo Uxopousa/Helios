@@ -1,4 +1,5 @@
 import {
+  ElementRef,
   input,
   isDevMode,
   output,
@@ -15,25 +16,41 @@ import type { Coordinate } from "../../../services/coordinates";
 import {
   MissionParams,
   MissionTemplate,
+  SurveySettings,
   RectangularSurveyParams,
 } from "../../../services/mission-service/mission-models";
 
 import { CircularMissionForm } from "./forms/circular-mission-form";
+import { PolygonSurveyForm } from "./forms/polygon-survey-form";
 import { RectangularMissionForm } from "./forms/rectangular-mission-form";
 
 @Component({
   selector: "app-mission-params-step",
-  imports: [ReactiveFormsModule, CircularMissionForm, RectangularMissionForm],
+  imports: [
+    ReactiveFormsModule,
+    CircularMissionForm,
+    PolygonSurveyForm,
+    RectangularMissionForm,
+  ],
   templateUrl: "./mission-params-step.html",
   styleUrl: "./mission-params-step.scss",
 })
 export class MissionParamsStep implements OnInit {
   readonly selectedTemplate = input.required<MissionTemplate>();
   readonly initialParams = input<MissionParams | undefined>(undefined);
+  readonly initialPolygonSettings = input<SurveySettings | undefined>(
+    undefined,
+  );
   readonly takeoffPosition = input<Coordinate | undefined>(undefined);
   readonly isTakeoffSelectionActive = input(false);
+  readonly hasPolygon = input(false);
+  readonly polygonValidity = input<boolean | undefined>(undefined);
+  readonly isPolygonDrawingActive = input(false);
   readonly params = output<MissionParams | undefined>();
+  readonly polygonNameChanged = output<string | undefined>();
+  readonly polygonSettingsChanged = output<SurveySettings | undefined>();
   readonly takeoffSelectionRequested = output<void>();
+  readonly polygonDrawingRequested = output<void>();
 
   protected readonly isDevelopment = isDevMode();
 
@@ -47,9 +64,14 @@ export class MissionParamsStep implements OnInit {
   protected readonly surveyParams = signal<RectangularSurveyParams | undefined>(
     undefined,
   );
+  protected readonly showPolygonErrors = signal(false);
 
   private readonly rectangularForm = viewChild(RectangularMissionForm);
-
+  private readonly polygonForm = viewChild(PolygonSurveyForm);
+  private readonly missionNameInput =
+    viewChild<ElementRef<HTMLInputElement>>("missionNameInput");
+  private readonly takeoffButton =
+    viewChild<ElementRef<HTMLButtonElement>>("takeoffButton");
   constructor() {
     this.name.valueChanges
       .pipe(takeUntilDestroyed())
@@ -72,6 +94,44 @@ export class MissionParamsStep implements OnInit {
         this.surveyParams.set(initial);
         break;
     }
+  }
+
+  validateAndFocusPolygon(): boolean {
+    this.showPolygonErrors.set(true);
+    this.name.markAsTouched();
+    const settingsInput =
+      this.polygonForm()?.revealErrorsAndGetFirstInvalidInput();
+    const target = this.firstInvalidPolygonControl(settingsInput);
+    target?.focus();
+    return target === undefined;
+  }
+
+  hasModifiedValues(): boolean {
+    return (
+      this.name.dirty ||
+      this.rectangularForm()?.form.dirty === true ||
+      this.polygonForm()?.form.dirty === true ||
+      this.radius() !== undefined
+    );
+  }
+
+  validateAndFocusCurrentTemplate(): boolean {
+    this.showPolygonErrors.set(true);
+    this.name.markAsTouched();
+    if (this.name.invalid) {
+      this.missionNameInput()?.nativeElement.focus();
+      return false;
+    }
+    if (this.selectedTemplate() === "polygon")
+      return this.validateAndFocusPolygon();
+    if (this.selectedTemplate() === "rectangular") {
+      if (!this.takeoffPosition()) {
+        this.takeoffButton()?.nativeElement.focus();
+        return false;
+      }
+      return this.rectangularForm()?.validateAndFocus() ?? false;
+    }
+    return true;
   }
 
   protected fillExample(): void {
@@ -100,6 +160,9 @@ export class MissionParamsStep implements OnInit {
     const name = this.name.value.trim();
 
     if (!name) {
+      if (this.selectedTemplate() === "polygon") {
+        this.polygonNameChanged.emit(undefined);
+      }
       this.params.emit(undefined);
       return;
     }
@@ -118,7 +181,22 @@ export class MissionParamsStep implements OnInit {
         this.emitRectangularParams(name);
         return;
       }
+
+      case "polygon":
+        this.polygonNameChanged.emit(name);
+        this.params.emit(undefined);
+        return;
     }
+  }
+
+  protected onPolygonSettingsChanged(
+    settings: SurveySettings | undefined,
+  ): void {
+    this.polygonSettingsChanged.emit(settings);
+  }
+
+  protected onPolygonDrawingRequested(): void {
+    this.polygonDrawingRequested.emit();
   }
 
   protected getInitialRadius(): number | undefined {
@@ -131,6 +209,16 @@ export class MissionParamsStep implements OnInit {
     const params = this.initialParams();
     if (params?.type !== "rectangular") return undefined;
     return params;
+  }
+
+  private firstInvalidPolygonControl(
+    settingsInput: HTMLInputElement | undefined,
+  ): HTMLElement | undefined {
+    if (this.name.invalid) return this.missionNameInput()?.nativeElement;
+    if (!this.takeoffPosition()) return this.takeoffButton()?.nativeElement;
+    if (!this.hasPolygon() || this.polygonValidity() !== true)
+      return this.polygonForm()?.drawingButton();
+    return settingsInput;
   }
 
   private emitCircularParams(name: string): void {

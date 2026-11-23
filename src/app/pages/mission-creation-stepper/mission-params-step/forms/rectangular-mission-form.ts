@@ -1,4 +1,11 @@
-import { input, output, Component, OnChanges } from "@angular/core";
+import {
+  input,
+  output,
+  signal,
+  viewChild,
+  Component,
+  OnChanges,
+} from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
   FormControl,
@@ -12,15 +19,16 @@ import {
   RectangularSurveyParams,
 } from "../../../../services/mission-service/mission-models";
 
+import { createSurveySettingsControls } from "./survey-settings-controls";
+import { SurveySettingsFields } from "./survey-settings-fields";
+
 const MIN_POSITIVE_VALUE = Number.MIN_VALUE;
 const MAX_FINITE_VALUE = Number.MAX_VALUE;
 const MAX_LATITUDE = 90;
 const MAX_LONGITUDE = 180;
-const MIN_ORIENTATION = 0;
-const FULL_ROTATION = 360;
 
 interface RectangularMissionField {
-  name: Exclude<keyof RectangularSurveyParams, "takeoffPosition">;
+  name: "width" | "length" | "latitude" | "longitude";
   label: string;
   min: number;
   max: number;
@@ -77,27 +85,38 @@ function hasFiniteSurveyValues(
 
 @Component({
   selector: "app-rectangular-mission-form",
-  imports: [ReactiveFormsModule],
+  imports: [ReactiveFormsModule, SurveySettingsFields],
   template: `
-    <div [formGroup]="form" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      @for (field of fields; track field.name) {
-        <div class="grid min-w-0 grid-rows-[1fr_auto] gap-2">
-          <label
-            [for]="'survey-' + field.name"
-            class="text-sm font-medium text-slate-700 dark:text-slate-300"
-            >{{ field.label }}</label
-          >
-          <input
-            [id]="'survey-' + field.name"
-            type="number"
-            [step]="field.step ?? 'any'"
-            [formControlName]="field.name"
-            [min]="field.min"
-            [max]="field.max"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
-        </div>
-      }
+    <div class="grid gap-4">
+      <div [formGroup]="form" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+        @for (field of fields; track field.name) {
+          <div class="grid min-w-0 grid-rows-[1fr_auto] gap-2">
+            <label
+              [for]="'survey-' + field.name"
+              class="text-sm font-medium text-slate-700 dark:text-slate-300"
+              >{{ field.label }}</label
+            >
+            <input
+              [id]="'survey-' + field.name"
+              type="number"
+              [step]="field.step ?? 'any'"
+              [formControlName]="field.name"
+              [min]="field.min"
+              [max]="field.max"
+              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
+            />
+            @if (getFieldError(field)) {
+              <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+                {{ getFieldError(field) }}
+              </p>
+            }
+          </div>
+        }
+      </div>
+      <app-survey-settings-fields
+        [controls]="settingsControls"
+        [showErrors]="showErrors()"
+      />
     </div>
   `,
 })
@@ -112,10 +131,7 @@ export class RectangularMissionForm implements OnChanges {
     length: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
     latitude: numberControl(-MAX_LATITUDE, MAX_LATITUDE),
     longitude: numberControl(-MAX_LONGITUDE, MAX_LONGITUDE),
-    orientation: numberControl(MIN_ORIENTATION, FULL_ROTATION),
-    altitude: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
-    spacing: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
-    speed: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
+    ...createSurveySettingsControls(),
   });
 
   protected readonly fields: readonly RectangularMissionField[] = [
@@ -145,31 +161,16 @@ export class RectangularMissionForm implements OnChanges {
       max: MAX_LONGITUDE,
       step: COORDINATE_INPUT_STEP,
     },
-    {
-      name: "orientation",
-      label: "Orientación (°)",
-      min: MIN_ORIENTATION,
-      max: FULL_ROTATION,
-    },
-    {
-      name: "altitude",
-      label: "Altitud relativa al origen (m)",
-      min: 0,
-      max: MAX_FINITE_VALUE,
-    },
-    {
-      name: "spacing",
-      label: "Separación entre pasadas (m)",
-      min: 0,
-      max: MAX_FINITE_VALUE,
-    },
-    {
-      name: "speed",
-      label: "Velocidad (m/s)",
-      min: 0,
-      max: MAX_FINITE_VALUE,
-    },
   ];
+
+  protected readonly settingsControls = {
+    orientation: this.form.controls.orientation,
+    altitude: this.form.controls.altitude,
+    spacing: this.form.controls.spacing,
+    speed: this.form.controls.speed,
+  };
+  protected readonly showErrors = signal(false);
+  private readonly settingsFields = viewChild(SurveySettingsFields);
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -180,6 +181,36 @@ export class RectangularMissionForm implements OnChanges {
   ngOnChanges(): void {
     const params = this.initialParams();
     if (params) this.applyInitialParams(params);
+  }
+
+  validateAndFocus(): boolean {
+    this.showErrors.set(true);
+    this.form.markAllAsTouched();
+    const firstInvalid = ["width", "length", "latitude", "longitude"].find(
+      (field) =>
+        this.form.controls[
+          field as "width" | "length" | "latitude" | "longitude"
+        ].invalid,
+    );
+    if (firstInvalid) {
+      document.getElementById(`survey-${firstInvalid}`)?.focus();
+      return false;
+    }
+    const settingsInput = this.settingsFields()?.firstInvalidInput();
+    settingsInput?.focus();
+    return settingsInput === undefined;
+  }
+
+  protected getFieldError(field: RectangularMissionField): string | undefined {
+    const control = this.form.controls[field.name];
+    if (!this.showErrors() && !control.touched) return undefined;
+    if (control.hasError("required"))
+      return `Indica ${field.label.toLowerCase()}.`;
+    if (control.hasError("min"))
+      return `${field.label} debe ser mayor que cero.`;
+    if (control.hasError("max"))
+      return `${field.label} supera el máximo permitido.`;
+    return undefined;
   }
 
   private readValidParams(): RectangularSurveyParams | undefined {
