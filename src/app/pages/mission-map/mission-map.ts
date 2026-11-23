@@ -64,6 +64,60 @@ function createInitialStyle(): StyleSpecification {
   };
 }
 
+function createPolygonVertexButton(index: number): HTMLButtonElement {
+  const element = document.createElement("button");
+  element.type = "button";
+  element.className =
+    "flex size-7 items-center justify-center rounded-full border-2 border-white bg-cyan-600 text-xs font-semibold text-white shadow";
+  element.textContent = String(index + 1);
+  element.setAttribute("aria-label", `Punto ${index + 1} del polígono`);
+  element.addEventListener("click", (event) => event.stopPropagation());
+  return element;
+}
+
+function setMarkerControlContent(
+  control: HTMLElement,
+  item: MapMissionItem,
+): void {
+  const label = `${item.number}. ${item.label} · Altitud: ${item.altitude} m`;
+  control.title = label;
+  control.setAttribute("aria-label", label);
+
+  const icon = document.createElement("span");
+  icon.className = "material-icon";
+  icon.style.setProperty(
+    "--icon-url",
+    `url('/assets/icons/material/${item.icon}.svg')`,
+  );
+  icon.setAttribute("aria-hidden", "true");
+  const number = document.createElement("span");
+  number.textContent = String(item.number);
+  control.append(icon, number);
+}
+
+function createPolygonDraftFeature(
+  vertices: readonly Coordinate[],
+): MissionGeoJSON["features"][number] {
+  const coordinates = vertices.map((point) => [
+    point.longitude,
+    point.latitude,
+  ]);
+  if (vertices.length < 3) {
+    return {
+      type: "Feature",
+      properties: {},
+      geometry: { type: "LineString", coordinates },
+    };
+  }
+
+  coordinates.push(coordinates[0]);
+  return {
+    type: "Feature",
+    properties: {},
+    geometry: { type: "Polygon", coordinates: [coordinates] },
+  };
+}
+
 @Component({
   selector: "app-mission-map",
   standalone: true,
@@ -320,30 +374,37 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     const map = this.map;
     if (!map) return;
 
-    this.polygonVertices().forEach((position, index) => {
-      const element = document.createElement("button");
-      element.type = "button";
-      element.className =
-        "flex size-7 items-center justify-center rounded-full border-2 border-white bg-cyan-600 text-xs font-semibold text-white shadow";
-      element.textContent = String(index + 1);
-      element.setAttribute("aria-label", `Punto ${index + 1} del polígono`);
-      element.addEventListener("click", (event) => event.stopPropagation());
-
-      const marker = new Marker({ element, anchor: "center", draggable: true })
-        .setLngLat([position.longitude, position.latitude])
-        .addTo(map);
-      marker.on("dragend", () => {
-        const movedPosition = marker.getLngLat().wrap();
-        this.preserveViewportOnUpdate = true;
-        this.polygonVertexMoved.emit({
-          index,
-          position: {
-            latitude: movedPosition.lat,
-            longitude: movedPosition.lng,
-          },
-        });
-      });
+    for (const [index, position] of this.polygonVertices().entries()) {
+      const marker = this.createPolygonVertexMarker(map, position, index);
       this.polygonVertexMarkers.push(marker);
+    }
+  }
+
+  private createPolygonVertexMarker(
+    map: MapLibreMap,
+    position: Coordinate,
+    index: number,
+  ): Marker {
+    const marker = new Marker({
+      element: createPolygonVertexButton(index),
+      anchor: "center",
+      draggable: true,
+    })
+      .setLngLat([position.longitude, position.latitude])
+      .addTo(map);
+    marker.on("dragend", () => this.onPolygonVertexDragEnded(marker, index));
+    return marker;
+  }
+
+  private onPolygonVertexDragEnded(marker: Marker, index: number): void {
+    const movedPosition = marker.getLngLat().wrap();
+    this.preserveViewportOnUpdate = true;
+    this.polygonVertexMoved.emit({
+      index,
+      position: {
+        latitude: movedPosition.lat,
+        longitude: movedPosition.lng,
+      },
     });
   }
 
@@ -431,25 +492,18 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     control.className =
       "app-btn app-btn-secondary gap-1 border-2 px-2 py-1 text-xs";
     control.style.cursor = this.getMarkerCursor(draggable);
+    setMarkerControlContent(control, item);
+    this.configureMarkerControlInteraction(control, item);
+    return control;
+  }
 
-    const label = `${item.number}. ${item.label} · Altitud: ${item.altitude} m`;
-    control.title = label;
-    control.setAttribute("aria-label", label);
-
-    const icon = document.createElement("span");
-    icon.className = "material-icon";
-    icon.style.setProperty(
-      "--icon-url",
-      `url('/assets/icons/material/${item.icon}.svg')`,
-    );
-    icon.setAttribute("aria-hidden", "true");
-    const number = document.createElement("span");
-    number.textContent = String(item.number);
-    control.append(icon, number);
-
+  private configureMarkerControlInteraction(
+    control: HTMLElement,
+    item: MapMissionItem,
+  ): void {
     if (!(control instanceof HTMLButtonElement)) {
       control.setAttribute("role", "img");
-      return control;
+      return;
     }
 
     control.type = "button";
@@ -457,7 +511,6 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       event.stopPropagation();
       this.itemSelected.emit(item.seq);
     });
-    return control;
   }
 
   private getMarkerCursor(draggable: boolean): string {
@@ -568,36 +621,9 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     const vertices = this.polygonVertices();
     if (vertices.length < 2) return { type: "FeatureCollection", features: [] };
 
-    if (vertices.length < 3) {
-      return {
-        type: "FeatureCollection",
-        features: [
-          {
-            type: "Feature",
-            properties: {},
-            geometry: {
-              type: "LineString",
-              coordinates: vertices.map((point) => [
-                point.longitude,
-                point.latitude,
-              ]),
-            },
-          },
-        ],
-      };
-    }
-
-    const ring = vertices.map((point) => [point.longitude, point.latitude]);
-    ring.push(ring[0]);
     return {
       type: "FeatureCollection",
-      features: [
-        {
-          type: "Feature",
-          properties: {},
-          geometry: { type: "Polygon", coordinates: [ring] },
-        },
-      ],
+      features: [createPolygonDraftFeature(vertices)],
     };
   }
 

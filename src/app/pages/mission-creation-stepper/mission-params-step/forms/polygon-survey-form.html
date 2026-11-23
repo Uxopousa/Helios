@@ -1,0 +1,61 @@
+<div class="grid gap-3">
+  <button
+    #drawPolygonButton
+    type="button"
+    class="app-btn self-start"
+    [disabled]="
+      !hasTakeoffPosition() ||
+      isDrawingPolygon() ||
+      isTakeoffSelectionActive()
+    "
+    (click)="requestDrawing()"
+  >
+    Dibujar polígono
+  </button>
+
+  @if (showPolygonError() && hasTakeoffPosition()) {
+    <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+      Dibuja y confirma un polígono válido.
+    </p>
+  }
+
+  @if (!hasTakeoffPosition()) {
+    <p role="status" class="text-sm text-slate-600 dark:text-slate-300">
+      Fija primero el punto de despegue para poder dibujar el polígono.
+    </p>
+  }
+
+  @if (replacementConfirmationVisible()) {
+    <div
+      role="group"
+      aria-labelledby="polygon-replacement-message"
+      class="grid gap-3 rounded-lg border border-amber-300 p-3 dark:border-amber-700"
+    >
+      <p id="polygon-replacement-message" role="status" class="text-sm">
+        Dibujar uno nuevo sustituirá el polígono actual.
+      </p>
+      <div class="flex gap-2">
+        <button
+          type="button"
+          class="app-btn app-btn-secondary"
+          (click)="cancelReplacement()"
+        >
+          Cancelar
+        </button>
+        <button
+          type="button"
+          class="app-btn"
+          [disabled]="isTakeoffSelectionActive()"
+          (click)="confirmReplacement()"
+        >
+          Continuar
+        </button>
+      </div>
+    </div>
+  }
+
+  <app-survey-settings-fields
+    [controls]="form.controls"
+    [showErrors]="showErrors()"
+  />
+</div>

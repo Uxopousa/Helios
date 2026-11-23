@@ -74,34 +74,7 @@ const FIELDS: readonly SurveySettingsField[] = [
 @Component({
   selector: "app-survey-settings-fields",
   imports: [ReactiveFormsModule],
-  template: `
-    <div #settingsRoot class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-      @for (field of fields; track field.name) {
-        <div class="grid min-w-0 gap-2">
-          <label
-            [for]="'survey-setting-' + field.name"
-            class="text-sm font-medium text-slate-700 dark:text-slate-300"
-          >
-            {{ field.label }}
-          </label>
-          <input
-            [id]="'survey-setting-' + field.name"
-            type="number"
-            step="any"
-            [formControl]="controls()[field.name]"
-            [min]="field.min"
-            [max]="field.max"
-            class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-          />
-          @if (getFieldError(field)) {
-            <p role="alert" class="text-sm text-red-600 dark:text-red-400">
-              {{ getFieldError(field) }}
-            </p>
-          }
-        </div>
-      }
-    </div>
-  `,
+  templateUrl: "./survey-settings-fields.html",
 })
 export class SurveySettingsFields {
   readonly controls = input.required<SurveySettingsControls>();

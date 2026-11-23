@@ -342,6 +342,18 @@ export function toGeoCoordinates(
   });
 }
 
+function initialBearingRadians(
+  originLatitude: number,
+  latitude: number,
+  longitudeDelta: number,
+): number {
+  return Math.atan2(
+    Math.sin(longitudeDelta) * Math.cos(latitude),
+    Math.cos(originLatitude) * Math.sin(latitude) -
+      Math.sin(originLatitude) * Math.cos(latitude) * Math.cos(longitudeDelta),
+  );
+}
+
 export function toLocalPoints(
   coordinates: readonly Coordinate[],
   origin: Coordinate,
@@ -354,12 +366,10 @@ export function toLocalPoints(
       normalizeLongitude(coordinate.longitude - origin.longitude) *
       DEGREES_TO_RADIANS;
     const distance = distanceBetweenCoordinates(origin, coordinate);
-    const bearing = Math.atan2(
-      Math.sin(longitudeDelta) * Math.cos(latitude),
-      Math.cos(originLatitude) * Math.sin(latitude) -
-        Math.sin(originLatitude) *
-          Math.cos(latitude) *
-          Math.cos(longitudeDelta),
+    const bearing = initialBearingRadians(
+      originLatitude,
+      latitude,
+      longitudeDelta,
     );
 
     return {

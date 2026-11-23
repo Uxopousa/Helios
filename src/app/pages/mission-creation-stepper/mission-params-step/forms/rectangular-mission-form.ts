@@ -86,39 +86,7 @@ function hasFiniteSurveyValues(
 @Component({
   selector: "app-rectangular-mission-form",
   imports: [ReactiveFormsModule, SurveySettingsFields],
-  template: `
-    <div class="grid gap-4">
-      <div [formGroup]="form" class="grid grid-cols-1 gap-4 sm:grid-cols-2">
-        @for (field of fields; track field.name) {
-          <div class="grid min-w-0 grid-rows-[1fr_auto] gap-2">
-            <label
-              [for]="'survey-' + field.name"
-              class="text-sm font-medium text-slate-700 dark:text-slate-300"
-              >{{ field.label }}</label
-            >
-            <input
-              [id]="'survey-' + field.name"
-              type="number"
-              [step]="field.step ?? 'any'"
-              [formControlName]="field.name"
-              [min]="field.min"
-              [max]="field.max"
-              class="w-full rounded-xl border border-slate-200 bg-white px-3 py-2.5 text-sm text-slate-900 outline-none transition focus:border-cyan-500 focus:ring-2 focus:ring-cyan-500/20 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-100"
-            />
-            @if (getFieldError(field)) {
-              <p role="alert" class="text-sm text-red-600 dark:text-red-400">
-                {{ getFieldError(field) }}
-              </p>
-            }
-          </div>
-        }
-      </div>
-      <app-survey-settings-fields
-        [controls]="settingsControls"
-        [showErrors]="showErrors()"
-      />
-    </div>
-  `,
+  templateUrl: "./rectangular-mission-form.html",
 })
 export class RectangularMissionForm implements OnChanges {
   readonly initialParams = input<RectangularSurveyParams | undefined>(

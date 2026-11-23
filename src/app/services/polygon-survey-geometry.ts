@@ -24,6 +24,14 @@ interface PolygonBounds {
   maxY: number;
 }
 
+interface SweepGeometry {
+  edges: PolygonEdge[];
+  centerX: number;
+  diagonal: number;
+  tolerance: number;
+  gridAngle: number;
+}
+
 const FLOATING_POINT_SAFETY_FACTOR = 32;
 const MAX_SURVEY_TRANSECT_COUNT = 1_000;
 const MAX_SPACING_ADJUSTMENT_ATTEMPTS = 8;
@@ -155,6 +163,19 @@ function isPointOnPolygonBoundary(
   return edges.some((edge) => isPointOnSegment(point, edge, tolerance));
 }
 
+function rayCrossesEdge(point: LocalPoint, edge: PolygonEdge): boolean {
+  const startsAbovePoint = edge.start.y > point.y;
+  const endsAbovePoint = edge.end.y > point.y;
+  if (startsAbovePoint === endsAbovePoint) return false;
+
+  return (
+    point.x <
+    ((edge.end.x - edge.start.x) * (point.y - edge.start.y)) /
+      (edge.end.y - edge.start.y) +
+      edge.start.x
+  );
+}
+
 function isPointInsidePolygon(
   point: LocalPoint,
   edges: readonly PolygonEdge[],
@@ -162,15 +183,7 @@ function isPointInsidePolygon(
   let isInside = false;
 
   for (const edge of edges) {
-    const startsAbovePoint = edge.start.y > point.y;
-    const endsAbovePoint = edge.end.y > point.y;
-    const crossesRay =
-      startsAbovePoint !== endsAbovePoint &&
-      point.x <
-        ((edge.end.x - edge.start.x) * (point.y - edge.start.y)) /
-          (edge.end.y - edge.start.y) +
-          edge.start.x;
-    if (!crossesRay) continue;
+    if (!rayCrossesEdge(point, edge)) continue;
     isInside = !isInside;
   }
 
@@ -372,6 +385,50 @@ function rotateTransectGroups(
   );
 }
 
+function createSweepGeometry(
+  vertices: readonly Coordinate[],
+  orientation: number,
+): SweepGeometry {
+  const openVertices = openPolygonVertices(vertices);
+  const localPolygon = toLocalPoints(openVertices, openVertices[0]);
+  const gridAngle = normalizeGridAngle(orientation);
+  const alignedPolygon = rotatePoints(localPolygon, -gridAngle);
+  const bounds = getPolygonBounds(alignedPolygon);
+  const centerX = (bounds.minX + bounds.maxX) / 2;
+  const diagonal = Math.hypot(
+    bounds.maxX - bounds.minX,
+    bounds.maxY - bounds.minY,
+  );
+
+  return {
+    edges: getPolygonEdges(alignedPolygon),
+    centerX,
+    diagonal,
+    tolerance: getGeometryTolerance(alignedPolygon),
+    gridAngle,
+  };
+}
+
+function getTransectGroupsWithCenterFallback(
+  geometry: SweepGeometry,
+  spacing: number,
+): SurveyTransect[][] | undefined {
+  const { edges, centerX, diagonal, tolerance } = geometry;
+  const groups = getBoundedTransectGroups(
+    edges,
+    centerX,
+    diagonal,
+    spacing,
+    tolerance,
+  );
+  if (!groups || countTransects(groups) >= 2) return groups;
+
+  const centerGroup = clipScanline(edges, centerX, tolerance);
+  if (centerGroup.length === 0) return [];
+  if (centerGroup.length > MAX_SURVEY_TRANSECT_COUNT) return undefined;
+  return [centerGroup];
+}
+
 export function generatePolygonTransects(
   vertices: readonly Coordinate[],
   spacing: number,
@@ -386,36 +443,10 @@ export function generatePolygonTransects(
     return undefined;
   }
 
-  const openVertices = openPolygonVertices(vertices);
-  const origin = openVertices[0];
-  const localPolygon = toLocalPoints(openVertices, origin);
-  const gridAngle = normalizeGridAngle(orientation);
-  const alignedPolygon = rotatePoints(localPolygon, -gridAngle);
-  const bounds = getPolygonBounds(alignedPolygon);
-  const centerX = (bounds.minX + bounds.maxX) / 2;
-  const diagonal = Math.hypot(
-    bounds.maxX - bounds.minX,
-    bounds.maxY - bounds.minY,
-  );
-  const edges = getPolygonEdges(alignedPolygon);
-  const tolerance = getGeometryTolerance(alignedPolygon);
-  let groups = getBoundedTransectGroups(
-    edges,
-    centerX,
-    diagonal,
-    spacing,
-    tolerance,
-  );
-
+  const geometry = createSweepGeometry(vertices, orientation);
+  const groups = getTransectGroupsWithCenterFallback(geometry, spacing);
   if (!groups) return undefined;
 
-  if (countTransects(groups) < 2) {
-    const centerGroup = clipScanline(edges, centerX, tolerance);
-    if (centerGroup.length === 0) return [];
-    if (centerGroup.length > MAX_SURVEY_TRANSECT_COUNT) return undefined;
-    groups = [centerGroup];
-  }
-
   const alternatingGroups = alternateTransectDirections(groups);
-  return rotateTransectGroups(alternatingGroups, gridAngle);
+  return rotateTransectGroups(alternatingGroups, geometry.gridAngle);
 }

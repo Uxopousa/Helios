@@ -477,16 +477,15 @@ export class MissionCreationStepper {
     const vertices = this.confirmedPolygon();
     const settings = this.polygonSettings();
 
+    if (this.selectedTemplate() !== "polygon" || this.polygonDrawingActive())
+      return undefined;
     if (
-      this.selectedTemplate() !== "polygon" ||
       !name ||
       !takeoffPosition ||
       !settings ||
-      this.polygonDrawingActive() ||
       !isValidSurveyPolygon(vertices)
-    ) {
+    )
       return undefined;
-    }
 
     return { type: "polygon", name, takeoffPosition, vertices, ...settings };
   }
