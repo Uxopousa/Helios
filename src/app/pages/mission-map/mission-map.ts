@@ -334,6 +334,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
         .addTo(map);
       marker.on("dragend", () => {
         const movedPosition = marker.getLngLat().wrap();
+        this.preserveViewportOnUpdate = true;
         this.polygonVertexMoved.emit({
           index,
           position: {
