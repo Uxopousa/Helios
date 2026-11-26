@@ -17,6 +17,9 @@ export function hasValidFlags(value: number, mask: number): boolean {
   return isIntegerInRange(value, 0, mask) && (value & mask) === value;
 }
 
+export const isPositive = (value: number): boolean =>
+  Number.isFinite(value) && value > 0;
+
 export const isNonNegative = (value: number): boolean => inRange(value, 0);
 
 export const isNonNegativeInteger = (value: number): boolean =>

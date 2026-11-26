@@ -13,15 +13,60 @@
     <label for="mission-name" class="text-sm font-medium">
       Nombre de la misión
     </label>
+    @if (name.value.trim()) {
+      <p class="text-base font-semibold text-primary-900 dark:text-slate-100">
+        {{ name.value }}
+      </p>
+    }
 
     <input
+      #missionNameInput
       id="mission-name"
       type="text"
       class="w-full rounded-lg border border-gray-300 px-4 py-2"
       placeholder="Introduce el nombre"
       [formControl]="name"
     />
+    @if (showPolygonErrors() && name.invalid) {
+      <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+        Indica el nombre de la misión.
+      </p>
+    }
   </div>
+
+  @if (
+    selectedTemplate() === "rectangular" || selectedTemplate() === "polygon"
+  ) {
+    <div class="flex flex-wrap items-center gap-3">
+      <button
+        #takeoffButton
+        type="button"
+        class="app-btn"
+        [disabled]="isTakeoffSelectionActive() || isPolygonDrawingActive()"
+        (click)="takeoffSelectionRequested.emit()"
+      >
+        Fijar punto de despegue
+      </button>
+
+      @if (
+        (selectedTemplate() === "polygon" ||
+          selectedTemplate() === "rectangular") &&
+        showPolygonErrors() &&
+        !takeoffPosition()
+      ) {
+        <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+          Fija el punto de despegue.
+        </p>
+      }
+
+      @if (takeoffPosition(); as position) {
+        <span role="status" class="text-sm text-slate-600 dark:text-slate-300">
+          Fijado: {{ position.latitude.toFixed(6) }},
+          {{ position.longitude.toFixed(6) }}
+        </span>
+      }
+    </div>
+  }
 
   @switch (selectedTemplate()) {
     @case ("blank") {
@@ -41,6 +86,21 @@
       <app-rectangular-mission-form
         [initialParams]="getInitialSurveyParams()"
         (paramsChanged)="onSurveyParamsChanged($event)"
+      />
+    }
+
+    @case ("polygon") {
+      <app-polygon-survey-form
+        [initialSettings]="initialPolygonSettings()"
+        [hasExistingPolygon]="hasPolygon()"
+        [showPolygonError]="
+          showPolygonErrors() && (!hasPolygon() || polygonValidity() !== true)
+        "
+        [isDrawingPolygon]="isPolygonDrawingActive()"
+        [isTakeoffSelectionActive]="isTakeoffSelectionActive()"
+        [hasTakeoffPosition]="takeoffPosition() !== undefined"
+        (drawingRequested)="onPolygonDrawingRequested()"
+        (settingsChanged)="onPolygonSettingsChanged($event)"
       />
     }
   }

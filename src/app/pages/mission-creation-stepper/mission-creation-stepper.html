@@ -1,36 +1,172 @@
-<app-stepper
-  [currentStep]="currentStep()"
-  [steps]="steps"
-  [buttons]="buttons()"
-  (buttonClicked)="onButtonClicked($event)"
+<div
+  class="mission-creation-layout"
+  [class.mission-creation-layout-with-map]="
+    currentStep() === MissionStep.PARAMS
+  "
 >
-  @if (creationError(); as message) {
-    <p role="alert" class="mb-4 text-center text-red-600 dark:text-red-400">
-      {{ message }}
-    </p>
-  }
-  @switch (currentStep()) {
-    @case (MissionStep.TYPE) {
-      <app-mission-type-step
-        [selectedTemplate]="selectedTemplate()"
-        (templateSelected)="selectTemplate($event)"
-      />
+  <app-stepper
+    [currentStep]="currentStep()"
+    [steps]="steps"
+    [buttons]="buttons()"
+    (buttonClicked)="onButtonClicked($event)"
+  >
+    @if (creationError(); as message) {
+      <p role="alert" class="mb-4 text-center text-red-600 dark:text-red-400">
+        {{ message }}
+      </p>
     }
-
-    @case (MissionStep.PARAMS) {
-      @if (selectedTemplate(); as template) {
-        <app-mission-params-step
-          [selectedTemplate]="template"
-          [initialParams]="missionParams()"
-          (params)="onParamsChanged($event)"
+    @switch (currentStep()) {
+      @case (MissionStep.TYPE) {
+        <app-mission-type-step
+          [selectedTemplate]="selectedTemplate()"
+          (templateSelected)="selectTemplate($event)"
         />
       }
-    }
 
-    @case (MissionStep.VALIDATION) {
-      @if (missionParams(); as params) {
-        <app-mission-validation-step [params]="params" />
+      @case (MissionStep.PARAMS) {
+        @if (selectedTemplate(); as template) {
+          <app-mission-params-step
+            [selectedTemplate]="template"
+            [initialParams]="missionParams()"
+            [initialPolygonSettings]="polygonSettings()"
+            [takeoffPosition]="confirmedTakeoffPosition()"
+            [isTakeoffSelectionActive]="takeoffSelectionActive()"
+            [hasPolygon]="confirmedPolygon().length > 0"
+            [polygonValidity]="polygonValidity()"
+            [isPolygonDrawingActive]="polygonDrawingActive()"
+            (takeoffSelectionRequested)="beginTakeoffPositionSelection()"
+            (polygonDrawingRequested)="beginPolygonDrawing()"
+            (polygonNameChanged)="onPolygonNameChanged($event)"
+            (polygonSettingsChanged)="onPolygonSettingsChanged($event)"
+            (params)="onParamsChanged($event)"
+          />
+        }
+      }
+
+      @case (MissionStep.VALIDATION) {
+        @if (missionParams(); as params) {
+          <app-mission-validation-step [params]="params" />
+        }
       }
     }
+  </app-stepper>
+
+  @if (discardConfirmation()) {
+    <div
+      class="absolute inset-0 z-20 grid place-items-center bg-black/40 p-4"
+      role="alertdialog"
+      aria-modal="true"
+      aria-labelledby="discard-mission-title"
+    >
+      <section class="app-card grid w-full max-w-md gap-4">
+        <h2 id="discard-mission-title" class="text-lg font-semibold">
+          Descartar configuración
+        </h2>
+        <p>Se perderán los cambios de esta misión. ¿Quieres descartarlos?</p>
+        <div class="flex justify-end gap-2">
+          <button
+            type="button"
+            class="app-btn app-btn-secondary"
+            (click)="keepConfiguring()"
+          >
+            Seguir configurando
+          </button>
+          <button type="button" class="app-btn" (click)="confirmDiscard()">
+            Descartar misión
+          </button>
+        </div>
+      </section>
+    </div>
   }
-</app-stepper>
+
+  @if (currentStep() === MissionStep.PARAMS) {
+    <div class="mission-creation-map">
+      @if (takeoffSelectionActive()) {
+        <div
+          class="map-overlay-panel absolute left-1/2 top-4 z-10 grid -translate-x-1/2 gap-3 p-3"
+        >
+          <p role="status" class="text-center text-sm">
+            @if (takeoffPositionPreview()) {
+              Haz clic para mover el punto o confirma la posición.
+            } @else {
+              Haz clic en el mapa para fijar el punto de despegue.
+            }
+          </p>
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="app-btn app-btn-secondary"
+              (click)="cancelTakeoffPositionSelection()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="app-btn"
+              [disabled]="!takeoffPositionPreview()"
+              (click)="confirmTakeoffPosition()"
+            >
+              Confirmar
+            </button>
+          </div>
+        </div>
+      }
+
+      @if (polygonDrawingActive()) {
+        <div
+          class="map-overlay-panel absolute left-1/2 top-4 z-10 grid -translate-x-1/2 gap-3 p-3"
+        >
+          <p role="status" class="text-center text-sm">
+            Haz clic para añadir puntos y arrástralos para ajustar su posición.
+          </p>
+          @if (polygonDraft().length < 3) {
+            <p role="status" class="text-center text-sm">
+              Añade al menos tres puntos para definir el área.
+            </p>
+          } @else if (polygonValidity()) {
+            <p role="status" class="text-center text-sm">Polígono válido.</p>
+          } @else {
+            <p role="status" class="text-center text-sm">
+              Polígono no válido; ajusta sus puntos.
+            </p>
+          }
+          <div class="flex justify-end gap-2">
+            <button
+              type="button"
+              class="app-btn app-btn-secondary"
+              (click)="cancelPolygonDrawing()"
+            >
+              Cancelar
+            </button>
+            <button
+              type="button"
+              class="app-btn"
+              [disabled]="polygonValidity() !== true"
+              (click)="confirmPolygonDrawing()"
+            >
+              Confirmar polígono
+            </button>
+          </div>
+        </div>
+      }
+
+      <app-mission-map
+        [path]="mapService.path()"
+        [area]="mapService.area()"
+        [items]="mapService.items()"
+        [allowPositionSelection]="takeoffSelectionActive()"
+        [positionPreview]="
+          takeoffPositionPreview() ?? confirmedTakeoffPosition()
+        "
+        [polygonVertices]="
+          polygonDrawingActive() ? polygonDraft() : confirmedPolygon()
+        "
+        [polygonValidity]="polygonValidity()"
+        [allowPolygonDrawing]="polygonDrawingActive()"
+        (positionSelected)="onTakeoffPositionSelected($event)"
+        (polygonVertexAdded)="onPolygonVertexAdded($event)"
+        (polygonVertexMoved)="onPolygonVertexMoved($event)"
+      />
+    </div>
+  }
+</div>

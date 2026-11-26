@@ -129,7 +129,14 @@ export interface LocalPoint {
   y: number;
 }
 
-export type MissionTemplate = "circular" | "rectangular" | "blank";
+export type MissionTemplate = "circular" | "rectangular" | "polygon" | "blank";
+
+export interface SurveySettings {
+  orientation: number;
+  altitude: number;
+  spacing: number;
+  speed: number;
+}
 
 export interface MissionBaseParams {
   name: string;
@@ -144,16 +151,12 @@ export interface CircularMissionParams extends MissionBaseParams {
   radius: number;
 }
 
-export interface RectangularSurveyParams {
+export interface RectangularSurveyParams extends SurveySettings {
   takeoffPosition?: Coordinate;
   width: number;
   length: number;
   latitude: number;
   longitude: number;
-  orientation: number;
-  altitude: number;
-  spacing: number;
-  speed: number;
 }
 
 export interface RectangularMissionParams
@@ -161,7 +164,15 @@ export interface RectangularMissionParams
   type: "rectangular";
 }
 
+export interface PolygonMissionParams
+  extends MissionBaseParams, SurveySettings {
+  type: "polygon";
+  takeoffPosition: Coordinate;
+  vertices: readonly Coordinate[];
+}
+
 export type MissionParams =
   | BlankMissionParams
   | CircularMissionParams
-  | RectangularMissionParams;
+  | RectangularMissionParams
+  | PolygonMissionParams;

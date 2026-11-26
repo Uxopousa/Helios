@@ -1,21 +1,309 @@
-import { Coordinate, GeoCoordinate } from "./coordinates";
-import type {
-  LocalPoint,
-  RectangularSurveyParams,
+import { Coordinate, Coordinates, GeoCoordinate } from "./coordinates";
+import {
+  PositionCommandParam,
+  type MissionCommandParams,
+  type LocalPoint,
+  type RectangularSurveyParams,
 } from "./mission-service/mission-models";
 
 const EARTH_RADIUS_METERS = 6_371_008.8;
-const MAX_LONGITUDE_DEGREES = 180;
+const HALF_TURN_DEGREES = 180;
 const FULL_ROTATION_DEGREES = 360;
-const DEGREES_TO_RADIANS = Math.PI / MAX_LONGITUDE_DEGREES;
+const DEGREES_TO_RADIANS = Math.PI / HALF_TURN_DEGREES;
 const MIN_SINE_VALUE = -1;
 const MAX_SINE_VALUE = 1;
+const MIN_POLYGON_VERTEX_COUNT = 3;
+const FLOATING_POINT_SAFETY_FACTOR = 32;
+
+export function itemPosition(params: MissionCommandParams): Coordinate {
+  return {
+    latitude: params[PositionCommandParam.LATITUDE],
+    longitude: params[PositionCommandParam.LONGITUDE],
+  };
+}
+
+interface GeometryTolerance {
+  linear: number;
+  crossProduct: number;
+}
+
+interface PolygonEdge {
+  index: number;
+  start: LocalPoint;
+  end: LocalPoint;
+}
+
+interface AdjacentEdgeVertices {
+  firstOuter: LocalPoint;
+  shared: LocalPoint;
+  secondOuter: LocalPoint;
+}
+
+type Orientation = -1 | 0 | 1;
+
+function normalizeLongitude(longitude: number): number {
+  const shiftedLongitude =
+    (longitude + HALF_TURN_DEGREES) % FULL_ROTATION_DEGREES;
+  return (
+    ((shiftedLongitude + FULL_ROTATION_DEGREES) % FULL_ROTATION_DEGREES) -
+    HALF_TURN_DEGREES
+  );
+}
+
+export function openPolygonVertices(
+  vertices: readonly Coordinate[],
+): readonly Coordinate[] {
+  if (vertices.length < 2) return vertices;
+
+  return Coordinates.equalCoordinates(vertices[0], vertices.at(-1))
+    ? vertices.slice(0, -1)
+    : vertices;
+}
+
+function getGeometryTolerance(
+  points: readonly LocalPoint[],
+): GeometryTolerance {
+  const scale = points.reduce(
+    (largest, point) => Math.max(largest, Math.abs(point.x), Math.abs(point.y)),
+    1,
+  );
+  const linear = Number.EPSILON * scale * FLOATING_POINT_SAFETY_FACTOR;
+
+  return { linear, crossProduct: linear * scale };
+}
+
+function crossProduct(
+  first: LocalPoint,
+  second: LocalPoint,
+  third: LocalPoint,
+): number {
+  return (
+    (second.x - first.x) * (third.y - first.y) -
+    (second.y - first.y) * (third.x - first.x)
+  );
+}
+
+function getOrientation(
+  first: LocalPoint,
+  second: LocalPoint,
+  third: LocalPoint,
+  tolerance: GeometryTolerance,
+): Orientation {
+  const value = crossProduct(first, second, third);
+  if (Math.abs(value) <= tolerance.crossProduct) return 0;
+  return value > 0 ? 1 : -1;
+}
+
+function isPointOnSegment(
+  point: LocalPoint,
+  start: LocalPoint,
+  end: LocalPoint,
+  tolerance: GeometryTolerance,
+): boolean {
+  return (
+    point.x >= Math.min(start.x, end.x) - tolerance.linear &&
+    point.x <= Math.max(start.x, end.x) + tolerance.linear &&
+    point.y >= Math.min(start.y, end.y) - tolerance.linear &&
+    point.y <= Math.max(start.y, end.y) + tolerance.linear
+  );
+}
+
+function hasProperSegmentIntersection(
+  orientations: readonly Orientation[],
+): boolean {
+  const [firstStart, firstEnd, secondStart, secondEnd] = orientations;
+  return (
+    firstStart !== 0 &&
+    firstEnd !== 0 &&
+    firstStart !== firstEnd &&
+    secondStart !== 0 &&
+    secondEnd !== 0 &&
+    secondStart !== secondEnd
+  );
+}
+
+function hasCollinearSegmentContact(
+  firstStart: LocalPoint,
+  firstEnd: LocalPoint,
+  secondStart: LocalPoint,
+  secondEnd: LocalPoint,
+  orientations: readonly Orientation[],
+  tolerance: GeometryTolerance,
+): boolean {
+  const [
+    firstStartOrientation,
+    firstEndOrientation,
+    secondStartOrientation,
+    secondEndOrientation,
+  ] = orientations;
+
+  return (
+    (firstStartOrientation === 0 &&
+      isPointOnSegment(secondStart, firstStart, firstEnd, tolerance)) ||
+    (firstEndOrientation === 0 &&
+      isPointOnSegment(secondEnd, firstStart, firstEnd, tolerance)) ||
+    (secondStartOrientation === 0 &&
+      isPointOnSegment(firstStart, secondStart, secondEnd, tolerance)) ||
+    (secondEndOrientation === 0 &&
+      isPointOnSegment(firstEnd, secondStart, secondEnd, tolerance))
+  );
+}
+
+function segmentsIntersect(
+  firstStart: LocalPoint,
+  firstEnd: LocalPoint,
+  secondStart: LocalPoint,
+  secondEnd: LocalPoint,
+  tolerance: GeometryTolerance,
+): boolean {
+  const orientations = [
+    getOrientation(firstStart, firstEnd, secondStart, tolerance),
+    getOrientation(firstStart, firstEnd, secondEnd, tolerance),
+    getOrientation(secondStart, secondEnd, firstStart, tolerance),
+    getOrientation(secondStart, secondEnd, firstEnd, tolerance),
+  ] as const;
+
+  return (
+    hasProperSegmentIntersection(orientations) ||
+    hasCollinearSegmentContact(
+      firstStart,
+      firstEnd,
+      secondStart,
+      secondEnd,
+      orientations,
+      tolerance,
+    )
+  );
+}
+
+function getPolygonEdges(points: readonly LocalPoint[]): PolygonEdge[] {
+  return points.map((start, index) => ({
+    index,
+    start,
+    end: points[(index + 1) % points.length],
+  }));
+}
+
+function areAdjacentEdges(
+  first: PolygonEdge,
+  second: PolygonEdge,
+  edgeCount: number,
+): boolean {
+  return (
+    second.index === first.index + 1 ||
+    (first.index === 0 && second.index === edgeCount - 1)
+  );
+}
+
+function getAdjacentEdgeVertices(
+  first: PolygonEdge,
+  second: PolygonEdge,
+): AdjacentEdgeVertices {
+  if (second.index === first.index + 1) {
+    return {
+      firstOuter: first.start,
+      shared: first.end,
+      secondOuter: second.end,
+    };
+  }
+
+  return {
+    firstOuter: first.end,
+    shared: first.start,
+    secondOuter: second.start,
+  };
+}
+
+function adjacentEdgesOverlap(
+  vertices: AdjacentEdgeVertices,
+  tolerance: GeometryTolerance,
+): boolean {
+  const { firstOuter, shared, secondOuter } = vertices;
+  const firstX = firstOuter.x - shared.x;
+  const firstY = firstOuter.y - shared.y;
+  const secondX = secondOuter.x - shared.x;
+  const secondY = secondOuter.y - shared.y;
+
+  return (
+    Math.abs(crossProduct(shared, firstOuter, secondOuter)) <=
+      tolerance.crossProduct &&
+    firstX * secondX + firstY * secondY > tolerance.linear ** 2
+  );
+}
+
+function hasInvalidEdgePair(
+  first: PolygonEdge,
+  second: PolygonEdge,
+  edges: readonly PolygonEdge[],
+  tolerance: GeometryTolerance,
+): boolean {
+  if (areAdjacentEdges(first, second, edges.length)) {
+    return adjacentEdgesOverlap(
+      getAdjacentEdgeVertices(first, second),
+      tolerance,
+    );
+  }
+
+  return segmentsIntersect(
+    first.start,
+    first.end,
+    second.start,
+    second.end,
+    tolerance,
+  );
+}
+
+function hasInvalidPairAfter(
+  first: PolygonEdge,
+  edges: readonly PolygonEdge[],
+  tolerance: GeometryTolerance,
+): boolean {
+  for (
+    let secondIndex = first.index + 1;
+    secondIndex < edges.length;
+    secondIndex++
+  ) {
+    if (hasInvalidEdgePair(first, edges[secondIndex], edges, tolerance)) {
+      return true;
+    }
+  }
+
+  return false;
+}
+
+function hasSelfIntersections(points: readonly LocalPoint[]): boolean {
+  const edges = getPolygonEdges(points);
+  const tolerance = getGeometryTolerance(points);
+
+  for (const edge of edges) {
+    if (hasInvalidPairAfter(edge, edges, tolerance)) return true;
+  }
+
+  return false;
+}
+
+function hasDistinctAdjacentVertices(vertices: readonly Coordinate[]): boolean {
+  return vertices.every((vertex, index) => {
+    const nextVertex = vertices[(index + 1) % vertices.length];
+    return !Coordinates.equalCoordinates(vertex, nextVertex);
+  });
+}
+
+function hasNonZeroArea(points: readonly LocalPoint[]): boolean {
+  const twiceArea = points.reduce((area, point, index) => {
+    const nextPoint = points[(index + 1) % points.length];
+    return area + point.x * nextPoint.y - nextPoint.x * point.y;
+  }, 0);
+  const tolerance = getGeometryTolerance(points);
+
+  return Math.abs(twiceArea) > tolerance.crossProduct * points.length;
+}
 
 export function rotatePoints(
-  points: LocalPoint[],
-  orientation: number,
+  points: readonly LocalPoint[],
+  orientationDegrees: number,
 ): LocalPoint[] {
-  const angle = orientation * DEGREES_TO_RADIANS;
+  const angle = orientationDegrees * DEGREES_TO_RADIANS;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
   return points.map((point) => ({
@@ -25,7 +313,7 @@ export function rotatePoints(
 }
 
 export function toGeoCoordinates(
-  points: LocalPoint[],
+  points: readonly LocalPoint[],
   center: GeoCoordinate,
 ): GeoCoordinate[] {
   const latitude = center.latitude * DEGREES_TO_RADIANS;
@@ -46,16 +334,74 @@ export function toGeoCoordinates(
         Math.sin(bearing) * Math.sin(distance) * Math.cos(latitude),
         Math.cos(distance) - Math.sin(latitude) * Math.sin(pointLatitude),
       );
-    const longitudeDegrees = pointLongitude / DEGREES_TO_RADIANS;
-    const longitudeOffset = FULL_ROTATION_DEGREES + MAX_LONGITUDE_DEGREES;
     return {
       latitude: pointLatitude / DEGREES_TO_RADIANS,
-      longitude:
-        ((longitudeDegrees + longitudeOffset) % FULL_ROTATION_DEGREES) -
-        MAX_LONGITUDE_DEGREES,
+      longitude: normalizeLongitude(pointLongitude / DEGREES_TO_RADIANS),
       altitude: center.altitude,
     };
   });
+}
+
+function initialBearingRadians(
+  originLatitude: number,
+  latitude: number,
+  longitudeDelta: number,
+): number {
+  return Math.atan2(
+    Math.sin(longitudeDelta) * Math.cos(latitude),
+    Math.cos(originLatitude) * Math.sin(latitude) -
+      Math.sin(originLatitude) * Math.cos(latitude) * Math.cos(longitudeDelta),
+  );
+}
+
+export function toLocalPoints(
+  coordinates: readonly Coordinate[],
+  origin: Coordinate,
+): LocalPoint[] {
+  const originLatitude = origin.latitude * DEGREES_TO_RADIANS;
+
+  return coordinates.map((coordinate) => {
+    const latitude = coordinate.latitude * DEGREES_TO_RADIANS;
+    const longitudeDelta =
+      normalizeLongitude(coordinate.longitude - origin.longitude) *
+      DEGREES_TO_RADIANS;
+    const distance = distanceBetweenCoordinates(origin, coordinate);
+    const bearing = initialBearingRadians(
+      originLatitude,
+      latitude,
+      longitudeDelta,
+    );
+
+    return {
+      x: distance * Math.sin(bearing),
+      y: distance * Math.cos(bearing),
+    };
+  });
+}
+
+export function isValidSurveyPolygon(vertices: readonly Coordinate[]): boolean {
+  if (!vertices.every(Coordinates.isValidCoordinate)) return false;
+
+  const openVertices = openPolygonVertices(vertices);
+  if (openVertices.length < MIN_POLYGON_VERTEX_COUNT) return false;
+  if (!hasDistinctAdjacentVertices(openVertices)) return false;
+
+  const points = toLocalPoints(openVertices, openVertices[0]);
+  return hasNonZeroArea(points) && !hasSelfIntersections(points);
+}
+
+export function polygonMissionArea(
+  vertices: readonly Coordinate[],
+  altitude: number,
+): GeoCoordinate[] | undefined {
+  if (!Number.isFinite(altitude) || !isValidSurveyPolygon(vertices)) {
+    return undefined;
+  }
+
+  const coordinates = openPolygonVertices(vertices).map(
+    ({ latitude, longitude }) => ({ latitude, longitude, altitude }),
+  );
+  return [...coordinates, coordinates[0]];
 }
 
 export function rectangularMissionArea(

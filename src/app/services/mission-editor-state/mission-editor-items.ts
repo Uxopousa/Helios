@@ -1,4 +1,5 @@
 import { Coordinate, Coordinates, GeoCoordinate } from "../coordinates";
+import { itemPosition } from "../mission-geometry";
 import {
   ChangeSpeedCommandParam,
   MissionCommandID,
@@ -11,6 +12,8 @@ import {
 
 import { MISSION_COMMAND_PLACEMENT } from "./mission-editor-command-catalog";
 import { EditingSession } from "./mission-editor-state.models";
+
+export { itemPosition } from "../mission-geometry";
 
 const WAYPOINT_MATCH_TOLERANCE = 1e-9;
 
@@ -103,13 +106,6 @@ export function supportsSpeedType(
 ): boolean {
   if (item.commandID !== MissionCommandID.CHANGE_SPEED) return true;
   return params[ChangeSpeedCommandParam.TYPE] === SpeedType.GROUNDSPEED;
-}
-
-export function itemPosition(params: MissionCommandParams): Coordinate {
-  return {
-    latitude: params[PositionCommandParam.LATITUDE],
-    longitude: params[PositionCommandParam.LONGITUDE],
-  };
 }
 
 export function updateTakeoffPosition(

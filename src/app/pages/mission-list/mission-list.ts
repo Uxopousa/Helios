@@ -1,4 +1,4 @@
-import { computed, inject, signal, Component } from "@angular/core";
+import { computed, inject, signal, viewChild, Component } from "@angular/core";
 import { Router } from "@angular/router";
 
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
@@ -23,6 +23,8 @@ export class MissionList {
       : DialogSize.DEFAULT,
   );
 
+  private readonly missionCreationStepper = viewChild(MissionCreationStepper);
+
   private readonly router = inject(Router);
 
   protected editMission(): void {
@@ -38,6 +40,10 @@ export class MissionList {
   protected closeDialog(): void {
     this.showDialog.set(false);
     this.currentStep.set(MissionStep.TYPE);
+  }
+
+  protected requestDialogClose(): void {
+    this.missionCreationStepper()?.requestClose();
   }
 
   protected onStepChanged(step: MissionStep): void {

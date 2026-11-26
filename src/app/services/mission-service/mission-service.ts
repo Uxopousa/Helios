@@ -3,9 +3,14 @@ import { Injectable } from "@angular/core";
 import {
   hasText,
   isIntegerInRange,
+  isPositive,
 } from "../../core/validation/code-validation";
-import { Coordinate } from "../coordinates";
+import { Coordinate, Coordinates } from "../coordinates";
 import { rotatePoints, toGeoCoordinates } from "../mission-geometry";
+import {
+  generatePolygonTransects,
+  type SurveyTransect,
+} from "../polygon-survey-geometry";
 
 import { IMissionCommand } from "./mission-commands/mission-command";
 import { MissionCommandChangeSpeed } from "./mission-commands/mission-command-change-speed";
@@ -37,17 +42,15 @@ import {
   MissionItem,
   MissionItemInput,
   MissionSurveyChanges,
+  PolygonMissionParams,
   PositionCommandParam,
   YawCommandParam,
   RectangularMissionParams,
   SpeedType,
 } from "./mission-models";
 
-const MAX_LATITUDE_DEGREES = 90;
-const MAX_LONGITUDE_DEGREES = 180;
 const FULL_ROTATION_DEGREES = 360;
 const MIN_ORIENTATION_DEGREES = 0;
-const MIN_SURVEY_VALUE = 0;
 const HALF_DIMENSION_FACTOR = 0.5;
 const MIN_PASS_INTERVALS = 1;
 const POINTS_PER_PASS = 2;
@@ -63,16 +66,11 @@ function hasPositiveSurveyDimensions(
     params.spacing,
     params.altitude,
     params.speed,
-  ].every((value) => Number.isFinite(value) && value > MIN_SURVEY_VALUE);
+  ].every(isPositive);
 }
 
 function hasValidSurveyCenter(params: Coordinate): boolean {
-  return (
-    Number.isFinite(params.latitude) &&
-    Math.abs(params.latitude) <= MAX_LATITUDE_DEGREES &&
-    Number.isFinite(params.longitude) &&
-    Math.abs(params.longitude) <= MAX_LONGITUDE_DEGREES
-  );
+  return Coordinates.isValidCoordinate(params);
 }
 
 function hasValidOrientation(orientation: number): boolean {
@@ -90,6 +88,44 @@ function hasValidRectangularParams(params: RectangularMissionParams): boolean {
     hasValidSurveyCenter(params) &&
     hasValidOrientation(params.orientation)
   );
+}
+
+function hasValidPolygonMissionParams(params: PolygonMissionParams): boolean {
+  return (
+    hasText(params.name) &&
+    Coordinates.isValidCoordinate(params.takeoffPosition) &&
+    hasValidOrientation(params.orientation) &&
+    [params.altitude, params.speed].every(isPositive)
+  );
+}
+
+function getSurveyTransectPoints(
+  groups: readonly SurveyTransect[][],
+): LocalPoint[] {
+  return groups.flatMap((group) =>
+    group.flatMap(({ start, end }) => [start, end]),
+  );
+}
+
+function getPolygonSurveyCoordinates(
+  params: PolygonMissionParams,
+): ReturnType<typeof toGeoCoordinates> | undefined {
+  const transects = generatePolygonTransects(
+    params.vertices,
+    params.spacing,
+    params.orientation,
+  );
+  if (!transects) return undefined;
+
+  const points = getSurveyTransectPoints(transects);
+  if (points.length === 0) return undefined;
+
+  const origin = params.vertices[0];
+  return toGeoCoordinates(points, {
+    latitude: origin.latitude,
+    longitude: origin.longitude,
+    altitude: params.altitude,
+  });
 }
 
 function hasValidMissionItemShape(item: MissionItem): boolean {
@@ -269,66 +305,104 @@ export class MissionService {
       rotatePoints(points, params.orientation),
       params,
     );
-    const items = this.buildRectangularMissionItems(params, coordinates);
+    const items = this.buildSurveyMissionItems(
+      params.takeoffPosition ?? params,
+      params.altitude,
+      params.speed,
+      coordinates,
+    );
     if (!items) return undefined;
 
     return { name: params.name.trim(), items };
   }
 
-  private buildRectangularMissionItems(
-    params: RectangularMissionParams,
+  createPolygonMission(params: PolygonMissionParams): Mission | undefined {
+    if (!hasValidPolygonMissionParams(params)) return undefined;
+
+    const coordinates = getPolygonSurveyCoordinates(params);
+    if (!coordinates) return undefined;
+
+    const items = this.buildSurveyMissionItems(
+      params.takeoffPosition,
+      params.altitude,
+      params.speed,
+      coordinates,
+    );
+    if (!items) return undefined;
+
+    return { name: params.name.trim(), items };
+  }
+
+  private buildSurveyMissionItems(
+    takeoffPosition: Coordinate,
+    altitude: number,
+    speed: number,
     coordinates: ReturnType<typeof toGeoCoordinates>,
   ): MissionItem[] | undefined {
     const items: MissionItem[] = [];
-    const addItem = (
-      commandID: MissionCommandID,
-      commandParams: Partial<MissionCommandParams> = {},
-    ): boolean => {
-      const item = this.createMissionItem({
-        seq: MISSION_SEQUENCE_START + items.length,
-        systemID: DEFAULT_SYSTEM_ID,
-        componentID: DEFAULT_COMPONENT_ID,
-        commandID,
-        params: commandParams,
-      });
-      if (!item) return false;
-
-      items.push(item);
-      return true;
-    };
-
-    const takeoffPosition = params.takeoffPosition ?? params;
-    if (
-      !addItem(MissionCommandID.TAKEOFF, {
-        [YawCommandParam.YAW]: NaN,
-        [PositionCommandParam.LATITUDE]: takeoffPosition.latitude,
-        [PositionCommandParam.LONGITUDE]: takeoffPosition.longitude,
-        [PositionCommandParam.ALTITUDE]: params.altitude,
-      })
-    )
+    if (!this.addTakeoffItem(items, takeoffPosition, altitude))
       return undefined;
-    if (
-      !addItem(MissionCommandID.CHANGE_SPEED, {
-        [ChangeSpeedCommandParam.TYPE]: SpeedType.GROUNDSPEED,
-        [ChangeSpeedCommandParam.SPEED]: params.speed,
-        [ChangeSpeedCommandParam.THROTTLE]: KEEP_CURRENT_THROTTLE,
-      })
-    )
-      return undefined;
-    for (const coordinate of coordinates) {
-      if (
-        !addItem(MissionCommandID.WAYPOINT, {
-          [YawCommandParam.YAW]: NaN,
-          [PositionCommandParam.LATITUDE]: coordinate.latitude,
-          [PositionCommandParam.LONGITUDE]: coordinate.longitude,
-          [PositionCommandParam.ALTITUDE]: coordinate.altitude,
-        })
-      )
-        return undefined;
-    }
-    if (!addItem(MissionCommandID.RTL)) return undefined;
+    if (!this.addSpeedChangeItem(items, speed)) return undefined;
+    if (!this.addSurveyWaypoints(items, coordinates)) return undefined;
+    if (!this.addMissionItem(items, MissionCommandID.RTL)) return undefined;
 
     return items;
+  }
+
+  private addMissionItem(
+    items: MissionItem[],
+    commandID: MissionCommandID,
+    params: Partial<MissionCommandParams> = {},
+  ): boolean {
+    const item = this.createMissionItem({
+      seq: MISSION_SEQUENCE_START + items.length,
+      systemID: DEFAULT_SYSTEM_ID,
+      componentID: DEFAULT_COMPONENT_ID,
+      commandID,
+      params,
+    });
+    if (!item) return false;
+
+    items.push(item);
+    return true;
+  }
+
+  private addTakeoffItem(
+    items: MissionItem[],
+    position: Coordinate,
+    altitude: number,
+  ): boolean {
+    return this.addMissionItem(items, MissionCommandID.TAKEOFF, {
+      [YawCommandParam.YAW]: NaN,
+      [PositionCommandParam.LATITUDE]: position.latitude,
+      [PositionCommandParam.LONGITUDE]: position.longitude,
+      [PositionCommandParam.ALTITUDE]: altitude,
+    });
+  }
+
+  private addSpeedChangeItem(items: MissionItem[], speed: number): boolean {
+    return this.addMissionItem(items, MissionCommandID.CHANGE_SPEED, {
+      [ChangeSpeedCommandParam.TYPE]: SpeedType.GROUNDSPEED,
+      [ChangeSpeedCommandParam.SPEED]: speed,
+      [ChangeSpeedCommandParam.THROTTLE]: KEEP_CURRENT_THROTTLE,
+    });
+  }
+
+  private addSurveyWaypoints(
+    items: MissionItem[],
+    coordinates: ReturnType<typeof toGeoCoordinates>,
+  ): boolean {
+    for (const coordinate of coordinates) {
+      const added = this.addMissionItem(items, MissionCommandID.WAYPOINT, {
+        [YawCommandParam.YAW]: NaN,
+        [PositionCommandParam.LATITUDE]: coordinate.latitude,
+        [PositionCommandParam.LONGITUDE]: coordinate.longitude,
+        [PositionCommandParam.ALTITUDE]: coordinate.altitude,
+      });
+      if (!added) return false;
+    }
+
+    return true;
   }
 
   private instantiateCommand(
