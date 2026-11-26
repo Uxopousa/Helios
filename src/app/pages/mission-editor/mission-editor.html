@@ -34,11 +34,14 @@
       <section class="flex min-w-0 flex-col gap-4">
         <div class="mission-map-wrapper">
           <app-mission-map
-            [path]="mapService.path()"
-            [area]="mapService.area()"
+            [path]="polygonPreviewPath() ?? mapService.path()"
+            [area]="polygonPreviewArea() ?? mapService.area()"
+            [polygonVertices]="polygonPreviewVertices() ?? editablePolygonVertices() ?? []"
+            [polygonValidity]="polygonPreviewValidity()"
             [editablePolygonVertices]="editablePolygonVertices()"
+            (polygonVertexDragging)="onPolygonVertexDragging($event)"
             (polygonVertexMoved)="onPolygonVertexMoved($event)"
-            [items]="mapService.items()"
+            [items]="polygonPreviewVertices() ? [] : mapService.items()"
             [isEditable]="true"
             [allowPointInsertion]="placingMapItem()"
             [allowPositionSelection]="isSelectingBlankTakeoff()"

@@ -207,7 +207,7 @@ export class MissionEditorState {
     });
     if (!next) return false;
 
-    this.commitSession(next, true);
+    this.commitSession(next);
     return true;
   }
 

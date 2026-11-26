@@ -27,7 +27,7 @@ import { Router, RouterLink } from "@angular/router";
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
 import { ToastService } from "../../core/components/toast/toast.service";
 import { hasText } from "../../core/validation/code-validation";
-import { Coordinate } from "../../services/coordinates";
+import { Coordinate, type GeoCoordinate } from "../../services/coordinates";
 import { MapService } from "../../services/map-service/map-service";
 import {
   MISSION_COMMAND_PLACEMENT,
@@ -40,10 +40,20 @@ import {
   haveSameSurveySettings,
 } from "../../services/mission-editor-state/mission-editor-survey";
 import {
+  isValidSurveyPolygon,
+  movePolygonVertex,
+  openPolygonVertices,
+  polygonMissionArea,
+  rectangularAreaAfterVertexMove,
+  rectangularMissionArea,
+  rectangularSurveyOutline,
+} from "../../services/mission-geometry";
+import {
   MissionCommandID,
   MissionCommandParams,
   MissionItem,
   PositionCommandParam,
+  RectangularMissionParams,
   RectangularSurveyParams,
   SurveySettings,
 } from "../../services/mission-service/mission-models";
@@ -219,6 +229,19 @@ export class MissionEditor implements OnDestroy {
   protected readonly editablePolygonVertices = signal<
     readonly Coordinate[] | undefined
   >(undefined);
+  protected readonly polygonPreviewVertices = signal<
+    readonly Coordinate[] | undefined
+  >(undefined);
+  protected readonly polygonPreviewPath = signal<
+    readonly GeoCoordinate[] | undefined
+  >(undefined);
+  protected readonly polygonPreviewArea = signal<
+    readonly GeoCoordinate[] | undefined
+  >(undefined);
+  protected readonly polygonPreviewValidity = computed(() => {
+    const vertices = this.polygonPreviewVertices();
+    return vertices ? isValidSurveyPolygon(vertices) : undefined;
+  });
 
   protected readonly DialogSize = DialogSize;
   protected readonly MissionCommandID = MissionCommandID;
@@ -320,7 +343,11 @@ export class MissionEditor implements OnDestroy {
     effect(() => {
       const params = this.editorState.params();
       this.editablePolygonVertices.set(
-        params?.type === "polygon" ? params.vertices : undefined,
+        params?.type === "polygon"
+          ? params.vertices
+          : params?.type === "rectangular"
+            ? openPolygonVertices(rectangularSurveyOutline(params))
+            : undefined,
       );
     });
     effect(() => {
@@ -474,13 +501,47 @@ export class MissionEditor implements OnDestroy {
     this.mapService.clearPath();
   }
 
+  onPolygonVertexDragging(event: PolygonVertexMovement): void {
+    const params = this.editorState.params();
+    if (params?.type === "rectangular") {
+      this.previewRectangleVertex(params, event);
+      return;
+    }
+    if (params?.type !== "polygon") return;
+
+    const vertices = movePolygonVertex(
+      params.vertices,
+      event.index,
+      event.position,
+    );
+    if (!vertices) return;
+
+    this.polygonPreviewVertices.set(vertices);
+    const area = polygonMissionArea(vertices, params.altitude);
+    const mission = area
+      ? this.missionService.createPolygonMission({ ...params, vertices })
+      : undefined;
+    this.polygonPreviewArea.set(area ?? []);
+    this.polygonPreviewPath.set(
+      mission ? this.mapService.pathForMission(mission) : [],
+    );
+  }
+
   onPolygonVertexMoved(event: PolygonVertexMovement): void {
-    if (this.editorState.params()?.type !== "polygon") return;
+    const params = this.editorState.params();
+    if (params?.type === "rectangular") {
+      this.commitRectangleVertex(params, event);
+      return;
+    }
+    if (params?.type !== "polygon") return;
 
     const updated = this.editorState.updatePolygonVertex(
       event.index,
       event.position,
     );
+    this.polygonPreviewVertices.set(undefined);
+    this.polygonPreviewPath.set(undefined);
+    this.polygonPreviewArea.set(undefined);
     const currentParams = this.editorState.params();
     this.editablePolygonVertices.set(
       currentParams?.type === "polygon"
@@ -601,6 +662,69 @@ export class MissionEditor implements OnDestroy {
   protected cancelCreation(): void {
     void this.router.navigateByUrl("/mission-list");
   }
+  private previewRectangleVertex(
+    params: RectangularMissionParams,
+    event: PolygonVertexMovement,
+  ): void {
+    const geometry = rectangularAreaAfterVertexMove(
+      openPolygonVertices(rectangularSurveyOutline(params)),
+      event.index,
+      event.position,
+      params.orientation,
+    );
+    if (!geometry) return;
+
+    this.polygonPreviewVertices.set(
+      openPolygonVertices(rectangularSurveyOutline(geometry)),
+    );
+    const previewParams = { ...params, ...geometry };
+    const mission = this.missionService.createRectangularMission(previewParams);
+    this.polygonPreviewArea.set(
+      mission ? rectangularMissionArea(previewParams) : [],
+    );
+    this.polygonPreviewPath.set(
+      mission ? this.mapService.pathForMission(mission) : [],
+    );
+  }
+
+  private commitRectangleVertex(
+    params: RectangularMissionParams,
+    event: PolygonVertexMovement,
+  ): void {
+    const geometry = rectangularAreaAfterVertexMove(
+      openPolygonVertices(rectangularSurveyOutline(params)),
+      event.index,
+      event.position,
+      params.orientation,
+    );
+    this.clearPolygonPreview();
+    if (
+      !geometry ||
+      !this.editorState.updateRectangularParams({ ...params, ...geometry })
+    ) {
+      this.restoreEditableSurveyVertices();
+      return;
+    }
+    this.restoreEditableSurveyVertices();
+  }
+
+  private clearPolygonPreview(): void {
+    this.polygonPreviewVertices.set(undefined);
+    this.polygonPreviewPath.set(undefined);
+    this.polygonPreviewArea.set(undefined);
+  }
+
+  private restoreEditableSurveyVertices(): void {
+    const params = this.editorState.params();
+    this.editablePolygonVertices.set(
+      params?.type === "polygon"
+        ? [...params.vertices]
+        : params?.type === "rectangular"
+          ? openPolygonVertices(rectangularSurveyOutline(params))
+          : undefined,
+    );
+  }
+
   private addSelectedItem(position?: Coordinate): void {
     const previous = this.editorState.mission();
     this.editorState.addItem(this.selectedCommand(), position);
