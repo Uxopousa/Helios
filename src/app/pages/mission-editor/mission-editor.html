@@ -34,6 +34,7 @@
       <section class="flex min-w-0 flex-col gap-4">
         <div class="mission-map-wrapper">
           <app-mission-map
+            [flightPath]="polygonPreviewPath() ?? mapService.path()"
             [path]="polygonPreviewPath() ?? mapService.path()"
             [area]="polygonPreviewArea() ?? mapService.area()"
             [polygonVertices]="polygonPreviewVertices() ?? editablePolygonVertices() ?? []"

@@ -86,6 +86,7 @@
     </div>
     <section class="mt-4">
       <app-mission-map
+        [flightPath]="mapService.path()"
         [path]="mapService.path()"
         [area]="mapService.area()"
         [items]="mapService.items()"

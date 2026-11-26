@@ -13,6 +13,7 @@ import {
   AttributionControl,
   type GeoJSONSource,
   type GeoJSONSourceSpecification,
+  type IControl,
   LngLatBounds,
   Map as MapLibreMap,
   type MapMouseEvent,
@@ -21,13 +22,18 @@ import {
   type StyleSpecification,
 } from "maplibre-gl";
 
-import { Coordinate, Coordinates } from "../../services/coordinates";
+import {
+  Coordinate,
+  Coordinates,
+  type GeoCoordinate,
+} from "../../services/coordinates";
 import { MapMissionItem } from "../../services/map-service/map-models";
 import {
   distanceBetweenCoordinates,
   openPolygonVertices,
 } from "../../services/mission-geometry";
 
+import { MissionFlightLayer } from "./mission-flight-layer";
 import type {
   MissionItemPosition,
   PolygonVertexMovement,
@@ -48,6 +54,42 @@ type MissionGeoJSON = Extract<
   GeoJSONSourceSpecification["data"],
   { type: "FeatureCollection" }
 >;
+
+class FlightViewControl implements IControl {
+  private readonly button = document.createElement("button");
+  private readonly container = document.createElement("div");
+
+  constructor(private readonly toggle: () => void) {
+    this.button.type = "button";
+    this.button.textContent = "3D";
+    this.button.title = "Mostrar recorrido en 3D";
+    this.button.setAttribute("aria-label", this.button.title);
+    this.button.setAttribute("aria-pressed", "false");
+    this.button.disabled = true;
+    this.button.addEventListener("click", this.toggle);
+    this.container.className = "maplibregl-ctrl maplibregl-ctrl-group";
+    this.container.append(this.button);
+  }
+
+  setState(active: boolean, enabled: boolean): void {
+    this.button.disabled = !enabled;
+    this.button.textContent = active ? "2D" : "3D";
+    this.button.title = active
+      ? "Mostrar recorrido en 2D"
+      : "Mostrar recorrido en 3D";
+    this.button.setAttribute("aria-label", this.button.title);
+    this.button.setAttribute("aria-pressed", String(active));
+  }
+
+  onAdd(): HTMLElement {
+    return this.container;
+  }
+
+  onRemove(): void {
+    this.button.removeEventListener("click", this.toggle);
+    this.container.remove();
+  }
+}
 
 function createInitialStyle(): StyleSpecification {
   return {
@@ -195,10 +237,15 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   readonly allowItemDragging = input(false);
   readonly itemMoved = output<MissionItemPosition>();
   readonly path = input<readonly Coordinate[]>([]);
+  readonly flightPath = input<readonly GeoCoordinate[] | undefined>(undefined);
   readonly area = input<readonly Coordinate[]>([]);
   readonly isEditable = input<boolean>(false);
 
   private map?: MapLibreMap;
+  private flightLayer?: MissionFlightLayer;
+  private flightViewControl?: FlightViewControl;
+  private flightViewActive = false;
+  private pitchBeforeFlightView = 0;
   private initialViewportSet = false;
   private readonly markers: Marker[] = [];
   private readonly polygonVertexMarkers: Marker[] = [];
@@ -241,6 +288,10 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
     map.addControl(new AttributionControl(), "bottom-left");
     map.addControl(new NavigationControl({ showZoom: false }), "bottom-right");
+    this.flightViewControl = new FlightViewControl(() =>
+      this.toggleFlightView(),
+    );
+    map.addControl(this.flightViewControl, "bottom-right");
 
     this.updateCursor();
     this.registerMapEvents(map);
@@ -253,6 +304,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   ngOnChanges(changes: SimpleChanges): void {
     this.updateCursorOnChanges(changes);
     this.updateGeometryOnChanges(changes);
+    this.updateFlightPathOnChanges(changes);
     this.updateMarkersOnChanges(changes);
     this.updatePolygonOnChanges(changes);
     if (changes["positionPreview"]) this.updatePositionPreviewMarker();
@@ -269,6 +321,58 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.positionPreviewMarker = undefined;
     this.resizeObserver = undefined;
     this.map = undefined;
+    this.flightLayer = undefined;
+    this.flightViewControl = undefined;
+  }
+
+  private updateFlightPathOnChanges(changes: SimpleChanges): void {
+    if (!changes["flightPath"] && !changes["items"]) return;
+    this.updateFlightPath();
+  }
+
+  private updateFlightPath(): void {
+    const path = this.flightPath();
+    const home = this.items().find((item) => item.kind === "takeoff");
+    const hasFlightPath = home !== undefined && (path?.length ?? 0) > 0;
+
+    if (!hasFlightPath && this.flightViewActive) this.setFlightView(false);
+
+    this.flightLayer?.setPath(path ?? [], home);
+    this.flightLayer?.setVisible(hasFlightPath && this.flightViewActive);
+    this.setMissionRouteVisibility(!this.flightViewActive);
+    this.flightViewControl?.setState(this.flightViewActive, hasFlightPath);
+  }
+
+  private toggleFlightView(): void {
+    this.setFlightView(!this.flightViewActive);
+    this.updateFlightPath();
+  }
+
+  private setFlightView(active: boolean): void {
+    const map = this.map;
+    if (!map || this.flightViewActive === active) return;
+
+    if (active) this.pitchBeforeFlightView = map.getPitch();
+    this.flightViewActive = active;
+    map.setPitch(active ? 60 : this.pitchBeforeFlightView);
+  }
+
+  private setMissionRouteVisibility(visible: boolean): void {
+    const map = this.map;
+    if (!map) return;
+
+    const visibility = visible ? "visible" : "none";
+    this.setLayerVisibility("mission-route-outline", visibility);
+    this.setLayerVisibility("mission-route", visibility);
+  }
+
+  private setLayerVisibility(
+    layerId: string,
+    visibility: "visible" | "none",
+  ): void {
+    const map = this.map;
+    if (!map?.getLayer(layerId)) return;
+    map.setLayoutProperty(layerId, "visibility", visibility);
   }
 
   private registerMapEvents(map: MapLibreMap): void {
@@ -386,6 +490,9 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
     this.addMissionLayers(this.map);
     this.addPolygonDraftLayers(this.map);
+    this.flightLayer = new MissionFlightLayer();
+    this.map.addLayer(this.flightLayer);
+    this.updateFlightPath();
     this.fitInitialPath();
   }
 
