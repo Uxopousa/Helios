@@ -57,7 +57,7 @@ import { FloatingPanel } from "./floating-panel/floating-panel";
 import { MapCommandForm } from "./map-command-form/map-command-form";
 import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
 
-const MISSION_VALIDATION_TOAST_DURATION_MS = 6000;
+const MISSION_VALIDATION_TOAST_DURATION_MS = 3000;
 @Component({
   selector: "app-mission-editor",
   standalone: true,

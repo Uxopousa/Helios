@@ -232,7 +232,7 @@ export class MissionEditorState {
     this.lastFieldEditAt = undefined;
     const session = this.session();
     if (!session || !this.canInsertItem()) return;
-    const seq = insertionSequence(session, commandID);
+    const seq = insertionSequence(session);
     const item = this.buildNewItem(commandID, seq, position);
     if (!item) return;
     const items = session.mission.items.slice();

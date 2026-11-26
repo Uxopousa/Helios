@@ -80,12 +80,8 @@ export function resequenceItems(items: readonly MissionItem[]): MissionItem[] {
   return items.map((item, seq) => (item.seq === seq ? item : { ...item, seq }));
 }
 
-export function insertionSequence(
-  session: EditingSession,
-  commandID: MissionCommandID,
-): number {
+export function insertionSequence(session: EditingSession): number {
   const rtlSeq = session.mission.items.length - 1;
-  if (MISSION_COMMAND_PLACEMENT[commandID] !== "list") return rtlSeq;
   if (session.selectedItemSeq === undefined) return rtlSeq;
   return Math.min(session.selectedItemSeq + 1, rtlSeq);
 }
