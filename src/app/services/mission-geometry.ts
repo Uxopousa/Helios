@@ -50,6 +50,30 @@ function normalizeLongitude(longitude: number): number {
   );
 }
 
+export function movePolygonVertex(
+  vertices: readonly Coordinate[],
+  index: number,
+  position: Coordinate,
+): readonly Coordinate[] | undefined {
+  const openVertices = openPolygonVertices(vertices);
+  if (
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= openVertices.length ||
+    !Coordinates.isValidCoordinate(position)
+  )
+    return undefined;
+
+  if (Coordinates.equalCoordinates(openVertices[index], position))
+    return vertices;
+
+  const wasClosed = openVertices.length !== vertices.length;
+  const movedVertices = openVertices.map((vertex, vertexIndex) =>
+    vertexIndex === index ? { ...position } : vertex,
+  );
+  return wasClosed ? [...movedVertices, movedVertices[0]] : movedVertices;
+}
+
 export function openPolygonVertices(
   vertices: readonly Coordinate[],
 ): readonly Coordinate[] {

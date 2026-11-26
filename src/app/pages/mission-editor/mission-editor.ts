@@ -46,7 +46,10 @@ import { MissionCreationStepper } from "../mission-creation-stepper/mission-crea
 import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
 import { MissionMap } from "../mission-map/mission-map";
-import { MissionItemPosition } from "../mission-map/mission-map.models";
+import {
+  MissionItemPosition,
+  type PolygonVertexMovement,
+} from "../mission-map/mission-map.models";
 import { MissionTable } from "../mission-table/mission-table";
 
 import { MissionCommandPalette } from "./command-palette/mission-command-palette";
@@ -154,8 +157,11 @@ export class MissionEditor implements OnDestroy {
   readonly surveyParams = signal<RectangularSurveyParams | undefined>(
     undefined,
   );
-
   readonly commandLabel = missionCommandLabel;
+
+  protected readonly editablePolygonVertices = signal<
+    readonly Coordinate[] | undefined
+  >(undefined);
 
   protected readonly DialogSize = DialogSize;
   protected readonly MissionCommandID = MissionCommandID;
@@ -232,6 +238,12 @@ export class MissionEditor implements OnDestroy {
         this.missionName.setValue(name, { emitEvent: false });
     });
     effect(() => this.surveyParams.set(this.initialSurveyParams()));
+    effect(() => {
+      const params = this.editorState.params();
+      this.editablePolygonVertices.set(
+        params?.type === "polygon" ? params.vertices : undefined,
+      );
+    });
     effect(() => {
       this.editorState.selectedItem();
       this.itemFormError.set(undefined);
@@ -320,6 +332,28 @@ export class MissionEditor implements OnDestroy {
 
   addMapItem(position: Coordinate): void {
     if (this.placingMapItem()) this.addSelectedItem(position);
+  }
+
+  onPolygonVertexMoved(event: PolygonVertexMovement): void {
+    if (this.editorState.params()?.type !== "polygon") return;
+
+    const updated = this.editorState.updatePolygonVertex(
+      event.index,
+      event.position,
+    );
+    const currentParams = this.editorState.params();
+    this.editablePolygonVertices.set(
+      currentParams?.type === "polygon"
+        ? [...currentParams.vertices]
+        : undefined,
+    );
+    if (updated) return;
+
+    this.toast.show(
+      "No se puede mover el vértice porque el polígono no genera una misión válida.",
+      MISSION_VALIDATION_TOAST_DURATION_MS,
+      "warning",
+    );
   }
 
   moveMapItem(position: MissionItemPosition): void {

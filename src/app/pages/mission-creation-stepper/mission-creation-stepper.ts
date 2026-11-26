@@ -16,6 +16,7 @@ import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
   isValidSurveyPolygon,
+  movePolygonVertex,
   polygonMissionArea,
 } from "../../services/mission-geometry";
 import {
@@ -31,6 +32,7 @@ import { MissionParamsStep } from "../mission-creation-stepper/mission-params-st
 import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/mission-type-step";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
 import { MissionMap } from "../mission-map/mission-map";
+import type { PolygonVertexMovement } from "../mission-map/mission-map.models";
 
 import {
   MISSION_BUTTON_LABELS,
@@ -246,19 +248,17 @@ export class MissionCreationStepper {
     this.polygonDraft.update((vertices) => [...vertices, position]);
   }
 
-  protected onPolygonVertexMoved(event: {
-    index: number;
-    position: Coordinate;
-  }): void {
+  protected onPolygonVertexMoved(event: PolygonVertexMovement): void {
     const vertices = this.polygonDrawingActive()
       ? this.polygonDraft
       : this.confirmedPolygon;
 
-    vertices.update((current) =>
-      current.map((vertex, index) =>
-        index === event.index ? event.position : vertex,
-      ),
+    const movedVertices = movePolygonVertex(
+      vertices(),
+      event.index,
+      event.position,
     );
+    if (movedVertices) vertices.set(movedVertices);
   }
 
   protected confirmPolygonDrawing(): void {
@@ -460,10 +460,7 @@ export class MissionCreationStepper {
         return this.takeoffSelectionActive() || this.polygonDrawingActive();
       }
       case MissionButtonId.EDIT:
-        return (
-          this.generatedMission() === undefined ||
-          this.missionParams()?.type === "polygon"
-        );
+        return this.generatedMission() === undefined;
       case MissionButtonId.SAVE:
         return true;
       default:

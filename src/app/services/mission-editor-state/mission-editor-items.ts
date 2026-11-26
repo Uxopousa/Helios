@@ -131,6 +131,7 @@ export function updateWaypointSurveyArea(
   params: MissionCommandParams,
 ): readonly GeoCoordinate[] {
   if (item.commandID !== MissionCommandID.WAYPOINT) return session.surveyArea;
+  if (session.params.type === "polygon") return session.surveyArea;
   if (session.manualItemSeqs.includes(item.seq)) return session.surveyArea;
   const previous = itemPosition(item.params);
   return session.surveyArea.map((point) => {

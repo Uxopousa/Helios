@@ -1,8 +1,12 @@
 import { computed, inject, signal, Injectable } from "@angular/core";
 
 import { hasText } from "../../core/validation/code-validation";
-import { Coordinate } from "../coordinates";
-import { rectangularMissionArea } from "../mission-geometry";
+import { Coordinate, type GeoCoordinate } from "../coordinates";
+import {
+  movePolygonVertex,
+  polygonMissionArea,
+  rectangularMissionArea,
+} from "../mission-geometry";
 import {
   MISSION_SEQUENCE_MAX,
   PHOTO_CAPTURE_FIRST_SEQUENCE,
@@ -34,12 +38,25 @@ import {
 } from "./mission-editor-items";
 import { EditingSession } from "./mission-editor-state.models";
 import {
+  createPolygonSurveySession,
   createSurveySession,
   haveSameSurveyParams,
   isRectangularSession,
 } from "./mission-editor-survey";
 
 const HISTORY_GROUP_DELAY_MS = 500;
+
+function surveyAreaFor(params: MissionParams): GeoCoordinate[] {
+  switch (params.type) {
+    case "rectangular":
+      return rectangularMissionArea(params);
+    case "polygon":
+      return polygonMissionArea(params.vertices, params.altitude) ?? [];
+    default:
+      return [];
+  }
+}
+
 @Injectable({ providedIn: "root" })
 export class MissionEditorState {
   readonly loadError = computed(() => this.loadErrorState());
@@ -70,8 +87,7 @@ export class MissionEditorState {
     this.session.set({
       ...structuredClone({ mission, params }),
       manualItemSeqs: [],
-      surveyArea:
-        params.type === "rectangular" ? rectangularMissionArea(params) : [],
+      surveyArea: surveyAreaFor(params),
     });
     return true;
   }
@@ -130,6 +146,27 @@ export class MissionEditorState {
 
     const next = createSurveySession(this.missionService, session, params);
     if (!next) return false;
+    this.commitSession(next, true);
+    return true;
+  }
+
+  updatePolygonVertex(index: number, position: Coordinate): boolean {
+    const session = this.session();
+    if (session?.params.type !== "polygon") return false;
+
+    const vertices = movePolygonVertex(
+      session.params.vertices,
+      index,
+      position,
+    );
+    if (!vertices) return false;
+    const next = createPolygonSurveySession(
+      this.missionService,
+      session,
+      vertices,
+    );
+    if (!next) return false;
+
     this.commitSession(next, true);
     return true;
   }
@@ -309,7 +346,7 @@ export class MissionEditorState {
 
     if (commandID === MissionCommandID.CHANGE_SPEED) {
       const survey = this.params();
-      if (survey?.type === "rectangular")
+      if (survey?.type === "rectangular" || survey?.type === "polygon")
         params[ChangeSpeedCommandParam.SPEED] = survey.speed;
     }
 
@@ -320,7 +357,8 @@ export class MissionEditorState {
 
   private defaultAltitude(): number {
     const params = this.params();
-    if (params?.type === "rectangular") return params.altitude;
+    if (params?.type === "rectangular" || params?.type === "polygon")
+      return params.altitude;
     const items = this.mission()?.items ?? [];
     for (let index = items.length - 1; index >= 0; index--) {
       const item = items[index];

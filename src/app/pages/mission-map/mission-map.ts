@@ -24,7 +24,10 @@ import {
 import { Coordinate, Coordinates } from "../../services/coordinates";
 import { MapMissionItem } from "../../services/map-service/map-models";
 
-import { MissionItemPosition } from "./mission-map.models";
+import type {
+  MissionItemPosition,
+  PolygonVertexMovement,
+} from "./mission-map.models";
 
 const MAX_MAP_ZOOM = 18;
 const MARKER_SPACING_PX = 42;
@@ -135,13 +138,13 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   readonly allowPositionSelection = input(false);
   readonly positionSelected = output<Coordinate>();
   readonly polygonVertices = input<readonly Coordinate[]>([]);
+  readonly editablePolygonVertices = input<readonly Coordinate[] | undefined>(
+    undefined,
+  );
   readonly polygonValidity = input<boolean | undefined>(undefined);
   readonly allowPolygonDrawing = input(false);
   readonly polygonVertexAdded = output<Coordinate>();
-  readonly polygonVertexMoved = output<{
-    index: number;
-    position: Coordinate;
-  }>();
+  readonly polygonVertexMoved = output<PolygonVertexMovement>();
   readonly positionPreview = input<Coordinate>();
   readonly allowItemDragging = input(false);
   readonly itemMoved = output<MissionItemPosition>();
@@ -262,14 +265,20 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private updatePolygonOnChanges(changes: SimpleChanges): void {
-    if (!changes["polygonVertices"] && !changes["polygonValidity"]) return;
+    if (
+      !changes["polygonVertices"] &&
+      !changes["editablePolygonVertices"] &&
+      !changes["polygonValidity"]
+    )
+      return;
 
     if (changes["polygonVertices"]) {
       this.map
         ?.getSource<GeoJSONSource>("polygon-draft")
         ?.setData(this.createPolygonDraftData());
-      this.renderPolygonVertexMarkers();
     }
+    if (changes["polygonVertices"] || changes["editablePolygonVertices"])
+      this.renderPolygonVertexMarkers();
     this.updatePolygonAppearance();
   }
 
@@ -374,7 +383,8 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     const map = this.map;
     if (!map) return;
 
-    for (const [index, position] of this.polygonVertices().entries()) {
+    const vertices = this.editablePolygonVertices() ?? this.polygonVertices();
+    for (const [index, position] of vertices.entries()) {
       const marker = this.createPolygonVertexMarker(map, position, index);
       this.polygonVertexMarkers.push(marker);
     }

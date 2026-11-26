@@ -36,6 +36,8 @@
           <app-mission-map
             [path]="mapService.path()"
             [area]="mapService.area()"
+            [editablePolygonVertices]="editablePolygonVertices()"
+            (polygonVertexMoved)="onPolygonVertexMoved($event)"
             [items]="mapService.items()"
             [isEditable]="true"
             [allowPointInsertion]="placingMapItem()"

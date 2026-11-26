@@ -1,6 +1,11 @@
-import { Coordinates } from "../coordinates";
+import {
+  Coordinates,
+  type Coordinate,
+  type GeoCoordinate,
+} from "../coordinates";
 import {
   distanceBetweenCoordinates,
+  polygonMissionArea,
   rectangularMissionArea,
 } from "../mission-geometry";
 import {
@@ -9,6 +14,7 @@ import {
   MissionCommandID,
   MissionItem,
   MissionSurveyChanges,
+  type PolygonMissionParams,
   RectangularMissionParams,
   RectangularSurveyParams,
 } from "../mission-service/mission-models";
@@ -97,6 +103,12 @@ function findClosestWaypoint(
   return closest;
 }
 
+function generatedWaypoints(generated: Mission): MissionItem[] {
+  return generated.items.filter(
+    (item) => item.commandID === MissionCommandID.WAYPOINT,
+  );
+}
+
 function groupManualItems(
   session: EditingSession,
   generated: Mission,
@@ -105,9 +117,7 @@ function groupManualItems(
   const generatedByCommand = new Map(
     generated.items.map((item) => [item.commandID, item]),
   );
-  const waypoints = generated.items.filter(
-    (item) => item.commandID === MissionCommandID.WAYPOINT,
-  );
+  const waypoints = generatedWaypoints(generated);
   const groups: ManualItemGroups = {
     positions: [],
     actions: new Map(),
@@ -119,9 +129,11 @@ function groupManualItems(
     if (!manualSequences.has(item.seq)) {
       if (item.commandID === MissionCommandID.RTL) continue;
       needsWaypointMatch = item.commandID === MissionCommandID.WAYPOINT;
-      anchor = needsWaypointMatch
-        ? item
-        : (generatedByCommand.get(item.commandID) ?? generated.items[0]);
+      if (needsWaypointMatch) {
+        anchor = item;
+      } else {
+        anchor = generatedByCommand.get(item.commandID) ?? generated.items[0];
+      }
       continue;
     }
     groups.manualItems.add(item);
@@ -142,12 +154,48 @@ function groupManualItems(
   return groups;
 }
 
+function replacementForSelectedItem(
+  selected: MissionItem,
+  generated: Mission,
+): MissionItem | undefined {
+  if (selected.commandID === MissionCommandID.WAYPOINT)
+    return findClosestWaypoint(selected, generatedWaypoints(generated));
+
+  return generated.items.find((item) => item.commandID === selected.commandID);
+}
+
+function selectedItemSequence(
+  session: EditingSession,
+  generated: Mission,
+  ordered: readonly MissionItem[],
+): number | undefined {
+  const selected = session.mission.items[session.selectedItemSeq ?? -1];
+  if (!selected) return undefined;
+
+  const preservedIndex = ordered.indexOf(selected);
+  if (preservedIndex >= 0) return preservedIndex;
+
+  const replacement = replacementForSelectedItem(selected, generated);
+  if (!replacement) return undefined;
+
+  const replacementIndex = ordered.indexOf(replacement);
+  return replacementIndex >= 0 ? replacementIndex : undefined;
+}
+
 function mergeManualItems(
-  session: RectangularEditingSession,
+  session: EditingSession,
   generated: Mission,
 ): ItemLayout {
   if (session.manualItemSeqs.length === 0)
-    return { items: generated.items, manualItemSeqs: [] };
+    return {
+      items: generated.items,
+      manualItemSeqs: [],
+      selectedItemSeq: selectedItemSequence(
+        session,
+        generated,
+        generated.items,
+      ),
+    };
 
   const groups = groupManualItems(session, generated);
   const ordered = [
@@ -155,20 +203,17 @@ function mergeManualItems(
     ...groups.positions,
   ].flatMap((item) => [item, ...(groups.actions.get(item) ?? [])]);
   ordered.push(generated.items[generated.items.length - 1]);
-  const selected = session.mission.items[session.selectedItemSeq ?? -1];
   const items: MissionItem[] = [];
   const manualItemSeqs: number[] = [];
-  let selectedItemSeq: number | undefined;
   for (const [seq, item] of ordered.entries()) {
-    if (item === selected) selectedItemSeq = seq;
-    if (!groups.manualItems.has(item)) {
-      items.push(item.seq === seq ? item : { ...item, seq });
-      continue;
-    }
-    manualItemSeqs.push(seq);
+    if (groups.manualItems.has(item)) manualItemSeqs.push(seq);
     items.push(item.seq === seq ? item : { ...item, seq });
   }
-  return { items, manualItemSeqs, selectedItemSeq };
+  return {
+    items,
+    manualItemSeqs,
+    selectedItemSeq: selectedItemSequence(session, generated, ordered),
+  };
 }
 
 function updateSurveyItems(
@@ -217,6 +262,42 @@ export function createSurveySession(
   };
 }
 
+function finishSurveyRegeneration(
+  session: EditingSession,
+  params: PolygonMissionParams | RectangularMissionParams,
+  layout: ItemLayout,
+  surveyArea: readonly GeoCoordinate[],
+): EditingSession | undefined {
+  if (layout.items.length - 1 > MISSION_SEQUENCE_MAX) return undefined;
+  return {
+    ...session,
+    params,
+    mission: { ...session.mission, items: layout.items },
+    manualItemSeqs: layout.manualItemSeqs,
+    selectedItemSeq: layout.selectedItemSeq,
+    surveyArea,
+  };
+}
+
+export function createPolygonSurveySession(
+  missionService: MissionService,
+  session: EditingSession,
+  vertices: readonly Coordinate[],
+): EditingSession | undefined {
+  if (session.params.type !== "polygon") return undefined;
+  if (Coordinates.equalCoordinateLists(session.params.vertices, vertices))
+    return session;
+
+  const params: PolygonMissionParams = { ...session.params, vertices };
+  const surveyArea = polygonMissionArea(vertices, params.altitude);
+  if (!surveyArea) return undefined;
+  const generated = missionService.createPolygonMission(params);
+  if (!generated) return undefined;
+
+  const layout = mergeManualItems(session, generated);
+  return finishSurveyRegeneration(session, params, layout, surveyArea);
+}
+
 function regenerateSurveySession(
   missionService: MissionService,
   session: RectangularEditingSession,
@@ -224,8 +305,7 @@ function regenerateSurveySession(
 ): EditingSession | undefined {
   const generated = missionService.createRectangularMission(params);
   if (!generated) return undefined;
-  const layout: ItemLayout = mergeManualItems(session, generated);
-  if (layout.items.length - 1 > MISSION_SEQUENCE_MAX) return undefined;
+  const layout = mergeManualItems(session, generated);
   const items = updateSurveyItems(
     missionService,
     layout.items,
@@ -233,12 +313,10 @@ function regenerateSurveySession(
     layout.manualItemSeqs,
   );
   if (!items) return undefined;
-  return {
-    ...session,
+  return finishSurveyRegeneration(
+    session,
     params,
-    mission: { ...session.mission, items },
-    manualItemSeqs: layout.manualItemSeqs,
-    selectedItemSeq: layout.selectedItemSeq,
-    surveyArea: rectangularMissionArea(params),
-  };
+    { ...layout, items },
+    rectangularMissionArea(params),
+  );
 }
