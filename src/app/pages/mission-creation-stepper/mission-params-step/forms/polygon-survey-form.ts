@@ -4,7 +4,6 @@ import {
   signal,
   viewChild,
   Component,
-  ElementRef,
   OnChanges,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
@@ -44,20 +43,11 @@ function hasFiniteSettings(
 })
 export class PolygonSurveyForm implements OnChanges {
   readonly initialSettings = input<SurveySettings | undefined>(undefined);
-  readonly hasExistingPolygon = input(false);
-  readonly showPolygonError = input(false);
-  readonly isDrawingPolygon = input(false);
-  readonly isTakeoffSelectionActive = input(false);
-  readonly hasTakeoffPosition = input(false);
   readonly settingsChanged = output<SurveySettings | undefined>();
-  readonly drawingRequested = output<void>();
 
   readonly form = new FormGroup(createSurveySettingsControls());
-  protected readonly replacementConfirmationVisible = signal(false);
   protected readonly showErrors = signal(false);
   private readonly settingsFields = viewChild(SurveySettingsFields);
-  private readonly drawPolygonButton =
-    viewChild<ElementRef<HTMLButtonElement>>("drawPolygonButton");
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
@@ -71,36 +61,11 @@ export class PolygonSurveyForm implements OnChanges {
     return this.settingsFields()?.firstInvalidInput();
   }
 
-  drawingButton(): HTMLButtonElement | undefined {
-    return this.drawPolygonButton()?.nativeElement;
-  }
-
   ngOnChanges(): void {
     const settings = this.initialSettings();
     if (!settings) return;
 
     this.form.setValue(settings, { emitEvent: false });
-  }
-
-  protected requestDrawing(): void {
-    if (!this.hasTakeoffPosition() || this.isTakeoffSelectionActive()) return;
-
-    if (this.hasExistingPolygon()) {
-      this.replacementConfirmationVisible.set(true);
-      return;
-    }
-
-    this.drawingRequested.emit();
-  }
-
-  protected confirmReplacement(): void {
-    if (this.isTakeoffSelectionActive()) return;
-    this.replacementConfirmationVisible.set(false);
-    this.drawingRequested.emit();
-  }
-
-  protected cancelReplacement(): void {
-    this.replacementConfirmationVisible.set(false);
   }
 
   private readValidSettings(): SurveySettings | undefined {

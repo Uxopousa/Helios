@@ -17,6 +17,7 @@ import {
   type PolygonMissionParams,
   RectangularMissionParams,
   RectangularSurveyParams,
+  type SurveySettings,
 } from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
@@ -42,6 +43,24 @@ const RECTANGULAR_GEOMETRY_FIELDS = [
   "longitude",
   "orientation",
 ] as const;
+
+const SURVEY_SETTING_FIELDS = [
+  "orientation",
+  "altitude",
+  "spacing",
+  "speed",
+] as const;
+
+export function haveSameSurveySettings(
+  previous: SurveySettings | undefined,
+  next: SurveySettings | undefined,
+): boolean {
+  if (previous === next) return true;
+  if (!previous || !next) return false;
+  return SURVEY_SETTING_FIELDS.every(
+    (field) => previous[field] === next[field],
+  );
+}
 
 export function isRectangularSession(
   session: EditingSession | undefined,
@@ -74,14 +93,21 @@ export function haveSameSurveyParams(
 }
 
 function surveyChanges(
-  previous: RectangularSurveyParams,
-  next: RectangularSurveyParams,
+  previous: RectangularSurveyParams | PolygonMissionParams,
+  next: RectangularSurveyParams | PolygonMissionParams,
 ): MissionSurveyChanges {
   return {
     altitude: previous.altitude !== next.altitude ? next.altitude : undefined,
     speed: previous.speed !== next.speed ? next.speed : undefined,
-    takeoffPosition: next.takeoffPosition ?? next,
+    takeoffPosition: surveyTakeoffPosition(next),
   };
+}
+
+function surveyTakeoffPosition(
+  params: RectangularSurveyParams | PolygonMissionParams,
+): Coordinate {
+  if ("type" in params) return params.takeoffPosition;
+  return params.takeoffPosition ?? params;
 }
 
 function findClosestWaypoint(
@@ -282,20 +308,44 @@ function finishSurveyRegeneration(
 export function createPolygonSurveySession(
   missionService: MissionService,
   session: EditingSession,
-  vertices: readonly Coordinate[],
+  params: PolygonMissionParams,
 ): EditingSession | undefined {
   if (session.params.type !== "polygon") return undefined;
-  if (Coordinates.equalCoordinateLists(session.params.vertices, vertices))
+  if (
+    Coordinates.equalCoordinateLists(
+      session.params.vertices,
+      params.vertices,
+    ) &&
+    haveSameSurveySettings(session.params, params)
+  )
     return session;
 
-  const params: PolygonMissionParams = { ...session.params, vertices };
-  const surveyArea = polygonMissionArea(vertices, params.altitude);
+  const surveyArea = polygonMissionArea(params.vertices, params.altitude);
   if (!surveyArea) return undefined;
   const generated = missionService.createPolygonMission(params);
   if (!generated) return undefined;
 
   const layout = mergeManualItems(session, generated);
-  return finishSurveyRegeneration(session, params, layout, surveyArea);
+  let items = layout.items;
+  if (
+    session.params.altitude !== params.altitude ||
+    session.params.speed !== params.speed
+  ) {
+    const updated = updateSurveyItems(
+      missionService,
+      items,
+      surveyChanges(session.params, params),
+      layout.manualItemSeqs,
+    );
+    if (!updated) return undefined;
+    items = updated;
+  }
+  return finishSurveyRegeneration(
+    session,
+    params,
+    { ...layout, items },
+    surveyArea,
+  );
 }
 
 function regenerateSurveySession(

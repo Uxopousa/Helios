@@ -29,7 +29,10 @@ import {
   missionCommandLabel,
 } from "../../services/mission-editor-state/mission-editor-command-catalog";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
-import { haveSameSurveyParams } from "../../services/mission-editor-state/mission-editor-survey";
+import {
+  haveSameSurveyParams,
+  haveSameSurveySettings,
+} from "../../services/mission-editor-state/mission-editor-survey";
 import {
   exportPlanFile,
   exportWaypointsFile,
@@ -40,10 +43,12 @@ import {
   MissionItem,
   PositionCommandParam,
   RectangularSurveyParams,
+  SurveySettings,
 } from "../../services/mission-service/mission-models";
 import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionCreationStepper } from "../mission-creation-stepper/mission-creation-stepper";
 import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
+import { PolygonSurveyForm } from "../mission-creation-stepper/mission-params-step/forms/polygon-survey-form";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
 import { MissionMap } from "../mission-map/mission-map";
 import {
@@ -77,6 +82,7 @@ const MISSION_VALIDATION_TOAST_DURATION_MS = 3000;
     MissionTable,
     ReactiveFormsModule,
     RectangularMissionForm,
+    PolygonSurveyForm,
   ],
   templateUrl: "./mission-editor.html",
   styleUrl: "./mission-editor.scss",
@@ -157,6 +163,7 @@ export class MissionEditor implements OnDestroy {
   readonly surveyParams = signal<RectangularSurveyParams | undefined>(
     undefined,
   );
+  readonly polygonSettings = signal<SurveySettings | undefined>(undefined);
   readonly commandLabel = missionCommandLabel;
 
   protected readonly editablePolygonVertices = signal<
@@ -179,6 +186,7 @@ export class MissionEditor implements OnDestroy {
   private readonly toast = inject(ToastService);
   private readonly itemForm = viewChild(MapCommandForm);
   private readonly surveyForm = viewChild(RectangularMissionForm);
+  private readonly polygonForm = viewChild(PolygonSurveyForm);
 
   private readonly missionCommands = computed(
     () =>
@@ -210,6 +218,20 @@ export class MissionEditor implements OnDestroy {
     { equal: haveSameSurveyParams },
   );
 
+  private readonly initialPolygonSettings = computed(
+    () => {
+      const params = this.editorState.params();
+      if (params?.type !== "polygon") return undefined;
+      return {
+        orientation: params.orientation,
+        altitude: params.altitude,
+        spacing: params.spacing,
+        speed: params.speed,
+      };
+    },
+    { equal: haveSameSurveySettings },
+  );
+
   private readonly currentMissionName = computed(
     () => this.editorState.mission()?.name ?? "",
   );
@@ -238,6 +260,7 @@ export class MissionEditor implements OnDestroy {
         this.missionName.setValue(name, { emitEvent: false });
     });
     effect(() => this.surveyParams.set(this.initialSurveyParams()));
+    effect(() => this.polygonSettings.set(this.initialPolygonSettings()));
     effect(() => {
       const params = this.editorState.params();
       this.editablePolygonVertices.set(
@@ -267,7 +290,7 @@ export class MissionEditor implements OnDestroy {
       target instanceof HTMLInputElement &&
       (target.type === "number" || target.type === "text") &&
       target.closest(
-        "#mission-name, app-map-command-form, app-rectangular-mission-form",
+        "#mission-name, app-map-command-form, app-rectangular-mission-form, app-polygon-survey-form",
       )
     )
       this.editorState.beginFieldEdit();
@@ -282,6 +305,20 @@ export class MissionEditor implements OnDestroy {
 
     this.settingsError.set(
       this.editorState.updateRectangularParams(params)
+        ? undefined
+        : "No se puede generar la misión con estos ajustes.",
+    );
+  }
+
+  updatePolygonSettings(settings: SurveySettings | undefined): void {
+    this.polygonSettings.set(settings);
+    if (!settings) {
+      this.settingsError.set(undefined);
+      return;
+    }
+
+    this.settingsError.set(
+      this.editorState.updatePolygonSettings(settings)
         ? undefined
         : "No se puede generar la misión con estos ajustes.",
     );
@@ -530,13 +567,15 @@ export class MissionEditor implements OnDestroy {
   }
 
   private validateMissionSettings(): boolean {
-    const surveyForm = this.surveyForm();
-    const needsSurveyParams = this.selectedTemplate() === "rectangular";
+    const surveyForm = this.surveyForm() ?? this.polygonForm();
+    const missingSurveyParams =
+      (this.selectedTemplate() === "rectangular" && !this.surveyParams()) ||
+      (this.selectedTemplate() === "polygon" && !this.polygonSettings());
     const hasInvalidSettings =
       this.missionName.invalid ||
       !!surveyForm?.form.invalid ||
       !!this.settingsError() ||
-      (needsSurveyParams && !this.surveyParams());
+      missingSurveyParams;
     if (!hasInvalidSettings) return true;
 
     this.missionName.markAsTouched();

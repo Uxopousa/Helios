@@ -72,6 +72,8 @@ export class MissionParamsStep implements OnInit {
     viewChild<ElementRef<HTMLInputElement>>("missionNameInput");
   private readonly takeoffButton =
     viewChild<ElementRef<HTMLButtonElement>>("takeoffButton");
+  private readonly drawPolygonButton =
+    viewChild<ElementRef<HTMLButtonElement>>("drawPolygonButton");
   constructor() {
     this.name.valueChanges
       .pipe(takeUntilDestroyed())
@@ -196,6 +198,7 @@ export class MissionParamsStep implements OnInit {
   }
 
   protected onPolygonDrawingRequested(): void {
+    if (this.isTakeoffSelectionActive()) return;
     this.polygonDrawingRequested.emit();
   }
 
@@ -215,9 +218,9 @@ export class MissionParamsStep implements OnInit {
     settingsInput: HTMLInputElement | undefined,
   ): HTMLElement | undefined {
     if (this.name.invalid) return this.missionNameInput()?.nativeElement;
-    if (!this.takeoffPosition()) return this.takeoffButton()?.nativeElement;
     if (!this.hasPolygon() || this.polygonValidity() !== true)
-      return this.polygonForm()?.drawingButton();
+      return this.drawPolygonButton()?.nativeElement;
+    if (!this.takeoffPosition()) return this.takeoffButton()?.nativeElement;
     return settingsInput;
   }
 

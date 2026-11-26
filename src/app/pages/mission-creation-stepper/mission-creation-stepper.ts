@@ -236,8 +236,7 @@ export class MissionCreationStepper {
   }
 
   protected beginPolygonDrawing(): void {
-    if (!this.confirmedTakeoffPosition() || this.takeoffSelectionActive())
-      return;
+    if (this.takeoffSelectionActive()) return;
 
     this.polygonDraft.set([]);
     this.polygonDrawingActive.set(true);
@@ -268,6 +267,7 @@ export class MissionCreationStepper {
     this.confirmedPolygon.set(draft);
     this.polygonDraft.set([]);
     this.polygonDrawingActive.set(false);
+    if (!this.confirmedTakeoffPosition()) this.beginTakeoffPositionSelection();
   }
 
   protected cancelPolygonDrawing(): void {
@@ -283,6 +283,10 @@ export class MissionCreationStepper {
   }
 
   protected onTakeoffPositionSelected(position: Coordinate): void {
+    if (this.selectedTemplate() === "polygon") {
+      this.setTakeoffPosition(position);
+      return;
+    }
     this.takeoffPositionPreview.set(position);
   }
 
@@ -290,14 +294,7 @@ export class MissionCreationStepper {
     const position = this.takeoffPositionPreview();
     if (!position) return;
 
-    this.confirmedTakeoffPosition.set(position);
-    this.takeoffPositionPreview.set(undefined);
-    this.takeoffSelectionActive.set(false);
-
-    const params = this.missionParams();
-    if (params?.type === "rectangular") {
-      this.missionParams.set({ ...params, takeoffPosition: position });
-    }
+    this.setTakeoffPosition(position);
   }
 
   protected cancelTakeoffPositionSelection(): void {
@@ -313,6 +310,17 @@ export class MissionCreationStepper {
         ? { ...params, takeoffPosition }
         : params,
     );
+  }
+
+  private setTakeoffPosition(position: Coordinate): void {
+    this.confirmedTakeoffPosition.set(position);
+    this.takeoffPositionPreview.set(undefined);
+    this.takeoffSelectionActive.set(false);
+
+    const params = this.missionParams();
+    if (params?.type === "rectangular") {
+      this.missionParams.set({ ...params, takeoffPosition: position });
+    }
   }
 
   private hasModifiedValues(): boolean {
@@ -356,6 +364,12 @@ export class MissionCreationStepper {
     if (!targetStep) return;
 
     this.currentStep.set(targetStep.number);
+    if (
+      targetStep.number === MissionStep.PARAMS &&
+      this.selectedTemplate() === "polygon" &&
+      this.confirmedPolygon().length === 0
+    )
+      this.beginPolygonDrawing();
     this.stepChanged.emit(targetStep.number);
   }
 

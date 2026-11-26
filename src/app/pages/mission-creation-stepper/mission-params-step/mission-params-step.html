@@ -35,7 +35,8 @@
   </div>
 
   @if (
-    selectedTemplate() === "rectangular" || selectedTemplate() === "polygon"
+    selectedTemplate() === "rectangular" ||
+    (selectedTemplate() === "polygon" && hasPolygon())
   ) {
     <div class="flex flex-wrap items-center gap-3">
       <button
@@ -45,7 +46,11 @@
         [disabled]="isTakeoffSelectionActive() || isPolygonDrawingActive()"
         (click)="takeoffSelectionRequested.emit()"
       >
-        Fijar punto de despegue
+        @if (selectedTemplate() === "polygon" && takeoffPosition()) {
+          Cambiar despegue
+        } @else {
+          Fijar punto de despegue
+        }
       </button>
 
       @if (
@@ -90,18 +95,31 @@
     }
 
     @case ("polygon") {
-      <app-polygon-survey-form
-        [initialSettings]="initialPolygonSettings()"
-        [hasExistingPolygon]="hasPolygon()"
-        [showPolygonError]="
-          showPolygonErrors() && (!hasPolygon() || polygonValidity() !== true)
-        "
-        [isDrawingPolygon]="isPolygonDrawingActive()"
-        [isTakeoffSelectionActive]="isTakeoffSelectionActive()"
-        [hasTakeoffPosition]="takeoffPosition() !== undefined"
-        (drawingRequested)="onPolygonDrawingRequested()"
-        (settingsChanged)="onPolygonSettingsChanged($event)"
-      />
+      <div class="grid gap-3">
+        <button
+          #drawPolygonButton
+          type="button"
+          class="app-btn self-start"
+          [disabled]="isPolygonDrawingActive() || isTakeoffSelectionActive()"
+          (click)="onPolygonDrawingRequested()"
+        >
+          {{ hasPolygon() ? "Redibujar área" : "Dibujar área" }}
+        </button>
+
+        @if (
+          showPolygonErrors() &&
+          (!hasPolygon() || polygonValidity() !== true)
+        ) {
+          <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+            Dibuja y termina un área válida.
+          </p>
+        }
+
+        <app-polygon-survey-form
+          [initialSettings]="initialPolygonSettings()"
+          (settingsChanged)="onPolygonSettingsChanged($event)"
+        />
+      </div>
     }
   }
 </div>

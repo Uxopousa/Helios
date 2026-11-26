@@ -116,6 +116,13 @@
               />
             }
 
+            @if (selectedTemplate() === "polygon") {
+              <app-polygon-survey-form
+                [initialSettings]="polygonSettings()"
+                (settingsChanged)="updatePolygonSettings($event)"
+              />
+            }
+
             @if (settingsError(); as error) {
               <p role="alert" class="text-sm text-red-600 dark:text-red-400">
                 {{ error }}

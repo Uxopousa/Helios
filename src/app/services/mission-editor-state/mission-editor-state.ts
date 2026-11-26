@@ -20,6 +20,7 @@ import {
   MissionParams,
   PositionCommandParam,
   RectangularSurveyParams,
+  SurveySettings,
 } from "../mission-service/mission-models";
 import { MissionService } from "../mission-service/mission-service";
 
@@ -41,6 +42,7 @@ import {
   createPolygonSurveySession,
   createSurveySession,
   haveSameSurveyParams,
+  haveSameSurveySettings,
   isRectangularSession,
 } from "./mission-editor-survey";
 
@@ -150,6 +152,22 @@ export class MissionEditorState {
     return true;
   }
 
+  updatePolygonSettings(changes: SurveySettings): boolean {
+    const session = this.session();
+    if (session?.params.type !== "polygon") return false;
+    if (haveSameSurveySettings(session.params, changes)) return true;
+
+    const params = { ...session.params, ...changes };
+    const next = createPolygonSurveySession(
+      this.missionService,
+      session,
+      params,
+    );
+    if (!next) return false;
+    this.commitSession(next, true);
+    return true;
+  }
+
   updatePolygonVertex(index: number, position: Coordinate): boolean {
     const session = this.session();
     if (session?.params.type !== "polygon") return false;
@@ -160,11 +178,10 @@ export class MissionEditorState {
       position,
     );
     if (!vertices) return false;
-    const next = createPolygonSurveySession(
-      this.missionService,
-      session,
+    const next = createPolygonSurveySession(this.missionService, session, {
+      ...session.params,
       vertices,
-    );
+    });
     if (!next) return false;
 
     this.commitSession(next, true);
