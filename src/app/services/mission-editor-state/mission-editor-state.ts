@@ -77,6 +77,13 @@ export class MissionEditorState {
   private fieldEditActive = false;
   private lastFieldEditAt?: number;
 
+  clearSession(): void {
+    this.endFieldEdit();
+    this.loadErrorState.set(undefined);
+    this.history.set([]);
+    this.session.set(undefined);
+  }
+
   startEditing(mission: Mission, params: MissionParams): boolean {
     const error = this.missionValidationError(mission);
     if (error) {
@@ -92,6 +99,22 @@ export class MissionEditorState {
       surveyArea: surveyAreaFor(params),
     });
     return true;
+  }
+
+  startBlankMission(
+    name: string,
+    takeoffPosition: Coordinate,
+    altitude: number,
+  ): boolean {
+    const mission = this.missionService.createBlankMission(
+      name,
+      takeoffPosition,
+      altitude,
+    );
+    return (
+      !!mission &&
+      this.startEditing(mission, { type: "blank", name: mission.name })
+    );
   }
 
   isCurrentMissionValid(): boolean {

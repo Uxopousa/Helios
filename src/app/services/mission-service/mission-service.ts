@@ -269,6 +269,26 @@ export class MissionService {
     return startsWithTakeoff && endsWithRtl && hasValidIntermediateCommands;
   }
 
+  createBlankMission(
+    name: string,
+    takeoffPosition: Coordinate,
+    altitude: number,
+  ): Mission | undefined {
+    if (
+      !hasText(name) ||
+      !Coordinates.isValidCoordinate(takeoffPosition) ||
+      !Number.isFinite(altitude) ||
+      altitude < 0
+    )
+      return undefined;
+
+    const items: MissionItem[] = [];
+    if (!this.addTakeoffItem(items, takeoffPosition, altitude))
+      return undefined;
+    if (!this.addMissionItem(items, MissionCommandID.RTL)) return undefined;
+    return { name: name.trim(), items };
+  }
+
   createRectangularMission(
     params: RectangularMissionParams,
   ): Mission | undefined {
