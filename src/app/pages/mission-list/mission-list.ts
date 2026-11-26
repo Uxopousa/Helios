@@ -32,6 +32,13 @@ export class MissionList {
     void this.router.navigateByUrl("/mission-editor");
   }
 
+  protected createBlankMission(): void {
+    this.closeDialog();
+    void this.router.navigateByUrl("/mission-editor", {
+      state: { createBlankMission: true },
+    });
+  }
+
   protected openDialog(): void {
     this.currentStep.set(MissionStep.TYPE);
     this.showDialog.set(true);

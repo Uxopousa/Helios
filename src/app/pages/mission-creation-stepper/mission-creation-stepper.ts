@@ -63,6 +63,7 @@ interface SurveyPreview {
 })
 export class MissionCreationStepper {
   readonly editRequested = output<void>();
+  readonly blankRequested = output<void>();
 
   readonly currentStep = signal<MissionStep>(MissionStep.TYPE);
   readonly missionService = inject(MissionService);
@@ -149,6 +150,13 @@ export class MissionCreationStepper {
   protected goNext(): void {
     this.creationError.set(undefined);
     if (!this.prepareCurrentStep()) return;
+    if (
+      this.currentStep() === MissionStep.TYPE &&
+      this.selectedTemplate() === "blank"
+    ) {
+      this.blankRequested.emit();
+      return;
+    }
     this.moveStep(1);
   }
 

@@ -15,7 +15,13 @@ import {
   OnDestroy,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
+import {
+  AbstractControl,
+  FormControl,
+  ReactiveFormsModule,
+  ValidationErrors,
+  Validators,
+} from "@angular/forms";
 import { Router, RouterLink } from "@angular/router";
 
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
@@ -60,6 +66,18 @@ import { MapCommandForm } from "./map-command-form/map-command-form";
 import { MissionMapToolbar } from "./mission-map-toolbar/mission-map-toolbar";
 
 const MISSION_VALIDATION_TOAST_DURATION_MS = 3000;
+
+type BlankMissionCreation =
+  | { phase: "name" }
+  | { phase: "takeoff"; name: string; position?: Coordinate };
+
+function validateMissionName(
+  control: AbstractControl,
+): ValidationErrors | null {
+  return typeof control.value === "string" && hasText(control.value)
+    ? Validators.nullValidator(control)
+    : { required: true };
+}
 @Component({
   selector: "app-mission-editor",
   standalone: true,
@@ -121,7 +139,8 @@ export class MissionEditor implements OnDestroy {
   readonly showExportDialog = signal(false);
   readonly editorDisabled = computed(
     () =>
-      !this.editorState.mission() ||
+      (!this.editorState.mission() && !this.isSelectingBlankTakeoff()) ||
+      this.showBlankNameDialog() ||
       !!this.pendingDeletion() ||
       this.showExportDialog(),
   );
@@ -146,17 +165,50 @@ export class MissionEditor implements OnDestroy {
 
   readonly showTemplateDialog = signal(false);
   readonly showImportDialog = signal(false);
+  readonly blankCreation = signal<BlankMissionCreation | undefined>(undefined);
+  readonly showBlankNameDialog = computed(
+    () => this.blankCreation()?.phase === "name",
+  );
+  readonly isSelectingBlankTakeoff = computed(
+    () => this.blankCreation()?.phase === "takeoff",
+  );
+  readonly blankTakeoffPosition = computed(() => {
+    const creation = this.blankCreation();
+    return creation?.phase === "takeoff" ? creation.position : undefined;
+  });
+  readonly showMissionCreationDialog = computed(
+    () => !this.editorState.mission() && !this.blankCreation(),
+  );
+  readonly showEditorPanels = computed(
+    () => !!this.editorState.mission() && !this.blankCreation(),
+  );
+  readonly showBlankTakeoffAltitudeError = computed(
+    () =>
+      this.blankTakeoffAltitude.touched && this.blankTakeoffAltitude.invalid,
+  );
+  readonly showBlankMissionNameError = computed(
+    () => this.blankMissionName.touched && this.blankMissionName.invalid,
+  );
+  readonly blankMissionName = new FormControl("", {
+    nonNullable: true,
+    validators: [validateMissionName],
+  });
+  readonly blankTakeoffAltitude = new FormControl<number | undefined>(
+    undefined,
+    {
+      nonNullable: true,
+      validators: [
+        (control) => Validators.required(control),
+        Validators.min(0),
+      ],
+    },
+  );
 
   readonly selectedTemplate = computed(() => this.editorState.params()?.type);
 
   readonly missionName = new FormControl("", {
     nonNullable: true,
-    validators: [
-      (control) =>
-        typeof control.value === "string" && hasText(control.value)
-          ? Validators.nullValidator(control)
-          : { required: true },
-    ],
+    validators: [validateMissionName],
   });
   readonly surveyParams = signal<RectangularSurveyParams | undefined>(
     undefined,
@@ -235,6 +287,12 @@ export class MissionEditor implements OnDestroy {
   );
 
   constructor() {
+    if (
+      this.router.currentNavigation()?.extras.state?.["createBlankMission"] ===
+      true
+    ) {
+      this.beginBlankMission();
+    }
     effect(() => {
       const mission = this.editorState.mission();
       const params = this.editorState.params();
@@ -365,8 +423,55 @@ export class MissionEditor implements OnDestroy {
     if (placement === "list") this.addSelectedItem();
   }
 
-  addMapItem(position: Coordinate): void {
+  onMapPositionSelected(position: Coordinate): void {
+    const creation = this.blankCreation();
+    if (creation?.phase === "takeoff") {
+      this.blankCreation.set({ ...creation, position });
+      return;
+    }
     if (this.placingMapItem()) this.addSelectedItem(position);
+  }
+
+  createBlankMission(): void {
+    const creation = this.blankCreation();
+    if (creation?.phase !== "takeoff" || !creation.position) return;
+
+    this.blankTakeoffAltitude.markAsTouched();
+    const altitude = this.blankTakeoffAltitude.value;
+    if (
+      this.blankTakeoffAltitude.invalid ||
+      altitude === undefined ||
+      !Number.isFinite(altitude)
+    )
+      return;
+    if (
+      !this.editorState.startBlankMission(
+        creation.name,
+        creation.position,
+        altitude,
+      )
+    )
+      return;
+
+    this.blankCreation.set(undefined);
+    this.blankTakeoffAltitude.reset();
+    this.selectedCommand.set(MissionCommandID.WAYPOINT);
+    this.elementsMinimized.set(false);
+  }
+
+  beginBlankMission(): void {
+    this.editorState.clearSession();
+    this.blankMissionName.reset();
+    this.blankCreation.set({ phase: "name" });
+  }
+
+  confirmBlankName(event: Event): void {
+    event.preventDefault();
+    this.blankMissionName.markAsTouched();
+    if (this.blankMissionName.invalid) return;
+    const name = this.blankMissionName.value.trim();
+    this.blankCreation.set({ phase: "takeoff", name });
+    this.mapService.clearPath();
   }
 
   onPolygonVertexMoved(event: PolygonVertexMovement): void {

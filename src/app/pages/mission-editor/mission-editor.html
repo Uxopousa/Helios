@@ -41,7 +41,9 @@
             [items]="mapService.items()"
             [isEditable]="true"
             [allowPointInsertion]="placingMapItem()"
-            (positionSelected)="addMapItem($event)"
+            [allowPositionSelection]="isSelectingBlankTakeoff()"
+            [positionPreview]="blankTakeoffPosition()"
+            (positionSelected)="onMapPositionSelected($event)"
             [selectedItemSeq]="editorState.selectedItem()?.seq"
             (itemSelected)="mapItemClicked($event)"
             [allowItemDragging]="!deletingItems()"
@@ -49,6 +51,7 @@
           ></app-mission-map>
           <app-mission-map-toolbar
             #mapToolbar
+            [class.hidden]="!showEditorPanels()"
             [canUndo]="editorState.canUndo()"
             (undoRequested)="editorState.undo()"
             (validationRequested)="validateMission()"
@@ -64,10 +67,45 @@
             "
             (exportRequested)="showExportDialog.set(true)"
           ></app-mission-map-toolbar>
+          @if (isSelectingBlankTakeoff()) {
+            <div class="map-overlay-panel absolute left-1/2 top-4 z-10 grid -translate-x-1/2 gap-3 p-3">
+              <p role="status" class="text-center text-sm">
+                Haz clic en el mapa para fijar o cambiar el despegue e indica la altitud.
+              </p>
+              <label for="blank-takeoff-altitude" class="text-sm font-medium">
+                Altitud de despegue (m)
+              </label>
+              <input
+                id="blank-takeoff-altitude"
+                type="number"
+                min="0"
+                class="w-full rounded-lg border border-gray-300 px-4 py-2"
+                [formControl]="blankTakeoffAltitude"
+              />
+              @if (showBlankTakeoffAltitudeError()) {
+                <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+                  Indica una altitud válida antes de fijar el despegue.
+                </p>
+              }
+              <div class="flex justify-end gap-2">
+                <button type="button" class="app-btn app-btn-secondary" (click)="cancelCreation()">
+                  Cancelar
+                </button>
+                <button
+                  type="button"
+                  class="app-btn"
+                  [disabled]="!blankTakeoffPosition() || blankTakeoffAltitude.invalid"
+                  (click)="createBlankMission()"
+                >
+                  Crear misión
+                </button>
+              </div>
+            </div>
+          }
         </div>
       </section>
 
-      @if (editorState.mission()) {
+      @if (showEditorPanels()) {
         <app-mission-command-palette
           [selectedCommand]="selectedCommand()"
           [(minimized)]="elementsMinimized"
@@ -349,7 +387,7 @@
   </app-dialog>
 }
 
-@if (!editorState.mission()) {
+@if (showMissionCreationDialog()) {
   <app-dialog
     title="Nueva misión"
     [description]="
@@ -361,7 +399,40 @@
     <app-mission-creation-stepper
       (stepChanged)="creationStep.set($event)"
       (canceled)="cancelCreation()"
+      (blankRequested)="beginBlankMission()"
     />
+  </app-dialog>
+}
+
+@if (showBlankNameDialog()) {
+  <app-dialog
+    cdkTrapFocus
+    [cdkTrapFocusAutoCapture]="true"
+    title="Misión en blanco"
+    description="Indica el nombre para empezar a crear la misión."
+    [size]="DialogSize.SM"
+    (closed)="cancelCreation()"
+  >
+    <form class="grid gap-4" (submit)="confirmBlankName($event)">
+      <label for="blank-mission-name" class="text-sm font-medium">Nombre de la misión</label>
+      <input
+        id="blank-mission-name"
+        type="text"
+        class="w-full rounded-lg border border-gray-300 px-4 py-2"
+        [formControl]="blankMissionName"
+      />
+      @if (showBlankMissionNameError()) {
+        <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+          Indica el nombre de la misión.
+        </p>
+      }
+      <div class="flex justify-end gap-2">
+        <button type="button" class="app-btn app-btn-secondary" (click)="cancelCreation()">
+          Cancelar
+        </button>
+        <button type="submit" class="app-btn">Continuar</button>
+      </div>
+    </form>
   </app-dialog>
 }
 
