@@ -16,6 +16,11 @@ import { MapService } from "../../services/map-service/map-service";
 import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import {
   isValidSurveyPolygon,
+  openPolygonVertices,
+  rectangularAreaAfterVertexMove,
+  rectangularAreaFromCorners,
+  rectangularSurveyOutline,
+  type RectangularAreaGeometry,
   movePolygonVertex,
   polygonMissionArea,
 } from "../../services/mission-geometry";
@@ -26,6 +31,7 @@ import {
   PolygonMissionParams,
   RectangularMissionParams,
   SurveySettings,
+  SurveySweepSettings,
 } from "../../services/mission-service/mission-models";
 import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionParamsStep } from "../mission-creation-stepper/mission-params-step/mission-params-step";
@@ -33,7 +39,10 @@ import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/m
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
 import { MissionExportDialog } from "../mission-export-dialog/mission-export-dialog";
 import { MissionMap } from "../mission-map/mission-map";
-import type { PolygonVertexMovement } from "../mission-map/mission-map.models";
+import type {
+  PolygonVertexMovement,
+  RectangleDrawingEvent,
+} from "../mission-map/mission-map.models";
 
 import {
   MISSION_BUTTON_LABELS,
@@ -81,18 +90,110 @@ export class MissionCreationStepper {
     this.createPolygonMissionParams(),
   );
   readonly polygonSettings = signal<SurveySettings | undefined>(undefined);
+  readonly rectangularSweepSettings = signal<SurveySweepSettings | undefined>(
+    undefined,
+  );
+  readonly polygonSweepSettings = signal<SurveySweepSettings | undefined>(
+    undefined,
+  );
   readonly takeoffSelectionActive = signal(false);
   readonly takeoffPositionPreview = signal<Coordinate | undefined>(undefined);
   readonly confirmedTakeoffPosition = signal<Coordinate | undefined>(undefined);
   readonly confirmedPolygon = signal<readonly Coordinate[]>([]);
   readonly polygonDraft = signal<readonly Coordinate[]>([]);
   readonly polygonDrawingActive = signal(false);
+  readonly rectangleDrawingActive = signal(false);
+  readonly rectangleEditingActive = signal(false);
+  readonly rectangleAreaConfirmed = signal(false);
+  readonly rectangleDrag = signal<PolygonVertexMovement | undefined>(undefined);
+  readonly rectangleDraft = signal<
+    | {
+        start: Coordinate;
+        end?: Coordinate;
+      }
+    | undefined
+  >(undefined);
+  readonly drawnRectangle = signal<RectangularAreaGeometry | undefined>(
+    undefined,
+  );
+  readonly rectangleGeometry = signal<RectangularAreaGeometry | undefined>(
+    undefined,
+  );
+  readonly rectangleDraftGeometry = computed(() => {
+    const draft = this.rectangleDraft();
+    return draft?.end
+      ? rectangularAreaFromCorners(draft.start, draft.end)
+      : undefined;
+  });
+  readonly rectangleDraftArea = computed<readonly Coordinate[]>(() => {
+    const draft = this.rectangleDraft();
+    if (!draft?.end || !this.rectangleDraftGeometry()) return [];
+    const { start, end } = draft;
+    return [
+      start,
+      { latitude: start.latitude, longitude: end.longitude },
+      end,
+      { latitude: end.latitude, longitude: start.longitude },
+      start,
+    ];
+  });
+  readonly rectangleVertices = computed(() => {
+    const geometry = this.rectangleGeometry();
+    return geometry
+      ? openPolygonVertices(rectangularSurveyOutline(geometry))
+      : [];
+  });
+  readonly rectangleDragGeometry = computed(() => {
+    const drag = this.rectangleDrag();
+    const geometry = this.rectangleGeometry();
+    return drag && geometry
+      ? rectangularAreaAfterVertexMove(
+          this.rectangleVertices(),
+          drag.index,
+          drag.position,
+          geometry.orientation,
+        )
+      : undefined;
+  });
+  readonly rectanglePreviewVertices = computed(() => {
+    const geometry = this.rectangleDragGeometry();
+    return geometry
+      ? openPolygonVertices(rectangularSurveyOutline(geometry))
+      : this.rectangleVertices();
+  });
+  readonly polygonDrag = signal<PolygonVertexMovement | undefined>(undefined);
+  readonly activePolygonVertices = computed(() =>
+    this.polygonDrawingActive() ? this.polygonDraft() : this.confirmedPolygon(),
+  );
+  readonly polygonPreviewVertices = computed(() => {
+    const drag = this.polygonDrag();
+    return drag
+      ? movePolygonVertex(
+          this.activePolygonVertices(),
+          drag.index,
+          drag.position,
+        )
+      : undefined;
+  });
   readonly polygonValidity = computed<boolean | undefined>(() => {
-    const vertices = this.polygonDrawingActive()
-      ? this.polygonDraft()
-      : this.confirmedPolygon();
+    const vertices =
+      this.polygonPreviewVertices() ?? this.activePolygonVertices();
     if (vertices.length < 3) return undefined;
     return isValidSurveyPolygon(vertices);
+  });
+  readonly surveyPreviewPath = computed(() => this.createSurveyPreviewPath());
+
+  readonly mapArea = computed<readonly Coordinate[]>(() => {
+    if (this.rectangleDrawingActive()) return this.rectangleDraftArea();
+    if (this.selectedTemplate() === "rectangular")
+      return this.rectangleDrag()
+        ? this.rectanglePreviewVertices()
+        : this.rectangleVertices();
+    const vertices =
+      this.polygonPreviewVertices() ?? this.activePolygonVertices();
+    const area = polygonMissionArea(vertices, 0);
+    if (area) return area;
+    return vertices.length > 0 ? [] : this.mapService.area();
   });
 
   readonly buttons = computed<StepperButton<MissionButtonId>[]>(() => {
@@ -230,11 +331,21 @@ export class MissionCreationStepper {
     this.confirmedPolygon.set([]);
     this.polygonDraft.set([]);
     this.polygonDrawingActive.set(false);
+    this.polygonDrag.set(undefined);
+    this.rectangleDrawingActive.set(false);
+    this.rectangleEditingActive.set(false);
+    this.rectangleAreaConfirmed.set(false);
+    this.rectangleDrag.set(undefined);
+    this.rectangleDraft.set(undefined);
+    this.drawnRectangle.set(undefined);
+    this.rectangleGeometry.set(undefined);
     this.generatedMission.set(undefined);
     this.mapService.clearPath();
     this.missionParams.set(undefined);
     this.polygonMissionName.set(undefined);
     this.polygonSettings.set(undefined);
+    this.rectangularSweepSettings.set(undefined);
+    this.polygonSweepSettings.set(undefined);
     this.selectedTemplate.set(template);
   }
 
@@ -242,15 +353,88 @@ export class MissionCreationStepper {
     settings: SurveySettings | undefined,
   ): void {
     this.polygonSettings.set(settings);
+    this.polygonSweepSettings.set(
+      settings
+        ? { orientation: settings.orientation, spacing: settings.spacing }
+        : undefined,
+    );
+  }
+
+  protected onRectangularSweepSettingsChanged(
+    settings: SurveySweepSettings | undefined,
+  ): void {
+    this.rectangularSweepSettings.set(settings);
+  }
+
+  protected onPolygonSweepSettingsChanged(
+    settings: SurveySweepSettings | undefined,
+  ): void {
+    this.polygonSweepSettings.set(settings);
   }
 
   protected onPolygonNameChanged(name: string | undefined): void {
     this.polygonMissionName.set(name);
   }
 
+  protected onRectangleGeometryChanged(
+    geometry: RectangularAreaGeometry | undefined,
+  ): void {
+    this.rectangleGeometry.set(geometry);
+  }
+
+  protected beginRectangleDrawing(): void {
+    if (this.takeoffSelectionActive()) return;
+    this.rectangleEditingActive.set(false);
+    this.rectangleAreaConfirmed.set(false);
+    this.rectangleDrag.set(undefined);
+    this.rectangleDraft.set(undefined);
+    this.rectangleDrawingActive.set(true);
+  }
+
+  protected cancelRectangleAdjustment(): void {
+    this.rectangleGeometry.set(undefined);
+    this.drawnRectangle.set(undefined);
+    this.beginRectangleDrawing();
+  }
+
+  protected confirmRectangleArea(): void {
+    const geometry = this.rectangleGeometry();
+    if (!this.rectangleEditingActive() || !geometry) return;
+    this.rectangleEditingActive.set(false);
+    this.rectangleAreaConfirmed.set(true);
+    this.rectangleDrag.set(undefined);
+    this.drawnRectangle.set(geometry);
+    if (!this.confirmedTakeoffPosition()) this.beginTakeoffPositionSelection();
+  }
+
+  protected cancelRectangleDrawing(): void {
+    this.rectangleDraft.set(undefined);
+    this.rectangleDrawingActive.set(false);
+    this.rectangleEditingActive.set(this.rectangleGeometry() !== undefined);
+  }
+
+  protected onRectangleDrawingChanged(event: RectangleDrawingEvent): void {
+    if (!this.rectangleDrawingActive()) return;
+    this.rectangleDraft.set({
+      start: event.start,
+      end: event.phase === "start" ? undefined : event.end,
+    });
+    if (event.phase !== "complete") return;
+
+    const geometry = this.rectangleDraftGeometry();
+    if (!geometry) return;
+    this.rectangleDrawingActive.set(false);
+    this.rectangleDraft.set(undefined);
+    this.rectangleEditingActive.set(true);
+    this.missionParams.set(undefined);
+    this.drawnRectangle.set(geometry);
+    this.rectangleGeometry.set(geometry);
+  }
+
   protected beginPolygonDrawing(): void {
     if (this.takeoffSelectionActive()) return;
 
+    this.polygonDrag.set(undefined);
     this.polygonDraft.set([]);
     this.polygonDrawingActive.set(true);
   }
@@ -260,17 +444,21 @@ export class MissionCreationStepper {
     this.polygonDraft.update((vertices) => [...vertices, position]);
   }
 
-  protected onPolygonVertexMoved(event: PolygonVertexMovement): void {
-    const vertices = this.polygonDrawingActive()
-      ? this.polygonDraft
-      : this.confirmedPolygon;
+  protected onPolygonVertexDragging(event: PolygonVertexMovement): void {
+    if (
+      this.selectedTemplate() === "rectangular" &&
+      this.rectangleGeometry() !== undefined
+    ) {
+      this.rectangleDrag.set(event);
+      return;
+    }
+    this.polygonDrag.set(event);
+  }
 
-    const movedVertices = movePolygonVertex(
-      vertices(),
-      event.index,
-      event.position,
-    );
-    if (movedVertices) vertices.set(movedVertices);
+  protected onPolygonVertexMoved(event: PolygonVertexMovement): void {
+    if (this.selectedTemplate() === "rectangular" && this.rectangleGeometry())
+      return this.updateRectangleVertex(event);
+    this.updatePolygonVertex(event);
   }
 
   protected confirmPolygonDrawing(): void {
@@ -280,23 +468,33 @@ export class MissionCreationStepper {
     this.confirmedPolygon.set(draft);
     this.polygonDraft.set([]);
     this.polygonDrawingActive.set(false);
+    this.polygonDrag.set(undefined);
     if (!this.confirmedTakeoffPosition()) this.beginTakeoffPositionSelection();
   }
 
   protected cancelPolygonDrawing(): void {
     this.polygonDraft.set([]);
     this.polygonDrawingActive.set(false);
+    this.polygonDrag.set(undefined);
   }
 
   protected beginTakeoffPositionSelection(): void {
-    if (this.polygonDrawingActive()) return;
+    if (
+      this.polygonDrawingActive() ||
+      this.rectangleDrawingActive() ||
+      this.rectangleEditingActive()
+    )
+      return;
 
     this.takeoffPositionPreview.set(undefined);
     this.takeoffSelectionActive.set(true);
   }
 
   protected onTakeoffPositionSelected(position: Coordinate): void {
-    if (this.selectedTemplate() === "polygon") {
+    if (
+      this.selectedTemplate() === "polygon" ||
+      this.selectedTemplate() === "rectangular"
+    ) {
       this.setTakeoffPosition(position);
       return;
     }
@@ -325,6 +523,38 @@ export class MissionCreationStepper {
     );
   }
 
+  private updateRectangleVertex(event: PolygonVertexMovement): void {
+    const geometry = rectangularAreaAfterVertexMove(
+      this.rectangleVertices(),
+      event.index,
+      event.position,
+      this.rectangleGeometry()?.orientation ?? 0,
+    );
+    this.rectangleDrag.set(undefined);
+    if (!geometry) {
+      const current = this.rectangleGeometry();
+      if (current) this.rectangleGeometry.set({ ...current });
+      return;
+    }
+
+    this.rectangleGeometry.set(geometry);
+    this.drawnRectangle.set(geometry);
+  }
+
+  private updatePolygonVertex(event: PolygonVertexMovement): void {
+    const vertices = this.polygonDrawingActive()
+      ? this.polygonDraft
+      : this.confirmedPolygon;
+
+    const movedVertices = movePolygonVertex(
+      vertices(),
+      event.index,
+      event.position,
+    );
+    if (movedVertices) vertices.set(movedVertices);
+    this.polygonDrag.set(undefined);
+  }
+
   private setTakeoffPosition(position: Coordinate): void {
     this.confirmedTakeoffPosition.set(position);
     this.takeoffPositionPreview.set(undefined);
@@ -342,6 +572,9 @@ export class MissionCreationStepper {
       this.confirmedTakeoffPosition() !== undefined ||
       this.confirmedPolygon().length > 0 ||
       this.polygonDraft().length > 0 ||
+      this.rectangleDraft() !== undefined ||
+      this.rectangleEditingActive() ||
+      this.drawnRectangle() !== undefined ||
       this.takeoffPositionPreview() !== undefined
     );
   }
@@ -353,6 +586,14 @@ export class MissionCreationStepper {
     this.confirmedPolygon.set([]);
     this.polygonDraft.set([]);
     this.polygonDrawingActive.set(false);
+    this.polygonDrag.set(undefined);
+    this.rectangleDrawingActive.set(false);
+    this.rectangleEditingActive.set(false);
+    this.rectangleAreaConfirmed.set(false);
+    this.rectangleDrag.set(undefined);
+    this.rectangleDraft.set(undefined);
+    this.drawnRectangle.set(undefined);
+    this.rectangleGeometry.set(undefined);
     this.generatedMission.set(undefined);
     this.mapService.clearPath();
     this.missionParams.set(undefined);
@@ -381,8 +622,15 @@ export class MissionCreationStepper {
       targetStep.number === MissionStep.PARAMS &&
       this.selectedTemplate() === "polygon" &&
       this.confirmedPolygon().length === 0
-    )
+    ) {
       this.beginPolygonDrawing();
+    } else if (
+      targetStep.number === MissionStep.PARAMS &&
+      this.selectedTemplate() === "rectangular" &&
+      this.missionParams()?.type !== "rectangular"
+    ) {
+      this.beginRectangleDrawing();
+    }
     this.stepChanged.emit(targetStep.number);
   }
 
@@ -432,7 +680,8 @@ export class MissionCreationStepper {
   }
 
   private createSurveyPreview(): SurveyPreview | undefined {
-    if (this.takeoffSelectionActive()) return undefined;
+    if (this.takeoffSelectionActive() || this.rectangleDrawingActive())
+      return undefined;
     const params =
       this.selectedTemplate() === "polygon"
         ? this.polygonMissionParams()
@@ -446,6 +695,61 @@ export class MissionCreationStepper {
       default:
         return undefined;
     }
+  }
+
+  private createSurveyPreviewPath(): readonly GeoCoordinate[] | undefined {
+    if (
+      !this.confirmedTakeoffPosition() ||
+      this.takeoffSelectionActive() ||
+      this.rectangleDrawingActive() ||
+      this.polygonDrawingActive()
+    )
+      return undefined;
+
+    const path = this.createPathForSelectedSurvey();
+    if (path) return path;
+    return this.isDraggingSurveyVertex() ? [] : undefined;
+  }
+
+  private createPathForSelectedSurvey(): GeoCoordinate[] | undefined {
+    switch (this.selectedTemplate()) {
+      case "rectangular":
+        return this.createRectangularSurveyPath();
+      case "polygon":
+        return this.createPolygonSurveyPath();
+      default:
+        return undefined;
+    }
+  }
+
+  private createRectangularSurveyPath(): GeoCoordinate[] | undefined {
+    const geometry = this.rectangleDragGeometry() ?? this.rectangleGeometry();
+    const settings = this.rectangularSweepSettings();
+    if (!geometry || !settings) return undefined;
+
+    return MissionService.createSurveyPath(
+      rectangularSurveyOutline(geometry),
+      settings.spacing,
+      geometry.orientation,
+    );
+  }
+
+  private createPolygonSurveyPath(): GeoCoordinate[] | undefined {
+    const vertices = this.polygonPreviewVertices() ?? this.confirmedPolygon();
+    const settings = this.polygonSweepSettings();
+    if (!isValidSurveyPolygon(vertices) || !settings) return undefined;
+
+    return MissionService.createSurveyPath(
+      vertices,
+      settings.spacing,
+      settings.orientation,
+    );
+  }
+
+  private isDraggingSurveyVertex(): boolean {
+    return (
+      this.rectangleDrag() !== undefined || this.polygonDrag() !== undefined
+    );
   }
 
   private createRectangularPreview(
@@ -484,7 +788,17 @@ export class MissionCreationStepper {
         if (this.currentStep() === MissionStep.TYPE)
           return this.selectedTemplate() === undefined;
 
-        return this.takeoffSelectionActive() || this.polygonDrawingActive();
+        if (
+          this.selectedTemplate() === "rectangular" &&
+          !this.rectangleAreaConfirmed()
+        )
+          return true;
+        return (
+          this.takeoffSelectionActive() ||
+          this.polygonDrawingActive() ||
+          this.rectangleDrawingActive() ||
+          this.rectangleEditingActive()
+        );
       }
       case MissionButtonId.EDIT:
         return this.generatedMission() === undefined;

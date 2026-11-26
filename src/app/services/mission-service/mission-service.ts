@@ -51,6 +51,7 @@ import {
 
 const FULL_ROTATION_DEGREES = 360;
 const MIN_ORIENTATION_DEGREES = 0;
+const SURVEY_PREVIEW_ALTITUDE = 0;
 const KEEP_CURRENT_THROTTLE = -1;
 
 function hasPositiveSurveyDimensions(
@@ -184,6 +185,19 @@ export class MissionService {
     if (!hasValidRectangularParams(params)) return false;
     if (!params.takeoffPosition) return true;
     return hasValidSurveyCenter(params.takeoffPosition);
+  }
+
+  static createSurveyPath(
+    vertices: readonly Coordinate[],
+    spacing: number,
+    orientation: number,
+  ): ReturnType<typeof toGeoCoordinates> | undefined {
+    return getSurveyCoordinates(
+      vertices,
+      spacing,
+      orientation,
+      SURVEY_PREVIEW_ALTITUDE,
+    );
   }
 
   private static finishItemEdit(

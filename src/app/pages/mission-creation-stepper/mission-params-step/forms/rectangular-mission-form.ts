@@ -5,6 +5,7 @@ import {
   viewChild,
   Component,
   OnChanges,
+  SimpleChanges,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import {
@@ -14,12 +15,17 @@ import {
   Validators,
 } from "@angular/forms";
 
+import type { RectangularAreaGeometry } from "../../../../services/mission-geometry";
 import {
   COORDINATE_INPUT_STEP,
   RectangularSurveyParams,
+  SurveySweepSettings,
 } from "../../../../services/mission-service/mission-models";
 
-import { createSurveySettingsControls } from "./survey-settings-controls";
+import {
+  createSurveySettingsControls,
+  readSurveySweepSettings,
+} from "./survey-settings-controls";
 import { SurveySettingsFields } from "./survey-settings-fields";
 
 const MIN_POSITIVE_VALUE = Number.MIN_VALUE;
@@ -93,6 +99,9 @@ export class RectangularMissionForm implements OnChanges {
     undefined,
   );
   readonly paramsChanged = output<RectangularSurveyParams | undefined>();
+  readonly sweepSettingsChanged = output<SurveySweepSettings | undefined>();
+  readonly geometryChanged = output<RectangularAreaGeometry | undefined>();
+  readonly drawnArea = input<RectangularAreaGeometry>();
 
   readonly form = new FormGroup({
     width: numberControl(MIN_POSITIVE_VALUE, MAX_FINITE_VALUE),
@@ -142,13 +151,19 @@ export class RectangularMissionForm implements OnChanges {
 
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
+      this.geometryChanged.emit(this.readValidGeometry());
+      this.sweepSettingsChanged.emit(
+        readSurveySweepSettings(this.form.controls),
+      );
       this.paramsChanged.emit(this.readValidParams());
     });
   }
 
-  ngOnChanges(): void {
+  ngOnChanges(changes: SimpleChanges): void {
     const params = this.initialParams();
-    if (params) this.applyInitialParams(params);
+    if (changes["initialParams"] && params) this.applyInitialParams(params);
+    const drawnArea = this.drawnArea();
+    if (changes["drawnArea"] && drawnArea) this.form.patchValue(drawnArea);
   }
 
   validateAndFocus(): boolean {
@@ -179,6 +194,26 @@ export class RectangularMissionForm implements OnChanges {
     if (control.hasError("max"))
       return `${field.label} supera el máximo permitido.`;
     return undefined;
+  }
+
+  private readValidGeometry(): RectangularAreaGeometry | undefined {
+    const { width, length, latitude, longitude, orientation } =
+      this.form.getRawValue();
+    const controls = this.form.controls;
+    if (
+      controls.width.invalid ||
+      controls.length.invalid ||
+      controls.latitude.invalid ||
+      controls.longitude.invalid ||
+      controls.orientation.invalid ||
+      !isFiniteNumber(width) ||
+      !isFiniteNumber(length) ||
+      !isFiniteNumber(latitude) ||
+      !isFiniteNumber(longitude) ||
+      !isFiniteNumber(orientation)
+    )
+      return undefined;
+    return { width, length, latitude, longitude, orientation };
   }
 
   private readValidParams(): RectangularSurveyParams | undefined {

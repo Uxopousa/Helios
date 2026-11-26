@@ -138,6 +138,11 @@ export interface SurveySettings {
   speed: number;
 }
 
+export type SurveySweepSettings = Pick<
+  SurveySettings,
+  "orientation" | "spacing"
+>;
+
 export interface MissionBaseParams {
   name: string;
 }

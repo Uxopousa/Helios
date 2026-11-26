@@ -1,7 +1,10 @@
 import { FormControl, Validators, type ValidatorFn } from "@angular/forms";
 
 import { isPositive } from "../../../../core/validation/code-validation";
-import type { SurveySettings } from "../../../../services/mission-service/mission-models";
+import type {
+  SurveySettings,
+  SurveySweepSettings,
+} from "../../../../services/mission-service/mission-models";
 
 export const MIN_NUMERIC_INPUT_VALUE = 0;
 export const MAX_FINITE_VALUE = Number.MAX_VALUE;
@@ -12,6 +15,26 @@ type SurveySettingControl = FormControl<number | undefined>;
 export type SurveySettingsControls = {
   [Key in keyof SurveySettings]: SurveySettingControl;
 };
+
+function isFiniteNumber(value: unknown): value is number {
+  return typeof value === "number" && Number.isFinite(value);
+}
+
+export function readSurveySweepSettings(
+  controls: SurveySettingsControls,
+): SurveySweepSettings | undefined {
+  const orientation = controls.orientation.value;
+  const spacing = controls.spacing.value;
+  if (
+    controls.orientation.invalid ||
+    controls.spacing.invalid ||
+    !isFiniteNumber(orientation) ||
+    !isFiniteNumber(spacing)
+  )
+    return undefined;
+
+  return { orientation, spacing };
+}
 
 const positiveNumber: ValidatorFn = (control) => {
   const value: unknown = control.value;

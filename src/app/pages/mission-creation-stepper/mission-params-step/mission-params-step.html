@@ -43,10 +43,10 @@
         #takeoffButton
         type="button"
         class="app-btn"
-        [disabled]="isTakeoffSelectionActive() || isPolygonDrawingActive()"
+        [disabled]="isTakeoffSelectionActive() || isPolygonDrawingActive() || isRectangleDrawingActive()"
         (click)="takeoffSelectionRequested.emit()"
       >
-        @if (selectedTemplate() === "polygon" && takeoffPosition()) {
+        @if (takeoffPosition()) {
           Cambiar despegue
         } @else {
           Fijar punto de despegue
@@ -88,10 +88,23 @@
     }
 
     @case ("rectangular") {
-      <app-rectangular-mission-form
-        [initialParams]="getInitialSurveyParams()"
-        (paramsChanged)="onSurveyParamsChanged($event)"
-      />
+      <div class="grid gap-3">
+        <button
+          type="button"
+          class="app-btn self-start"
+          [disabled]="isRectangleDrawingActive() || isTakeoffSelectionActive()"
+          (click)="onRectangleDrawingRequested()"
+        >
+          {{ hasRectangle() ? "Redibujar área" : "Dibujar área" }}
+        </button>
+        <app-rectangular-mission-form
+          [initialParams]="getInitialSurveyParams()"
+          [drawnArea]="drawnRectangle()"
+          (geometryChanged)="rectangleGeometryChanged.emit($event)"
+          (sweepSettingsChanged)="onRectangularSweepSettingsChanged($event)"
+          (paramsChanged)="onSurveyParamsChanged($event)"
+        />
+      </div>
     }
 
     @case ("polygon") {
@@ -118,6 +131,7 @@
         <app-polygon-survey-form
           [initialSettings]="initialPolygonSettings()"
           (settingsChanged)="onPolygonSettingsChanged($event)"
+          (sweepSettingsChanged)="onPolygonSweepSettingsChanged($event)"
         />
       </div>
     }

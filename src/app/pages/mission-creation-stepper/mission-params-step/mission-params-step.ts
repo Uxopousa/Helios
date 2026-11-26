@@ -13,11 +13,13 @@ import { FormControl, ReactiveFormsModule, Validators } from "@angular/forms";
 
 import { RECTANGULAR_MISSION_SEED } from "../../../../seed/mission-params.seed";
 import type { Coordinate } from "../../../services/coordinates";
+import type { RectangularAreaGeometry } from "../../../services/mission-geometry";
 import {
   MissionParams,
   MissionTemplate,
   SurveySettings,
   RectangularSurveyParams,
+  SurveySweepSettings,
 } from "../../../services/mission-service/mission-models";
 
 import { CircularMissionForm } from "./forms/circular-mission-form";
@@ -46,11 +48,24 @@ export class MissionParamsStep implements OnInit {
   readonly hasPolygon = input(false);
   readonly polygonValidity = input<boolean | undefined>(undefined);
   readonly isPolygonDrawingActive = input(false);
+  readonly isRectangleDrawingActive = input(false);
+  readonly drawnRectangle = input<RectangularAreaGeometry>();
+  readonly hasRectangle = input(false);
   readonly params = output<MissionParams | undefined>();
   readonly polygonNameChanged = output<string | undefined>();
   readonly polygonSettingsChanged = output<SurveySettings | undefined>();
+  readonly rectangularSweepSettingsChanged = output<
+    SurveySweepSettings | undefined
+  >();
+  readonly polygonSweepSettingsChanged = output<
+    SurveySweepSettings | undefined
+  >();
   readonly takeoffSelectionRequested = output<void>();
   readonly polygonDrawingRequested = output<void>();
+  readonly rectangleDrawingRequested = output<void>();
+  readonly rectangleGeometryChanged = output<
+    RectangularAreaGeometry | undefined
+  >();
 
   protected readonly isDevelopment = isDevMode();
 
@@ -127,11 +142,13 @@ export class MissionParamsStep implements OnInit {
     if (this.selectedTemplate() === "polygon")
       return this.validateAndFocusPolygon();
     if (this.selectedTemplate() === "rectangular") {
+      if (this.isRectangleDrawingActive()) return false;
+      if (!this.rectangularForm()?.validateAndFocus()) return false;
       if (!this.takeoffPosition()) {
         this.takeoffButton()?.nativeElement.focus();
         return false;
       }
-      return this.rectangularForm()?.validateAndFocus() ?? false;
+      return true;
     }
     return true;
   }
@@ -156,6 +173,18 @@ export class MissionParamsStep implements OnInit {
   ): void {
     this.surveyParams.set(params);
     this.sendParams();
+  }
+
+  protected onRectangularSweepSettingsChanged(
+    settings: SurveySweepSettings | undefined,
+  ): void {
+    this.rectangularSweepSettingsChanged.emit(settings);
+  }
+
+  protected onPolygonSweepSettingsChanged(
+    settings: SurveySweepSettings | undefined,
+  ): void {
+    this.polygonSweepSettingsChanged.emit(settings);
   }
 
   protected sendParams(): void {
@@ -195,6 +224,11 @@ export class MissionParamsStep implements OnInit {
     settings: SurveySettings | undefined,
   ): void {
     this.polygonSettingsChanged.emit(settings);
+  }
+
+  protected onRectangleDrawingRequested(): void {
+    if (this.isTakeoffSelectionActive()) return;
+    this.rectangleDrawingRequested.emit();
   }
 
   protected onPolygonDrawingRequested(): void {

@@ -94,6 +94,16 @@ export class MapService {
     }
   }
 
+  pathForMission(mission: MissionModels.Mission): GeoCoordinate[] {
+    return this.toMapItems(mission).map(
+      ({ latitude, longitude, altitude }) => ({
+        latitude,
+        longitude,
+        altitude,
+      }),
+    );
+  }
+
   setRectangularArea(params: MissionModels.RectangularMissionParams): void {
     this.areaState.set(rectangularMissionArea(params));
   }

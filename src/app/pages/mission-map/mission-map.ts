@@ -23,14 +23,20 @@ import {
 
 import { Coordinate, Coordinates } from "../../services/coordinates";
 import { MapMissionItem } from "../../services/map-service/map-models";
+import {
+  distanceBetweenCoordinates,
+  openPolygonVertices,
+} from "../../services/mission-geometry";
 
 import type {
   MissionItemPosition,
   PolygonVertexMovement,
+  RectangleDrawingEvent,
 } from "./mission-map.models";
 
 const MAX_MAP_ZOOM = 18;
 const MARKER_SPACING_PX = 42;
+const MIN_RECTANGLE_DRAG_DISTANCE_PX = 3;
 const POLYGON_DRAFT_COLOR = "#0e7490";
 const VALID_POLYGON_COLOR = "#16A34A";
 const INVALID_POLYGON_COLOR = "#DC2626";
@@ -67,6 +73,24 @@ function createInitialStyle(): StyleSpecification {
   };
 }
 
+function createPolygonMeasurementMarker(
+  map: MapLibreMap,
+  start: Coordinate,
+  end: Coordinate,
+): Marker {
+  const label = document.createElement("span");
+  label.className =
+    "pointer-events-none rounded bg-slate-900/85 px-2 py-1 text-xs font-semibold text-white shadow";
+  label.textContent = `${Math.round(distanceBetweenCoordinates(start, end))} m`;
+
+  return new Marker({ element: label, anchor: "center" })
+    .setLngLat([
+      (start.longitude + end.longitude) / 2,
+      (start.latitude + end.latitude) / 2,
+    ])
+    .addTo(map);
+}
+
 function createPolygonVertexButton(index: number): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
@@ -76,6 +100,24 @@ function createPolygonVertexButton(index: number): HTMLButtonElement {
   element.setAttribute("aria-label", `Punto ${index + 1} del polígono`);
   element.addEventListener("click", (event) => event.stopPropagation());
   return element;
+}
+
+function coordinateFromMapEvent(event: MapMouseEvent): Coordinate {
+  return {
+    latitude: event.lngLat.lat,
+    longitude: event.lngLat.wrap().lng,
+  };
+}
+
+function polygonVertexMovement(
+  marker: Marker,
+  index: number,
+): PolygonVertexMovement {
+  const position = marker.getLngLat().wrap();
+  return {
+    index,
+    position: { latitude: position.lat, longitude: position.lng },
+  };
 }
 
 function setMarkerControlContent(
@@ -143,8 +185,12 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   );
   readonly polygonValidity = input<boolean | undefined>(undefined);
   readonly allowPolygonDrawing = input(false);
+  readonly allowRectangleDrawing = input(false);
+  readonly rectangleStart = input<Coordinate>();
+  readonly rectangleDrawingChanged = output<RectangleDrawingEvent>();
   readonly polygonVertexAdded = output<Coordinate>();
   readonly polygonVertexMoved = output<PolygonVertexMovement>();
+  readonly polygonVertexDragging = output<PolygonVertexMovement>();
   readonly positionPreview = input<Coordinate>();
   readonly allowItemDragging = input(false);
   readonly itemMoved = output<MissionItemPosition>();
@@ -156,6 +202,15 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   private initialViewportSet = false;
   private readonly markers: Marker[] = [];
   private readonly polygonVertexMarkers: Marker[] = [];
+  private readonly polygonMeasurementMarkers: Marker[] = [];
+  private draggedPolygonVertexIndex?: number;
+  private rectanglePress?: {
+    start: Coordinate;
+    x: number;
+    y: number;
+    dragged: boolean;
+  };
+  private suppressRectangleClick = false;
   private readonly markerElements = new Map<number, HTMLElement>();
   private positionPreviewMarker?: Marker;
   private resizeObserver?: ResizeObserver;
@@ -206,6 +261,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   ngOnDestroy(): void {
     this.clearMarkers();
     this.clearPolygonVertexMarkers();
+    this.clearPolygonMeasurementMarkers();
     this.positionPreviewMarker?.remove();
     this.resizeObserver?.disconnect();
     this.map?.remove();
@@ -217,18 +273,26 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
   private registerMapEvents(map: MapLibreMap): void {
     map.on("click", (event) => this.onMapClicked(event));
+    map.on("mousedown", (event) => this.onRectangleMouseDown(event));
+    map.on("mousemove", (event) => this.onRectangleMouseMove(event));
+    map.on("mouseup", (event) => this.onRectangleMouseUp(event));
     map.on("load", () => this.onMapLoaded());
   }
 
   private onMapClicked(event: MapMouseEvent): void {
+    if (this.suppressRectangleClick) {
+      this.suppressRectangleClick = false;
+      return;
+    }
     const target = event.originalEvent.target;
     if (target instanceof Element && target.closest(".maplibregl-marker"))
       return;
 
-    const position = {
-      latitude: event.lngLat.lat,
-      longitude: event.lngLat.wrap().lng,
-    };
+    const position = coordinateFromMapEvent(event);
+    if (this.allowRectangleDrawing()) {
+      this.onRectangleClicked(position);
+      return;
+    }
     if (this.allowPolygonDrawing()) {
       this.polygonVertexAdded.emit(position);
       return;
@@ -237,6 +301,84 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     if (!this.isPositionSelectionEnabled()) return;
 
     this.positionSelected.emit(position);
+  }
+
+  private onRectangleClicked(position: Coordinate): void {
+    const start = this.rectangleStart();
+    if (start) {
+      this.rectangleDrawingChanged.emit({
+        phase: "complete",
+        start,
+        end: position,
+      });
+      return;
+    }
+    this.rectangleDrawingChanged.emit({ phase: "start", start: position });
+  }
+
+  private onRectangleMouseDown(event: MapMouseEvent): void {
+    this.suppressRectangleClick = false;
+    if (!this.allowRectangleDrawing() || event.originalEvent.button !== 0)
+      return;
+    const target = event.originalEvent.target;
+    if (target instanceof Element && target.closest(".maplibregl-marker"))
+      return;
+
+    this.suppressRectangleClick = false;
+    this.rectanglePress = {
+      start: this.rectangleStart() ?? coordinateFromMapEvent(event),
+      x: event.point.x,
+      y: event.point.y,
+      dragged: false,
+    };
+  }
+
+  private onRectangleMouseMove(event: MapMouseEvent): void {
+    if (!this.allowRectangleDrawing()) return;
+
+    const press = this.rectanglePress;
+    if (!press) {
+      this.previewRectangleFromFixedCorner(event);
+      return;
+    }
+    if (!this.hasRectangleDragStarted(press, event)) return;
+
+    press.dragged = true;
+    this.emitRectanglePreview(press.start, coordinateFromMapEvent(event));
+  }
+
+  private previewRectangleFromFixedCorner(event: MapMouseEvent): void {
+    const start = this.rectangleStart();
+    if (!start) return;
+
+    this.emitRectanglePreview(start, coordinateFromMapEvent(event));
+  }
+
+  private hasRectangleDragStarted(
+    press: NonNullable<typeof this.rectanglePress>,
+    event: MapMouseEvent,
+  ): boolean {
+    return (
+      Math.hypot(event.point.x - press.x, event.point.y - press.y) >=
+      MIN_RECTANGLE_DRAG_DISTANCE_PX
+    );
+  }
+
+  private emitRectanglePreview(start: Coordinate, end: Coordinate): void {
+    this.rectangleDrawingChanged.emit({ phase: "preview", start, end });
+  }
+
+  private onRectangleMouseUp(event: MapMouseEvent): void {
+    const press = this.rectanglePress;
+    this.rectanglePress = undefined;
+    if (!this.allowRectangleDrawing() || !press?.dragged) return;
+
+    this.suppressRectangleClick = true;
+    this.rectangleDrawingChanged.emit({
+      phase: "complete",
+      start: press.start,
+      end: coordinateFromMapEvent(event),
+    });
   }
 
   private onMapLoaded(): void {
@@ -257,6 +399,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       !changes["allowPointInsertion"] &&
       !changes["allowPositionSelection"] &&
       !changes["allowPolygonDrawing"] &&
+      !changes["allowRectangleDrawing"] &&
       !changes["isEditable"]
     )
       return;
@@ -277,8 +420,15 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
         ?.getSource<GeoJSONSource>("polygon-draft")
         ?.setData(this.createPolygonDraftData());
     }
-    if (changes["polygonVertices"] || changes["editablePolygonVertices"])
+    if (
+      changes["editablePolygonVertices"] ||
+      (changes["polygonVertices"] && !this.editablePolygonVertices())
+    ) {
       this.renderPolygonVertexMarkers();
+    } else if (changes["polygonVertices"]) {
+      this.updatePolygonVertexMarkerPositions();
+    }
+    this.renderPolygonMeasurements();
     this.updatePolygonAppearance();
   }
 
@@ -350,9 +500,17 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     if (!this.map) return;
 
     this.map.getCanvas().style.cursor =
-      this.isPositionSelectionEnabled() || this.allowPolygonDrawing()
+      this.isPositionSelectionEnabled() ||
+      this.allowPolygonDrawing() ||
+      this.allowRectangleDrawing()
         ? "crosshair"
         : "";
+    if (this.allowRectangleDrawing()) {
+      this.map.dragPan.disable();
+    } else {
+      this.map.dragPan.enable();
+      this.rectanglePress = undefined;
+    }
   }
 
   private isPositionSelectionEnabled(): boolean {
@@ -373,6 +531,30 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     this.polygonVertexMarkers.length = 0;
   }
 
+  private clearPolygonMeasurementMarkers(): void {
+    this.polygonMeasurementMarkers.forEach((marker) => marker.remove());
+    this.polygonMeasurementMarkers.length = 0;
+  }
+
+  private renderPolygonMeasurements(): void {
+    this.clearPolygonMeasurementMarkers();
+    const map = this.map;
+    const vertices = openPolygonVertices(this.polygonVertices());
+    const index = this.draggedPolygonVertexIndex;
+    if (!map || index === undefined || vertices.length < 3) return;
+
+    const previousEdgeIndex = (index - 1 + vertices.length) % vertices.length;
+    for (const edgeIndex of [previousEdgeIndex, index]) {
+      this.polygonMeasurementMarkers.push(
+        createPolygonMeasurementMarker(
+          map,
+          vertices[edgeIndex],
+          vertices[(edgeIndex + 1) % vertices.length],
+        ),
+      );
+    }
+  }
+
   private renderPolygonVertexMarkers(): void {
     this.clearPolygonVertexMarkers();
     const map = this.map;
@@ -383,6 +565,14 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       const marker = this.createPolygonVertexMarker(map, position, index);
       this.polygonVertexMarkers.push(marker);
     }
+  }
+
+  private updatePolygonVertexMarkerPositions(): void {
+    const vertices = this.polygonVertices();
+    this.polygonVertexMarkers.forEach((marker, index) => {
+      const vertex = vertices[index];
+      if (vertex) marker.setLngLat([vertex.longitude, vertex.latitude]);
+    });
   }
 
   private createPolygonVertexMarker(
@@ -397,19 +587,16 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     })
       .setLngLat([position.longitude, position.latitude])
       .addTo(map);
-    marker.on("dragend", () => this.onPolygonVertexDragEnded(marker, index));
-    return marker;
-  }
-
-  private onPolygonVertexDragEnded(marker: Marker, index: number): void {
-    const movedPosition = marker.getLngLat().wrap();
-    this.polygonVertexMoved.emit({
-      index,
-      position: {
-        latitude: movedPosition.lat,
-        longitude: movedPosition.lng,
-      },
+    marker.on("drag", () => {
+      this.draggedPolygonVertexIndex = index;
+      this.polygonVertexDragging.emit(polygonVertexMovement(marker, index));
     });
+    marker.on("dragend", () => {
+      this.draggedPolygonVertexIndex = undefined;
+      this.renderPolygonMeasurements();
+      this.polygonVertexMoved.emit(polygonVertexMovement(marker, index));
+    });
+    return marker;
   }
 
   private updatePositionPreviewMarker(): void {

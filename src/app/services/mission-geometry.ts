@@ -428,8 +428,100 @@ export function polygonMissionArea(
   return [...coordinates, coordinates[0]];
 }
 
-export function rectangularMissionArea(
-  params: RectangularSurveyParams,
+export type RectangularAreaGeometry = Pick<
+  RectangularSurveyParams,
+  "latitude" | "longitude" | "width" | "length" | "orientation"
+>;
+
+export function rectangularAreaFromCorners(
+  first: Coordinate,
+  opposite: Coordinate,
+): RectangularAreaGeometry | undefined {
+  if (
+    !Coordinates.isValidCoordinate(first) ||
+    !Coordinates.isValidCoordinate(opposite)
+  )
+    return undefined;
+
+  const latitude = (first.latitude + opposite.latitude) / 2;
+  const longitudeDelta = normalizeLongitude(
+    opposite.longitude - first.longitude,
+  );
+  const longitude = normalizeLongitude(first.longitude + longitudeDelta / 2);
+  const width = distanceBetweenCoordinates(
+    { latitude, longitude: first.longitude },
+    { latitude, longitude: opposite.longitude },
+  );
+  const length = distanceBetweenCoordinates(
+    { latitude: first.latitude, longitude },
+    { latitude: opposite.latitude, longitude },
+  );
+  if (width <= 0 || length <= 0 || !Number.isFinite(width + length))
+    return undefined;
+
+  return { latitude, longitude, width, length, orientation: 0 };
+}
+
+function rectangularAreaFromDiagonal(
+  first: Coordinate,
+  opposite: Coordinate,
+  orientation: number,
+): RectangularAreaGeometry | undefined {
+  const [offset] = toLocalPoints([first], opposite);
+  const [aligned] = rotatePoints([offset], -orientation);
+  const width = Math.abs(aligned.x);
+  const length = Math.abs(aligned.y);
+  if (width <= 0 || length <= 0 || !Number.isFinite(width + length))
+    return undefined;
+
+  const [center] = toGeoCoordinates([{ x: offset.x / 2, y: offset.y / 2 }], {
+    ...opposite,
+    altitude: 0,
+  });
+  return {
+    latitude: center.latitude,
+    longitude: center.longitude,
+    width,
+    length,
+    orientation,
+  };
+}
+
+export function rectangularAreaAfterVertexMove(
+  vertices: readonly Coordinate[],
+  index: number,
+  position: Coordinate,
+  orientation: number,
+): RectangularAreaGeometry | undefined {
+  const corners = openPolygonVertices(vertices);
+  if (
+    corners.length !== 4 ||
+    !Number.isInteger(index) ||
+    index < 0 ||
+    index >= corners.length ||
+    !Coordinates.isValidCoordinate(position) ||
+    !Number.isFinite(orientation)
+  )
+    return undefined;
+
+  const opposite = corners[(index + 2) % corners.length];
+  const [previousOffset, nextOffset] = toLocalPoints(
+    [corners[index], position],
+    opposite,
+  );
+  const [previous, next] = rotatePoints(
+    [previousOffset, nextOffset],
+    -orientation,
+  );
+  if (previous.x * next.x <= 0 || previous.y * next.y <= 0) return undefined;
+
+  if (orientation === 0) return rectangularAreaFromCorners(position, opposite);
+  return rectangularAreaFromDiagonal(position, opposite, orientation);
+}
+
+function rectangleArea(
+  params: RectangularAreaGeometry,
+  altitude: number,
 ): GeoCoordinate[] {
   const halfWidth = params.width / 2;
   const halfLength = params.length / 2;
@@ -441,9 +533,24 @@ export function rectangularMissionArea(
   ];
   const coordinates = toGeoCoordinates(
     rotatePoints(corners, params.orientation),
-    params,
+    { ...params, altitude },
   );
   return [...coordinates, coordinates[0]];
+}
+
+export function rectangularSurveyOutline(
+  params: RectangularAreaGeometry,
+): Coordinate[] {
+  return rectangleArea(params, 0).map(({ latitude, longitude }) => ({
+    latitude,
+    longitude,
+  }));
+}
+
+export function rectangularMissionArea(
+  params: RectangularSurveyParams,
+): GeoCoordinate[] {
+  return rectangleArea(params, params.altitude);
 }
 
 export function distanceBetweenCoordinates(

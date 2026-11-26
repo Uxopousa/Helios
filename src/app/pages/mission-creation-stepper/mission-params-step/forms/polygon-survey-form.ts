@@ -9,9 +9,15 @@ import {
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
 import { FormGroup } from "@angular/forms";
 
-import type { SurveySettings } from "../../../../services/mission-service/mission-models";
+import type {
+  SurveySettings,
+  SurveySweepSettings,
+} from "../../../../services/mission-service/mission-models";
 
-import { createSurveySettingsControls } from "./survey-settings-controls";
+import {
+  createSurveySettingsControls,
+  readSurveySweepSettings,
+} from "./survey-settings-controls";
 import { SurveySettingsFields } from "./survey-settings-fields";
 
 interface PolygonSurveyFormValues {
@@ -44,6 +50,7 @@ function hasFiniteSettings(
 export class PolygonSurveyForm implements OnChanges {
   readonly initialSettings = input<SurveySettings | undefined>(undefined);
   readonly settingsChanged = output<SurveySettings | undefined>();
+  readonly sweepSettingsChanged = output<SurveySweepSettings | undefined>();
 
   readonly form = new FormGroup(createSurveySettingsControls());
   protected readonly showErrors = signal(false);
@@ -52,6 +59,9 @@ export class PolygonSurveyForm implements OnChanges {
   constructor() {
     this.form.valueChanges.pipe(takeUntilDestroyed()).subscribe(() => {
       this.settingsChanged.emit(this.readValidSettings());
+      this.sweepSettingsChanged.emit(
+        readSurveySweepSettings(this.form.controls),
+      );
     });
   }
 
