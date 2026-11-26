@@ -6,7 +6,7 @@ import {
   isPositive,
 } from "../../core/validation/code-validation";
 import { Coordinate, Coordinates } from "../coordinates";
-import { rotatePoints, toGeoCoordinates } from "../mission-geometry";
+import { rectangularMissionArea, toGeoCoordinates } from "../mission-geometry";
 import {
   generatePolygonTransects,
   type SurveyTransect,
@@ -51,10 +51,6 @@ import {
 
 const FULL_ROTATION_DEGREES = 360;
 const MIN_ORIENTATION_DEGREES = 0;
-const HALF_DIMENSION_FACTOR = 0.5;
-const MIN_PASS_INTERVALS = 1;
-const POINTS_PER_PASS = 2;
-const ADDITIONAL_MISSION_COMMANDS = 3;
 const KEEP_CURRENT_THROTTLE = -1;
 
 function hasPositiveSurveyDimensions(
@@ -110,21 +106,31 @@ function getSurveyTransectPoints(
 function getPolygonSurveyCoordinates(
   params: PolygonMissionParams,
 ): ReturnType<typeof toGeoCoordinates> | undefined {
-  const transects = generatePolygonTransects(
+  return getSurveyCoordinates(
     params.vertices,
     params.spacing,
     params.orientation,
+    params.altitude,
   );
+}
+
+function getSurveyCoordinates(
+  vertices: readonly Coordinate[],
+  spacing: number,
+  orientation: number,
+  altitude: number,
+): ReturnType<typeof toGeoCoordinates> | undefined {
+  const transects = generatePolygonTransects(vertices, spacing, orientation);
   if (!transects) return undefined;
 
   const points = getSurveyTransectPoints(transects);
   if (points.length === 0) return undefined;
 
-  const origin = params.vertices[0];
+  const origin = vertices[0];
   return toGeoCoordinates(points, {
     latitude: origin.latitude,
     longitude: origin.longitude,
-    altitude: params.altitude,
+    altitude,
   });
 }
 
@@ -176,12 +182,6 @@ export class MissionService {
 
   static isValidRectangularParams(params: RectangularMissionParams): boolean {
     if (!hasValidRectangularParams(params)) return false;
-    const passCount =
-      Math.max(MIN_PASS_INTERVALS, Math.ceil(params.width / params.spacing)) +
-      1;
-    const itemCount = POINTS_PER_PASS * passCount + ADDITIONAL_MISSION_COMMANDS;
-    const maxItemCount = MISSION_SEQUENCE_MAX - MISSION_SEQUENCE_START + 1;
-    if (itemCount > maxItemCount) return false;
     if (!params.takeoffPosition) return true;
     return hasValidSurveyCenter(params.takeoffPosition);
   }
@@ -196,28 +196,6 @@ export class MissionService {
     );
     if (unchanged) return item;
     return command.toMissionItem();
-  }
-
-  private static generateZigzag(
-    width: number,
-    length: number,
-    spacing: number,
-  ): LocalPoint[] {
-    const halfWidth = width * HALF_DIMENSION_FACTOR;
-    const halfLength = length * HALF_DIMENSION_FACTOR;
-    const intervals = Math.max(MIN_PASS_INTERVALS, Math.ceil(width / spacing));
-
-    const points: LocalPoint[] = [];
-    const separation = width / intervals;
-    for (let i = 0; i <= intervals; i++) {
-      const x = -halfWidth + i * separation;
-      const upwards = i % 2 === 0;
-      points.push(
-        { x, y: upwards ? -halfLength : halfLength },
-        { x, y: upwards ? halfLength : -halfLength },
-      );
-    }
-    return points;
   }
 
   buildMissionCommandFromParams(
@@ -296,15 +274,13 @@ export class MissionService {
   ): Mission | undefined {
     if (!MissionService.isValidRectangularParams(params)) return undefined;
 
-    const points = MissionService.generateZigzag(
-      params.width,
-      params.length,
+    const coordinates = getSurveyCoordinates(
+      rectangularMissionArea(params),
       params.spacing,
+      params.orientation,
+      params.altitude,
     );
-    const coordinates = toGeoCoordinates(
-      rotatePoints(points, params.orientation),
-      params,
-    );
+    if (!coordinates) return undefined;
     const items = this.buildSurveyMissionItems(
       params.takeoffPosition ?? params,
       params.altitude,
