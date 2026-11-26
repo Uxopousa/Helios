@@ -153,7 +153,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   readonly isEditable = input<boolean>(false);
 
   private map?: MapLibreMap;
-  private preserveViewportOnUpdate = false;
+  private initialViewportSet = false;
   private readonly markers: Marker[] = [];
   private readonly polygonVertexMarkers: Marker[] = [];
   private readonly markerElements = new Map<number, HTMLElement>();
@@ -244,7 +244,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
     this.addMissionLayers(this.map);
     this.addPolygonDraftLayers(this.map);
-    this.fitToPath();
+    this.fitInitialPath();
   }
 
   private observeMapResize(): void {
@@ -305,18 +305,13 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     if (!changes["path"] && !changes["area"]) return;
 
     const geometryChanged = this.hasGeometryChanged(changes);
-    const preserveViewport = this.preserveViewportOnUpdate;
-    this.preserveViewportOnUpdate = false;
-
     if (!geometryChanged) return;
 
     this.map
       ?.getSource<GeoJSONSource>("mission")
       ?.setData(this.createMissionData());
 
-    if (preserveViewport) return;
-
-    this.fitToPath();
+    this.fitInitialPath();
   }
 
   private hasGeometryChanged(changes: SimpleChanges): boolean {
@@ -408,7 +403,6 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
   private onPolygonVertexDragEnded(marker: Marker, index: number): void {
     const movedPosition = marker.getLngLat().wrap();
-    this.preserveViewportOnUpdate = true;
     this.polygonVertexMoved.emit({
       index,
       position: {
@@ -553,10 +547,6 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       latitude: position.lat,
       longitude: position.lng,
     };
-    this.preserveViewportOnUpdate = !Coordinates.equalCoordinates(
-      item,
-      movedItem,
-    );
     this.itemMoved.emit(movedItem);
   }
 
@@ -724,9 +714,15 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     });
   }
 
-  private fitToPath(): void {
+  private fitInitialPath(): void {
     const path = this.path();
-    if (!this.map || path.length === 0 || this.allowPointInsertion()) return;
+    if (
+      this.initialViewportSet ||
+      !this.map ||
+      path.length === 0 ||
+      this.allowPointInsertion()
+    )
+      return;
 
     const bounds = new LngLatBounds();
 
@@ -739,5 +735,6 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       maxZoom: MAX_MAP_ZOOM,
       duration: 0,
     });
+    this.initialViewportSet = true;
   }
 }
