@@ -42,7 +42,7 @@
           </div>
         }
 
-        @if (mission.type === "rectangular") {
+        @if (mission.type === "rectangular" || mission.type === "polygon") {
           <div class="flex items-center gap-2">
             <dt class="text-sm text-slate-500 dark:text-slate-400">Altitud</dt>
             <dd
@@ -69,6 +69,16 @@
               class="text-sm font-semibold text-slate-900 dark:text-text-dark"
             >
               {{ mission.speed }} m/s
+            </dd>
+          </div>
+          <div class="flex items-center gap-2">
+            <dt class="text-sm text-slate-500 dark:text-slate-400">
+              Orientación
+            </dt>
+            <dd
+              class="text-sm font-semibold text-slate-900 dark:text-text-dark"
+            >
+              {{ mission.orientation }}°
             </dd>
           </div>
         }

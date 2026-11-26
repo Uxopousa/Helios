@@ -3,7 +3,7 @@ export enum MissionButtonId {
   PREVIOUS = "previous",
   CANCEL = "cancel",
   EDIT = "edit",
-  SAVE = "save",
+  EXPORT = "export",
 }
 
 export const MISSION_BUTTON_LABELS: Record<MissionButtonId, string> = {
@@ -11,7 +11,7 @@ export const MISSION_BUTTON_LABELS: Record<MissionButtonId, string> = {
   [MissionButtonId.PREVIOUS]: "Anterior",
   [MissionButtonId.CANCEL]: "Cancelar",
   [MissionButtonId.EDIT]: "Editar",
-  [MissionButtonId.SAVE]: "Guardar misión",
+  [MissionButtonId.EXPORT]: "Exportar",
 };
 export const MissionStep = {
   TYPE: 1,

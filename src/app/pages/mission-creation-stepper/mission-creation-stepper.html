@@ -174,3 +174,10 @@
     </div>
   }
 </div>
+
+@if (showExportDialog() && generatedMission(); as mission) {
+  <app-mission-export-dialog
+    [mission]="mission"
+    (closed)="showExportDialog.set(false)"
+  />
+}

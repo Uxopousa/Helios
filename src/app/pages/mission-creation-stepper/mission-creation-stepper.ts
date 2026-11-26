@@ -31,6 +31,7 @@ import { MissionService } from "../../services/mission-service/mission-service";
 import { MissionParamsStep } from "../mission-creation-stepper/mission-params-step/mission-params-step";
 import { MissionTypeStep } from "../mission-creation-stepper/mission-type-step/mission-type-step";
 import { MissionValidationStep } from "../mission-creation-stepper/mission-validation-step/mission-validation-step";
+import { MissionExportDialog } from "../mission-export-dialog/mission-export-dialog";
 import { MissionMap } from "../mission-map/mission-map";
 import type { PolygonVertexMovement } from "../mission-map/mission-map.models";
 
@@ -53,6 +54,7 @@ interface SurveyPreview {
     MissionTypeStep,
     MissionParamsStep,
     MissionValidationStep,
+    MissionExportDialog,
     MissionMap,
   ],
   providers: [MapService],
@@ -110,7 +112,7 @@ export class MissionCreationStepper {
         return [
           this.createMissionButton(MissionButtonId.PREVIOUS),
           this.createMissionButton(MissionButtonId.EDIT),
-          this.createMissionButton(MissionButtonId.SAVE),
+          this.createMissionButton(MissionButtonId.EXPORT),
         ];
 
       default:
@@ -121,14 +123,15 @@ export class MissionCreationStepper {
   readonly canceled = output<void>();
   readonly stepChanged = output<MissionStep>();
   readonly creationError = signal<string | undefined>(undefined);
+  protected readonly showExportDialog = signal(false);
   protected readonly discardConfirmation = signal<"back" | "close" | undefined>(
     undefined,
   );
   protected readonly MissionStep = MissionStep;
+  protected readonly generatedMission = signal<Mission | undefined>(undefined);
 
   private readonly editorState = inject(MissionEditorState);
   private readonly paramsStep = viewChild(MissionParamsStep);
-  private readonly generatedMission = signal<Mission | undefined>(undefined);
   private readonly surveyPreview = computed(() => this.createSurveyPreview());
 
   constructor() {
@@ -205,7 +208,9 @@ export class MissionCreationStepper {
         break;
       }
 
-      case MissionButtonId.SAVE:
+      case MissionButtonId.EXPORT:
+        if (!this.isMissionButtonDisabled(MissionButtonId.EXPORT))
+          this.showExportDialog.set(true);
         break;
     }
   }
@@ -475,8 +480,10 @@ export class MissionCreationStepper {
       }
       case MissionButtonId.EDIT:
         return this.generatedMission() === undefined;
-      case MissionButtonId.SAVE:
-        return true;
+      case MissionButtonId.EXPORT: {
+        const mission = this.generatedMission();
+        return !mission || !this.missionService.isValidMission(mission);
+      }
       default:
         return false;
     }

@@ -322,36 +322,11 @@
   </div>
 </main>
 
-@if (showExportDialog() && editorState.mission()) {
-  <app-dialog
-    cdkTrapFocus
-    [cdkTrapFocusAutoCapture]="true"
-    title="Exportar misión"
-    description="Elige el formato del archivo que quieres descargar."
-    [size]="DialogSize.SM"
+@if (showExportDialog() && editorState.mission(); as mission) {
+  <app-mission-export-dialog
+    [mission]="mission"
     (closed)="showExportDialog.set(false)"
-  >
-    <div class="flex flex-col gap-3">
-      <button
-        type="button"
-        cdkFocusInitial
-        class="app-btn"
-        (click)="downloadMission('waypoints')"
-      >
-        Descargar .waypoints
-      </button>
-      <button type="button" class="app-btn" (click)="downloadMission('plan')">
-        Descargar .plan
-      </button>
-      <button
-        type="button"
-        class="app-btn app-btn-secondary"
-        (click)="showExportDialog.set(false)"
-      >
-        Cancelar
-      </button>
-    </div>
-  </app-dialog>
+  />
 }
 
 @if (showImportDialog()) {

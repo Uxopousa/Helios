@@ -34,10 +34,6 @@ import {
   haveSameSurveySettings,
 } from "../../services/mission-editor-state/mission-editor-survey";
 import {
-  exportPlanFile,
-  exportWaypointsFile,
-} from "../../services/mission-service/mission-export";
-import {
   MissionCommandID,
   MissionCommandParams,
   MissionItem,
@@ -50,6 +46,7 @@ import { MissionCreationStepper } from "../mission-creation-stepper/mission-crea
 import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
 import { PolygonSurveyForm } from "../mission-creation-stepper/mission-params-step/forms/polygon-survey-form";
 import { RectangularMissionForm } from "../mission-creation-stepper/mission-params-step/forms/rectangular-mission-form";
+import { MissionExportDialog } from "../mission-export-dialog/mission-export-dialog";
 import { MissionMap } from "../mission-map/mission-map";
 import {
   MissionItemPosition,
@@ -83,6 +80,7 @@ const MISSION_VALIDATION_TOAST_DURATION_MS = 3000;
     ReactiveFormsModule,
     RectangularMissionForm,
     PolygonSurveyForm,
+    MissionExportDialog,
   ],
   templateUrl: "./mission-editor.html",
   styleUrl: "./mission-editor.scss",
@@ -497,33 +495,6 @@ export class MissionEditor implements OnDestroy {
   }
   protected cancelCreation(): void {
     void this.router.navigateByUrl("/mission-list");
-  }
-  protected downloadMission(format: "waypoints" | "plan"): void {
-    const mission = this.editorState.mission();
-    if (!mission) return;
-
-    const content =
-      format === "plan"
-        ? exportPlanFile(mission)
-        : exportWaypointsFile(mission);
-    const type =
-      format === "plan"
-        ? "application/json;charset=utf-8"
-        : "text/plain;charset=utf-8";
-    const blob = new Blob([content], { type });
-    const url = URL.createObjectURL(blob);
-
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = `${mission.name}.${format}`;
-    document.body.appendChild(link);
-    try {
-      link.click();
-      this.showExportDialog.set(false);
-    } finally {
-      link.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-    }
   }
   private addSelectedItem(position?: Coordinate): void {
     const previous = this.editorState.mission();
