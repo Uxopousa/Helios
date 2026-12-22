@@ -3,6 +3,8 @@
 Aplicación web para crear, editar, visualizar y exportar misiones de vuelo
 para drones. Está desarrollada con Angular, TypeScript y MapLibre GL.
 
+[Probar la demo](https://uxopousa.github.io/Helios/)
+
 ## Funcionalidades
 
 - Crear misiones en blanco, rectangulares y poligonales.
@@ -49,9 +51,9 @@ mise run dev
 ## Demo en GitHub Pages
 
 El workflow `.github/workflows/pages.yml` compila y publica la aplicación al
-subir cambios a `main`. En GitHub, selecciona **Settings → Pages → Build and
-deployment → GitHub Actions**. La demo estará en
-`https://<usuario>.github.io/<repositorio>/`.
+subir cambios a `main`. En GitHub Pages está configurado el origen **GitHub
+Actions**. La demo está disponible en
+`https://uxopousa.github.io/Helios/`.
 
 La compilación ajusta automáticamente la ruta base al nombre del repositorio.
 Las rutas internas usan `#` para que también funcionen al recargar la página en
