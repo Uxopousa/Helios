@@ -46,7 +46,7 @@ const MAX_MAP_ZOOM = 18;
 const MARKER_SPACING_PX = 42;
 const MIN_RECTANGLE_DRAG_DISTANCE_PX = 3;
 const KEYBOARD_MOVE_DISTANCE_PX = 10;
-const POLYGON_DRAFT_COLOR = "#0e7490";
+const POLYGON_DRAFT_COLOR = "#0E7490";
 const VALID_POLYGON_COLOR = "#16A34A";
 const INVALID_POLYGON_COLOR = "#DC2626";
 const INITIAL_MAP_CENTER: [number, number] = [
@@ -200,7 +200,7 @@ function setMarkerControlContent(
   icon.className = "material-icon";
   icon.style.setProperty(
     "--icon-url",
-    `url('/assets/icons/material/${item.icon}.svg')`,
+    `url('assets/icons/material/${item.icon}.svg')`,
   );
   icon.setAttribute("aria-hidden", "true");
   const number = document.createElement("span");

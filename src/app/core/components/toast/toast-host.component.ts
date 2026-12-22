@@ -9,15 +9,15 @@ const TOAST_APPEARANCES: Record<
 > = {
   success: {
     classes: "border-emerald-400 bg-emerald-950 text-emerald-50",
-    icon: "url('/assets/icons/material/check_circle.svg')",
+    icon: "url('assets/icons/material/check_circle.svg')",
   },
   error: {
     classes: "border-red-400 bg-red-950 text-red-50",
-    icon: "url('/assets/icons/material/info.svg')",
+    icon: "url('assets/icons/material/info.svg')",
   },
   warning: {
     classes: "border-amber-400 bg-amber-950 text-amber-50",
-    icon: "url('/assets/icons/material/info.svg')",
+    icon: "url('assets/icons/material/info.svg')",
   },
 };
 

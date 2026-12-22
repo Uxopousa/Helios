@@ -30,6 +30,10 @@ export class MissionList {
 
   private readonly router = inject(Router);
 
+  constructor() {
+    if (!this.editorState.mission()) this.openDialog();
+  }
+
   protected editMission(): void {
     this.closeDialog();
     void this.router.navigateByUrl("/mission-editor");

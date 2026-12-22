@@ -46,6 +46,21 @@ mise run dependencies
 mise run dev
 ```
 
+## Demo en GitHub Pages
+
+El workflow `.github/workflows/pages.yml` compila y publica la aplicación al
+subir cambios a `main`. En GitHub, selecciona **Settings → Pages → Build and
+deployment → GitHub Actions**. La demo estará en
+`https://<usuario>.github.io/<repositorio>/`.
+
+La compilación ajusta automáticamente la ruta base al nombre del repositorio.
+Las rutas internas usan `#` para que también funcionen al recargar la página en
+GitHub Pages. Al entrar sin una misión activa se abre el diálogo de nueva
+misión.
+
+La demo no necesita servidor de aplicaciones. Las misiones solo se conservan
+durante la sesión del navegador; exporta el archivo para guardar el trabajo.
+
 Comprobaciones disponibles:
 
 | Tarea | Descripción |

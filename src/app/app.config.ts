@@ -2,7 +2,7 @@ import {
   provideZonelessChangeDetection,
   ApplicationConfig,
 } from "@angular/core";
-import { provideRouter } from "@angular/router";
+import { provideRouter, withHashLocation } from "@angular/router";
 
 import { routes } from "./app.routes";
 import { APP_COMMIT, APP_NAME, APP_VERSION } from "./tokens";
@@ -18,7 +18,7 @@ import { environment } from "environment";
 export const appConfig: ApplicationConfig = {
   providers: [
     provideZonelessChangeDetection(),
-    provideRouter(routes),
+    provideRouter(routes, withHashLocation()),
 
     // Common values, exposed as tokens sourced from the build metadata.
     { provide: APP_NAME, useValue: environment.name },
