@@ -39,7 +39,7 @@
 }
 
 .map-tool-button:focus-visible {
-  outline: 2px solid #e11d48;
+  outline: 2px solid var(--color-secondary-500);
   outline-offset: 2px;
 }
 
@@ -48,13 +48,13 @@
 }
 
 .map-tool-primary {
-  border-color: #fb923c;
+  border-color: var(--color-secondary-500);
   color: white;
-  background: #ea580c;
+  background: var(--color-secondary-700);
 }
 
 .map-tool-primary:hover {
-  background: #c2410c;
+  background: color-mix(in srgb, var(--color-secondary-700) 82%, black);
 }
 
 .map-tool-button:disabled {

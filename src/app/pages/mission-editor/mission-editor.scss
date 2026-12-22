@@ -127,13 +127,13 @@
 }
 
 :host-context(.dark) .map-tool-button:hover {
-  color: #93c5fd;
+  color: var(--color-primary-500);
   background: #334155;
 }
 
 :host-context(.dark) .map-tool-primary {
   color: white;
-  background: #0e7490;
+  background: var(--color-secondary-700);
 }
 
 :host-context(.dark) .map-toolbar-divider {

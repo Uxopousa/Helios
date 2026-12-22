@@ -140,7 +140,7 @@ function createPolygonVertexButton(index: number): HTMLButtonElement {
   const element = document.createElement("button");
   element.type = "button";
   element.className =
-    "flex size-7 items-center justify-center rounded-full border-2 border-white bg-cyan-600 text-xs font-semibold text-white shadow";
+    "flex size-7 items-center justify-center rounded-full border-2 border-white bg-primary-600 text-xs font-semibold text-white shadow";
   element.textContent = String(index + 1);
   element.setAttribute(
     "aria-label",
@@ -948,7 +948,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     const selected = item.seq === this.selectedItemSeq();
     control.classList.toggle("app-btn-secondary", !selected);
     control.classList.toggle("ring-2", selected);
-    control.classList.toggle("ring-rose-400", selected);
+    control.classList.toggle("ring-secondary-400", selected);
     if (this.isEditable())
       control.setAttribute("aria-pressed", String(selected));
 
@@ -966,7 +966,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       case "land":
         return "text-rose-600";
       default:
-        return "text-rose-500";
+        return "text-secondary-500";
     }
   }
 
@@ -1061,7 +1061,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
         "line-join": "round",
       },
       paint: {
-        "line-color": "#0e7490",
+        "line-color": "#0E7490",
         "line-width": 2,
       },
     });
