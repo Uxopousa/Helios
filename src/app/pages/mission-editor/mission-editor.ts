@@ -68,7 +68,6 @@ import {
   MissionItemPosition,
   type PolygonVertexMovement,
 } from "../mission-map/mission-map.models";
-import { MissionTable } from "../mission-table/mission-table";
 
 import { MissionCommandPalette } from "./command-palette/mission-command-palette";
 import { FloatingPanel } from "./floating-panel/floating-panel";
@@ -104,7 +103,6 @@ function validateMissionName(
     MissionMap,
     MissionMapToolbar,
     Dialog,
-    MissionTable,
     ReactiveFormsModule,
     RectangularMissionForm,
     PolygonSurveyForm,
@@ -174,7 +172,6 @@ export class MissionEditor implements OnDestroy {
   readonly availableCommands = MISSION_EDITOR_COMMANDS;
 
   readonly showTemplateDialog = signal(false);
-  readonly showImportDialog = signal(false);
   readonly blankCreation = signal<BlankMissionCreation | undefined>(undefined);
   readonly showBlankNameDialog = computed(
     () => this.blankCreation()?.phase === "name",
@@ -652,13 +649,6 @@ export class MissionEditor implements OnDestroy {
     this.editorState.selectItem(undefined);
   }
 
-  openImportDialog(): void {
-    this.showImportDialog.set(true);
-  }
-
-  closeImportDialog(): void {
-    this.showImportDialog.set(false);
-  }
   protected cancelCreation(): void {
     void this.router.navigateByUrl("/mission-list");
   }

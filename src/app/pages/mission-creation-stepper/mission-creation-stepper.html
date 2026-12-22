@@ -225,12 +225,14 @@
           takeoffPositionPreview() ?? confirmedTakeoffPosition()
         "
         [polygonVertices]="
-          selectedTemplate() === 'rectangular' && rectangleAreaConfirmed()
+          selectedTemplate() === 'rectangular' &&
+          (rectangleEditingActive() || rectangleAreaConfirmed())
             ? rectanglePreviewVertices()
             : (polygonPreviewVertices() ?? activePolygonVertices())
         "
         [editablePolygonVertices]="
-          selectedTemplate() === 'rectangular' && rectangleAreaConfirmed()
+          selectedTemplate() === 'rectangular' &&
+          (rectangleEditingActive() || rectangleAreaConfirmed())
             ? rectangleVertices()
             : activePolygonVertices()
         "

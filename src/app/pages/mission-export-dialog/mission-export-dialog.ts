@@ -1,5 +1,5 @@
 import { CdkTrapFocus } from "@angular/cdk/a11y";
-import { input, output, Component } from "@angular/core";
+import { inject, input, output, signal, Component } from "@angular/core";
 
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
 import {
@@ -7,6 +7,7 @@ import {
   exportWaypointsFile,
 } from "../../services/mission-service/mission-export";
 import type { Mission } from "../../services/mission-service/mission-models";
+import { MissionService } from "../../services/mission-service/mission-service";
 
 @Component({
   selector: "app-mission-export-dialog",
@@ -16,11 +17,19 @@ import type { Mission } from "../../services/mission-service/mission-models";
 export class MissionExportDialog {
   readonly mission = input.required<Mission>();
   readonly closed = output<void>();
+  readonly error = signal<string | undefined>(undefined);
 
   protected readonly DialogSize = DialogSize;
+  private readonly missionService = inject(MissionService);
 
   protected downloadMission(format: "waypoints" | "plan"): void {
     const mission = this.mission();
+    if (!this.missionService.isValidMission(mission)) {
+      this.error.set(
+        "La misión contiene comandos no válidos y no se puede exportar.",
+      );
+      return;
+    }
     const content =
       format === "plan"
         ? exportPlanFile(mission)

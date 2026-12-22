@@ -7,6 +7,11 @@
   (closed)="closed.emit()"
 >
   <div class="flex flex-col gap-3">
+    @if (error(); as message) {
+      <p role="alert" class="text-sm text-red-600 dark:text-red-400">
+        {{ message }}
+      </p>
+    }
     <button
       type="button"
       cdkFocusInitial
@@ -18,6 +23,10 @@
     <button type="button" class="app-btn" (click)="downloadMission('plan')">
       Descargar .plan
     </button>
+    <p class="text-xs text-slate-600 dark:text-slate-300">
+      El archivo .plan usa valores provisionales para el tipo de vehículo y la
+      altura absoluta del punto de despegue.
+    </p>
     <button
       type="button"
       class="app-btn app-btn-secondary"

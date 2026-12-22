@@ -13,12 +13,14 @@ import {
   AttributionControl,
   type GeoJSONSource,
   type GeoJSONSourceSpecification,
+  getVersion,
   type IControl,
   LngLatBounds,
   Map as MapLibreMap,
   type MapMouseEvent,
   Marker,
   NavigationControl,
+  setWorkerUrl,
   type StyleSpecification,
 } from "maplibre-gl";
 
@@ -43,6 +45,7 @@ import type {
 const MAX_MAP_ZOOM = 18;
 const MARKER_SPACING_PX = 42;
 const MIN_RECTANGLE_DRAG_DISTANCE_PX = 3;
+const KEYBOARD_MOVE_DISTANCE_PX = 10;
 const POLYGON_DRAFT_COLOR = "#0e7490";
 const VALID_POLYGON_COLOR = "#16A34A";
 const INVALID_POLYGON_COLOR = "#DC2626";
@@ -139,7 +142,10 @@ function createPolygonVertexButton(index: number): HTMLButtonElement {
   element.className =
     "flex size-7 items-center justify-center rounded-full border-2 border-white bg-cyan-600 text-xs font-semibold text-white shadow";
   element.textContent = String(index + 1);
-  element.setAttribute("aria-label", `Punto ${index + 1} del polígono`);
+  element.setAttribute(
+    "aria-label",
+    `Vértice ${index + 1} del área. Usa las flechas para moverlo`,
+  );
   element.addEventListener("click", (event) => event.stopPropagation());
   return element;
 }
@@ -160,6 +166,26 @@ function polygonVertexMovement(
     index,
     position: { latitude: position.lat, longitude: position.lng },
   };
+}
+
+function keyboardMovePosition(
+  map: MapLibreMap,
+  position: Coordinate,
+  event: KeyboardEvent,
+): Coordinate | undefined {
+  const offsets: Partial<Record<string, [number, number]>> = {
+    ArrowUp: [0, -KEYBOARD_MOVE_DISTANCE_PX],
+    ArrowDown: [0, KEYBOARD_MOVE_DISTANCE_PX],
+    ArrowLeft: [-KEYBOARD_MOVE_DISTANCE_PX, 0],
+    ArrowRight: [KEYBOARD_MOVE_DISTANCE_PX, 0],
+  };
+  const offset = offsets[event.key];
+  if (!offset) return undefined;
+  event.preventDefault();
+  event.stopPropagation();
+  const pixel = map.project([position.longitude, position.latitude]);
+  const next = map.unproject([pixel.x + offset[0], pixel.y + offset[1]]).wrap();
+  return { latitude: next.lat, longitude: next.lng };
 }
 
 function setMarkerControlContent(
@@ -245,6 +271,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   private flightLayer?: MissionFlightLayer;
   private flightViewControl?: FlightViewControl;
   private flightViewActive = false;
+  private flightViewAvailable = true;
   private pitchBeforeFlightView = 0;
   private initialViewportSet = false;
   private readonly markers: Marker[] = [];
@@ -276,6 +303,12 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   ngAfterViewInit(): void {
+    setWorkerUrl(
+      new URL(
+        `assets/maplibre/maplibre-gl-worker.mjs?v=${getVersion()}`,
+        document.baseURI,
+      ).href,
+    );
     const map = new MapLibreMap({
       container: this.mapHost.nativeElement,
       style: createInitialStyle(),
@@ -337,10 +370,34 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
     if (!hasFlightPath && this.flightViewActive) this.setFlightView(false);
 
+    if (hasFlightPath && this.flightViewActive && !this.flightLayer) {
+      this.addFlightLayer();
+    }
+
     this.flightLayer?.setPath(path ?? [], home);
-    this.flightLayer?.setVisible(hasFlightPath && this.flightViewActive);
-    this.setMissionRouteVisibility(!this.flightViewActive);
-    this.flightViewControl?.setState(this.flightViewActive, hasFlightPath);
+    const flightVisible =
+      hasFlightPath && this.flightViewActive && !!this.flightLayer;
+    this.flightLayer?.setVisible(flightVisible);
+    this.setMissionRouteVisibility(!flightVisible);
+    this.flightViewControl?.setState(
+      flightVisible,
+      hasFlightPath && this.flightViewAvailable,
+    );
+  }
+
+  private addFlightLayer(): void {
+    const map = this.map;
+    if (!map || !this.flightViewAvailable) return;
+    const layer = new MissionFlightLayer();
+    try {
+      map.addLayer(layer);
+      this.flightLayer = layer;
+    } catch (error) {
+      console.error("Could not enable the 3D mission view.", error);
+      if (map.getLayer(layer.id)) map.removeLayer(layer.id);
+      this.flightViewAvailable = false;
+      this.setFlightView(false);
+    }
   }
 
   private toggleFlightView(): void {
@@ -490,8 +547,6 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
 
     this.addMissionLayers(this.map);
     this.addPolygonDraftLayers(this.map);
-    this.flightLayer = new MissionFlightLayer();
-    this.map.addLayer(this.flightLayer);
     this.updateFlightPath();
     this.fitInitialPath();
   }
@@ -523,16 +578,17 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       return;
 
     if (changes["polygonVertices"]) {
-      this.map
+      void this.map
         ?.getSource<GeoJSONSource>("polygon-draft")
         ?.setData(this.createPolygonDraftData());
     }
-    if (
-      changes["editablePolygonVertices"] ||
-      (changes["polygonVertices"] && !this.editablePolygonVertices())
-    ) {
+    const vertices = this.editablePolygonVertices() ?? this.polygonVertices();
+    if (this.polygonVertexMarkers.length !== vertices.length) {
       this.renderPolygonVertexMarkers();
-    } else if (changes["polygonVertices"]) {
+    } else if (
+      changes["editablePolygonVertices"] ||
+      changes["polygonVertices"]
+    ) {
       this.updatePolygonVertexMarkerPositions();
     }
     this.renderPolygonMeasurements();
@@ -564,7 +620,7 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     const geometryChanged = this.hasGeometryChanged(changes);
     if (!geometryChanged) return;
 
-    this.map
+    void this.map
       ?.getSource<GeoJSONSource>("mission")
       ?.setData(this.createMissionData());
 
@@ -687,13 +743,24 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     position: Coordinate,
     index: number,
   ): Marker {
+    const button = createPolygonVertexButton(index);
+    button.title = "Usa las flechas para mover este vértice";
     const marker = new Marker({
-      element: createPolygonVertexButton(index),
+      element: button,
       anchor: "center",
       draggable: true,
     })
       .setLngLat([position.longitude, position.latitude])
       .addTo(map);
+    button.addEventListener("keydown", (event) => {
+      const current = marker.getLngLat();
+      const moved = keyboardMovePosition(
+        map,
+        { latitude: current.lat, longitude: current.lng },
+        event,
+      );
+      if (moved) this.polygonVertexMoved.emit({ index, position: moved });
+    });
     marker.on("drag", () => {
       this.draggedPolygonVertexIndex = index;
       this.polygonVertexDragging.emit(polygonVertexMovement(marker, index));
@@ -728,6 +795,9 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
   }
 
   private renderMarkers(): void {
+    const focusedItemSeq = [...this.markerElements].find(([, element]) =>
+      element.contains(document.activeElement),
+    )?.[0];
     this.clearMarkers();
     const map = this.map;
     if (!map) return;
@@ -738,6 +808,9 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
       this.renderMarkerGroup(map, group);
     }
     this.updateMarkerSelection();
+    if (focusedItemSeq !== undefined) {
+      this.markerElements.get(focusedItemSeq)?.focus({ preventScroll: true });
+    }
   }
 
   private renderMarkerGroup(
@@ -822,6 +895,22 @@ export class MissionMap implements AfterViewInit, OnChanges, OnDestroy {
     control: HTMLElement,
     item: MapMissionItem,
   ): void {
+    control.title += " · Usa las flechas para mover este punto";
+    control.setAttribute(
+      "aria-label",
+      `${control.getAttribute("aria-label")}. Usa las flechas para mover este punto`,
+    );
+    control.addEventListener("keydown", (event) => {
+      const map = this.map;
+      if (!map) return;
+      const current = marker.getLngLat();
+      const moved = keyboardMovePosition(
+        map,
+        { latitude: current.lat, longitude: current.lng },
+        event,
+      );
+      if (moved) this.itemMoved.emit({ seq: item.seq, ...moved });
+    });
     marker.on("dragstart", () => {
       control.style.cursor = "grabbing";
       this.itemSelected.emit(item.seq);

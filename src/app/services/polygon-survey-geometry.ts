@@ -34,8 +34,6 @@ interface SweepGeometry {
 
 const FLOATING_POINT_SAFETY_FACTOR = 32;
 const MAX_SURVEY_TRANSECT_COUNT = 1_000;
-const MAX_SPACING_ADJUSTMENT_ATTEMPTS = 8;
-const SPACING_GROWTH_MARGIN = 1.05;
 const SWEEP_LINE_LENGTH_FACTOR = 1.5;
 const HALF_TURN_DEGREES = 180;
 const QUARTER_TURN_DEGREES = 90;
@@ -294,53 +292,26 @@ function generateTransectGroups(
   return groups;
 }
 
-function getInitialSpacing(spacing: number, diagonal: number): number {
-  return Math.max(spacing, diagonal / MAX_SURVEY_TRANSECT_COUNT);
-}
-
-function increaseSpacing(spacing: number, transectCount: number): number {
-  return (
-    spacing *
-    (transectCount / MAX_SURVEY_TRANSECT_COUNT) *
-    SPACING_GROWTH_MARGIN
-  );
-}
-
 function getBoundedTransectGroups(
   edges: readonly PolygonEdge[],
   centerX: number,
   diagonal: number,
-  requestedSpacing: number,
+  spacing: number,
   tolerance: number,
 ): SurveyTransect[][] | undefined {
-  let spacing = getInitialSpacing(requestedSpacing, diagonal);
-  let groups = generateTransectGroups(
+  const scanlineCount = Math.ceil(
+    (diagonal * SWEEP_LINE_LENGTH_FACTOR) / spacing,
+  );
+  if (scanlineCount > MAX_SURVEY_TRANSECT_COUNT) return undefined;
+
+  const groups = generateTransectGroups(
     edges,
     centerX,
     diagonal,
     spacing,
     tolerance,
   );
-  let transectCount = countTransects(groups);
-
-  for (
-    let attempt = 0;
-    transectCount > MAX_SURVEY_TRANSECT_COUNT &&
-    attempt < MAX_SPACING_ADJUSTMENT_ATTEMPTS;
-    attempt++
-  ) {
-    spacing = increaseSpacing(spacing, transectCount);
-    groups = generateTransectGroups(
-      edges,
-      centerX,
-      diagonal,
-      spacing,
-      tolerance,
-    );
-    transectCount = countTransects(groups);
-  }
-
-  if (transectCount > MAX_SURVEY_TRANSECT_COUNT) return undefined;
+  if (countTransects(groups) > MAX_SURVEY_TRANSECT_COUNT) return undefined;
   return groups;
 }
 

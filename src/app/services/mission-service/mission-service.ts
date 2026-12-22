@@ -182,9 +182,11 @@ export class MissionService {
   };
 
   static isValidRectangularParams(params: RectangularMissionParams): boolean {
-    if (!hasValidRectangularParams(params)) return false;
-    if (!params.takeoffPosition) return true;
-    return hasValidSurveyCenter(params.takeoffPosition);
+    return (
+      hasValidRectangularParams(params) &&
+      !!params.takeoffPosition &&
+      hasValidSurveyCenter(params.takeoffPosition)
+    );
   }
 
   static createSurveyPath(

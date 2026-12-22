@@ -2,13 +2,15 @@ import { computed, inject, signal, viewChild, Component } from "@angular/core";
 import { Router } from "@angular/router";
 
 import { Dialog, DialogSize } from "../../core/components/dialog/dialog";
+import { MissionEditorState } from "../../services/mission-editor-state/mission-editor-state";
 import { MissionCreationStepper } from "../mission-creation-stepper/mission-creation-stepper";
 import { MissionStep } from "../mission-creation-stepper/mission-creation-stepper.models";
+import { MissionImport } from "../mission-import/mission-import";
 import { MissionTable } from "../mission-table/mission-table";
 
 @Component({
   selector: "app-mission-list",
-  imports: [Dialog, MissionTable, MissionCreationStepper],
+  imports: [Dialog, MissionTable, MissionCreationStepper, MissionImport],
   templateUrl: "./mission-list.html",
   styleUrl: "./mission-list.scss",
 })
@@ -22,6 +24,7 @@ export class MissionList {
       ? DialogSize.XXL
       : DialogSize.DEFAULT,
   );
+  protected readonly editorState = inject(MissionEditorState);
 
   private readonly missionCreationStepper = viewChild(MissionCreationStepper);
 

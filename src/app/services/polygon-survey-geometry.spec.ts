@@ -80,11 +80,10 @@ describe("polygon survey transects", () => {
     expect(flattenTransects(groups)).toHaveLength(1);
   });
 
-  it("bounds the transect count when the requested spacing is extremely small", () => {
+  it("rejects spacing that would require changing the requested sweep", () => {
     const groups = generatePolygonTransects(square, 1e-9, 0);
 
-    expect(groups).toBeDefined();
-    expect(flattenTransects(groups).length).toBeLessThanOrEqual(1_000);
+    expect(groups).toBeUndefined();
   });
 
   it("accepts a closed polygon and rejects invalid spacing or geometry", () => {

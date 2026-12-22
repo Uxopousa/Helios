@@ -9,8 +9,6 @@
 export function displayBootstrapError(error: unknown): void {
   console.error(error);
 
-  const detail = error instanceof Error ? error.message : String(error);
-
   const container = document.createElement("main");
   container.style.cssText =
     "display:flex;flex-direction:column;align-items:center;justify-content:center;" +
@@ -18,20 +16,13 @@ export function displayBootstrapError(error: unknown): void {
     "font-family:Roboto,Helvetica,Arial,sans-serif;color:#b00020;";
 
   const heading = document.createElement("h1");
-  heading.textContent = "The application could not start";
+  heading.textContent = "No se pudo iniciar la aplicación";
 
   const description = document.createElement("p");
   description.style.color = "#333";
   description.textContent =
-    "An error occurred while loading the application. " +
-    "Please try again later or contact support if the problem persists.";
+    "Recarga la página. Si el problema continúa, revisa la consola del navegador.";
 
-  const reason = document.createElement("pre");
-  reason.style.cssText =
-    "max-width:100%;overflow:auto;padding:1rem;background:#f5f5f5;" +
-    "border-radius:4px;color:#333;font-size:0.875rem;";
-  reason.textContent = detail;
-
-  container.append(heading, description, reason);
+  container.append(heading, description);
   document.body.replaceChildren(container);
 }

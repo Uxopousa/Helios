@@ -572,7 +572,7 @@ textarea {
   border-top-color: rgb(0 0 0 / 80%);
 }
 
-.helios-event-event-popup .maplibregl-popup-content {
+.helios-event-popup .maplibregl-popup-content {
   overflow: hidden;
 
   min-width: 14rem;
@@ -583,7 +583,7 @@ textarea {
   box-shadow: 0 12px 30px rgb(15 23 42 / 28%);
 }
 
-.helios-event-event-popup .maplibregl-popup-close-button {
+.helios-event-popup .maplibregl-popup-close-button {
   z-index: 1;
   top: 0.25rem;
   right: 0.35rem;
@@ -595,12 +595,12 @@ textarea {
   color: #64748b;
 }
 
-.helios-event-event-popup .maplibregl-popup-close-button:hover {
+.helios-event-popup .maplibregl-popup-close-button:hover {
   color: #164e63;
   background: #ecfeff;
 }
 
-.helios-event-event-popup-content {
+.helios-event-popup-content {
   display: flex;
   flex-direction: column;
   gap: 0.2rem;
@@ -612,25 +612,25 @@ textarea {
   background: #fff;
 }
 
-.helios-event-event-popup-title {
+.helios-event-popup-title {
   padding-right: 1.5rem;
   font-size: 0.8rem;
   font-weight: 700;
   color: #164e63;
 }
 
-.helios-event-event-popup-operation {
+.helios-event-popup-operation {
   font-size: 0.75rem;
   font-weight: 600;
 }
 
-.helios-event-event-popup-details {
+.helios-event-popup-details {
   margin-bottom: 0.35rem;
   font-size: 0.7rem;
   color: #64748b;
 }
 
-.helios-event-event-popup-button {
+.helios-event-popup-button {
   align-self: flex-start;
 
   padding: 0.35rem 0.65rem;
@@ -643,11 +643,11 @@ textarea {
   background: #164e63;
 }
 
-.helios-event-event-popup-button:hover {
+.helios-event-popup-button:hover {
   background: #075985;
 }
 
-.helios-event-event-marker {
+.helios-event-marker {
   cursor: pointer;
 
   position: relative;
@@ -672,7 +672,7 @@ textarea {
     transform 160ms ease;
 }
 
-.helios-event-event-marker::after {
+.helios-event-marker::after {
   content: "";
 
   position: absolute;
@@ -687,8 +687,8 @@ textarea {
   background: #fff;
 }
 
-.helios-event-event-marker:hover,
-.helios-event-event-marker:focus-visible {
+.helios-event-marker:hover,
+.helios-event-marker:focus-visible {
   transform: rotate(-45deg) scale(1.1);
 
   background: var(--color-secondary-700);
@@ -697,46 +697,46 @@ textarea {
   box-shadow: 0 4px 10px rgb(15 23 42 / 65%);
 }
 
-.mission-table-theme {
-  --mission-table-header-bg: #ecfeff;
-  --mission-table-header-color: #164e63;
-  --mission-table-text: #334155;
-  --mission-table-border: #e2e8f0;
-  --mission-table-row-hover: #ecfeff;
-  --mission-table-action-bg: #ecfeff;
-  --mission-table-action-color: #164e63;
+.helios-table-theme {
+  --helios-table-header-bg: #ecfeff;
+  --helios-table-header-color: #164e63;
+  --helios-table-text: #334155;
+  --helios-table-border: #e2e8f0;
+  --helios-table-row-hover: #ecfeff;
+  --helios-table-action-bg: #ecfeff;
+  --helios-table-action-color: #164e63;
 }
 
-.mission-table-theme helios-table thead th.helios-table-header {
-  border-bottom: 2px solid var(--mission-table-border);
+.helios-table-theme helios-table thead th.helios-table-header {
+  border-bottom: 2px solid var(--helios-table-border);
 
   font-weight: 700;
-  color: var(--mission-table-header-color) !important;
+  color: var(--helios-table-header-color) !important;
   letter-spacing: 0.045em;
 
-  background-color: var(--mission-table-header-bg) !important;
+  background-color: var(--helios-table-header-bg) !important;
 }
 
-.mission-table-theme helios-table tbody tr {
+.helios-table-theme helios-table tbody tr {
   transition: background-color 160ms ease;
 }
 
-.mission-table-theme helios-table tbody td {
-  border-bottom: 1px solid var(--mission-table-border);
-  color: var(--mission-table-text);
+.helios-table-theme helios-table tbody td {
+  border-bottom: 1px solid var(--helios-table-border);
+  color: var(--helios-table-text);
 }
 
-.mission-table-theme helios-table tbody tr:hover {
-  background-color: var(--mission-table-row-hover);
+.helios-table-theme helios-table tbody tr:hover {
+  background-color: var(--helios-table-row-hover);
 }
 
-.mission-table-theme helios-table tbody td button {
+.helios-table-theme helios-table tbody td button {
   border: 1px solid transparent;
   border-radius: 0.625rem;
 
-  color: var(--mission-table-action-color);
+  color: var(--helios-table-action-color);
 
-  background-color: var(--mission-table-action-bg);
+  background-color: var(--helios-table-action-bg);
 
   transition:
     background-color 160ms ease,
@@ -744,23 +744,23 @@ textarea {
     box-shadow 160ms ease;
 }
 
-.mission-table-theme helios-table tbody td button:hover {
+.helios-table-theme helios-table tbody td button:hover {
   border-color: #a5f3fc;
   background-color: #cffafe;
   box-shadow: 0 1px 3px rgb(30 58 138 / 12%);
 }
 
-.dark .mission-table-theme {
-  --mission-table-header-bg: #1e293b;
-  --mission-table-header-color: #a5f3fc;
-  --mission-table-text: #cbd5e1;
-  --mission-table-border: #334155;
-  --mission-table-row-hover: #273449;
-  --mission-table-action-bg: #164e63;
-  --mission-table-action-color: #a5f3fc;
+.dark .helios-table-theme {
+  --helios-table-header-bg: #1e293b;
+  --helios-table-header-color: #a5f3fc;
+  --helios-table-text: #cbd5e1;
+  --helios-table-border: #334155;
+  --helios-table-row-hover: #273449;
+  --helios-table-action-bg: #164e63;
+  --helios-table-action-color: #a5f3fc;
 }
 
-.dark .mission-table-theme helios-table tbody td button:hover {
+.dark .helios-table-theme helios-table tbody td button:hover {
   border-color: #475569;
   background-color: #334155;
   box-shadow: 0 1px 3px rgb(0 0 0 / 20%);

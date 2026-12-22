@@ -15,6 +15,11 @@ server {
     try_files $uri =404;
   }
 
+  location ~* \.mjs$ {
+    default_type application/javascript;
+    try_files $uri =404;
+  }
+
   location ~* \.(?:js|css|woff2?|ico|svg|png|jpg|webp|json)$ {
     try_files $uri =404;
   }

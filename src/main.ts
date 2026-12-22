@@ -12,7 +12,7 @@ loadAppConfig()
   .then((config) => {
     if (!config) {
       displayBootstrapError(
-        "Could not load a valid application configuration.",
+        "No se pudo cargar una configuración válida de la aplicación.",
       );
       return;
     }

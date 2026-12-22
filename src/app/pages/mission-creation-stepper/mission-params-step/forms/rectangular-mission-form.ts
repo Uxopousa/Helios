@@ -8,16 +8,10 @@ import {
   SimpleChanges,
 } from "@angular/core";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import {
-  FormControl,
-  FormGroup,
-  ReactiveFormsModule,
-  Validators,
-} from "@angular/forms";
+import { FormControl, FormGroup, Validators } from "@angular/forms";
 
 import type { RectangularAreaGeometry } from "../../../../services/mission-geometry";
 import {
-  COORDINATE_INPUT_STEP,
   RectangularSurveyParams,
   SurveySweepSettings,
 } from "../../../../services/mission-service/mission-models";
@@ -32,14 +26,6 @@ const MIN_POSITIVE_VALUE = Number.MIN_VALUE;
 const MAX_FINITE_VALUE = Number.MAX_VALUE;
 const MAX_LATITUDE = 90;
 const MAX_LONGITUDE = 180;
-
-interface RectangularMissionField {
-  name: "width" | "length" | "latitude" | "longitude";
-  label: string;
-  min: number;
-  max: number;
-  step?: number;
-}
 
 type SurveyNumberValues = {
   width: number | undefined;
@@ -91,7 +77,7 @@ function hasFiniteSurveyValues(
 
 @Component({
   selector: "app-rectangular-mission-form",
-  imports: [ReactiveFormsModule, SurveySettingsFields],
+  imports: [SurveySettingsFields],
   templateUrl: "./rectangular-mission-form.html",
 })
 export class RectangularMissionForm implements OnChanges {
@@ -110,35 +96,6 @@ export class RectangularMissionForm implements OnChanges {
     longitude: numberControl(-MAX_LONGITUDE, MAX_LONGITUDE),
     ...createSurveySettingsControls(),
   });
-
-  protected readonly fields: readonly RectangularMissionField[] = [
-    {
-      name: "width",
-      label: "Ancho (m)",
-      min: 0,
-      max: MAX_FINITE_VALUE,
-    },
-    {
-      name: "length",
-      label: "Largo (m)",
-      min: 0,
-      max: MAX_FINITE_VALUE,
-    },
-    {
-      name: "latitude",
-      label: "Latitud del centro (°)",
-      min: -MAX_LATITUDE,
-      max: MAX_LATITUDE,
-      step: COORDINATE_INPUT_STEP,
-    },
-    {
-      name: "longitude",
-      label: "Longitud del centro (°)",
-      min: -MAX_LONGITUDE,
-      max: MAX_LONGITUDE,
-      step: COORDINATE_INPUT_STEP,
-    },
-  ];
 
   protected readonly settingsControls = {
     orientation: this.form.controls.orientation,
@@ -169,31 +126,11 @@ export class RectangularMissionForm implements OnChanges {
   validateAndFocus(): boolean {
     this.showErrors.set(true);
     this.form.markAllAsTouched();
-    const firstInvalid = ["width", "length", "latitude", "longitude"].find(
-      (field) =>
-        this.form.controls[
-          field as "width" | "length" | "latitude" | "longitude"
-        ].invalid,
-    );
-    if (firstInvalid) {
-      document.getElementById(`survey-${firstInvalid}`)?.focus();
-      return false;
-    }
     const settingsInput = this.settingsFields()?.firstInvalidInput();
     settingsInput?.focus();
-    return settingsInput === undefined;
-  }
-
-  protected getFieldError(field: RectangularMissionField): string | undefined {
-    const control = this.form.controls[field.name];
-    if (!this.showErrors() && !control.touched) return undefined;
-    if (control.hasError("required"))
-      return `Indica ${field.label.toLowerCase()}.`;
-    if (control.hasError("min"))
-      return `${field.label} debe ser mayor que cero.`;
-    if (control.hasError("max"))
-      return `${field.label} supera el máximo permitido.`;
-    return undefined;
+    return (
+      this.readValidGeometry() !== undefined && settingsInput === undefined
+    );
   }
 
   private readValidGeometry(): RectangularAreaGeometry | undefined {

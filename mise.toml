@@ -1,0 +1,45 @@
+[tools]
+node = "24.22.1"
+
+[tasks.dependencies]
+description = "Install locked application dependencies"
+run = "npm ci"
+
+[tasks.default]
+description = "Start the Angular development server"
+run = "npm start --"
+
+[tasks.dev]
+alias = "run"
+run = "npm start --"
+
+[tasks.build]
+run = "npm run build"
+
+[tasks.test]
+run = "npm test"
+
+[tasks.coverage]
+run = "npm run coverage"
+
+[tasks.lint]
+run = "npm run lint"
+
+[tasks."lint:ts"]
+run = "npm run lint:ts"
+
+[tasks."lint:css"]
+run = "npm run lint:css"
+
+[tasks."container:build"]
+run = "docker build --file release/oci/Containerfile --tag helios-mission-planner:local ."
+
+[tasks."container:start"]
+run = 'docker run --rm --publish "${PORT:-8080}:8080" helios-mission-planner:local'
+
+[tasks.container]
+depends = ["container:build"]
+run = "mise run container:start"
+
+[tasks."container:lint"]
+run = "docker run --rm --interactive docker.io/hadolint/hadolint:v2.9.2-alpine < release/oci/Containerfile"

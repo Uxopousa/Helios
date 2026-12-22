@@ -9,7 +9,6 @@ import {
 import {
   Mission,
   MissionCommandID,
-  MissionItem,
   MissionCommandParams,
   MISSION_FRAME_GLOBAL_RELATIVE_ALT,
   MISSION_FRAME_MISSION,
@@ -34,8 +33,8 @@ function getOrderedParams(params: MissionCommandParams): number[] {
   return MISSION_COMMAND_PARAM_INDICES.map((parameter) => params[parameter]);
 }
 
-function getMissionItemFrame(item: MissionItem): number {
-  switch (item.commandID) {
+export function missionItemFrame(commandID: MissionCommandID): number {
+  switch (commandID) {
     case MissionCommandID.WAYPOINT:
     case MissionCommandID.LOITER_TIME:
     case MissionCommandID.TAKEOFF:
@@ -46,10 +45,11 @@ function getMissionItemFrame(item: MissionItem): number {
   }
 }
 
-function getInitialPlanningSpeed(mission: Mission): number | undefined {
-  const speedCommand = mission.items[1];
-  if (speedCommand?.commandID !== MissionCommandID.CHANGE_SPEED)
-    return undefined;
+function getPlanningSpeed(mission: Mission): number | undefined {
+  const speedCommand = mission.items.find(
+    (item) => item.commandID === MissionCommandID.CHANGE_SPEED,
+  );
+  if (!speedCommand) return undefined;
   if (
     speedCommand.params[ChangeSpeedCommandParam.TYPE] !== SpeedType.GROUNDSPEED
   )
@@ -66,7 +66,7 @@ export function exportWaypointsFile(mission: Mission): string {
     const line = [
       item.seq,
       item.seq === MISSION_SEQUENCE_START ? 1 : 0,
-      getMissionItemFrame(item),
+      missionItemFrame(item.commandID),
       item.commandID,
       ...getOrderedParams(item.params),
       WAYPOINTS_AUTOCONTINUE_ENABLED,
@@ -82,10 +82,10 @@ export function exportPlanFile(mission: Mission): string {
     throw new Error("The mission must start with a takeoff to export a plan.");
   }
 
-  const planningSpeed = getInitialPlanningSpeed(mission);
+  const planningSpeed = getPlanningSpeed(mission);
 
   const items = mission.items.map((item): PlanSimpleItem => {
-    const frame = getMissionItemFrame(item);
+    const frame = missionItemFrame(item.commandID);
     const planItem: PlanSimpleItem = {
       type: "SimpleItem",
       command: item.commandID,

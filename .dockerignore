@@ -2,5 +2,7 @@
 node_modules
 .angular
 coverage
+dist
+/src/environments/app-info.generated.ts
 .env*
 mise.local.toml

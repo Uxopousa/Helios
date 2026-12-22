@@ -20,18 +20,18 @@ import { InjectionToken } from "@angular/core";
  * }
  * ```
  */
-// eslint-disable-next-line @typescript-eslint/no-empty-object-type
-export interface AppConfig {
-  // TODO: define the shape of assets/config/static.json
-}
+export type AppConfig = Record<string, never>;
 
 /**
  * Type guard for {@link AppConfig}. Extend this to validate every field once
  * {@link AppConfig} has a concrete shape.
  */
-export function isAppConfig(_value: unknown): _value is AppConfig {
-  // TODO: validate against AppConfig once its shape is defined
-  return true;
+export function isAppConfig(value: unknown): value is AppConfig {
+  return (
+    value instanceof Object &&
+    !Array.isArray(value) &&
+    Object.keys(value).length === 0
+  );
 }
 
 /**
@@ -60,6 +60,7 @@ const CONFIG_PATH = "assets/config/static.json";
 export async function loadAppConfig(): Promise<AppConfig | undefined> {
   try {
     const response = await fetch(new URL(CONFIG_PATH, document.baseURI));
+    if (response.status === 404) return {};
     if (!response.ok) return undefined;
 
     const config: unknown = await response.json();
